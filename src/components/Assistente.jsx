@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Minus, Plus, RotateCcw, Search, Send, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, MessageCircle, RotateCcw, Search, Send, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
-import Botijao from './Botijao.jsx';
+import PedidoNoButi from './PedidoNoButi.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
-import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar } from '../lib/botijoes.js';
 import { mascaraTelefone, soDigitos } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
 import { acharCidade } from '../lib/endereco.js';
@@ -12,8 +11,8 @@ import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
 const ASSUNTOS = {
-  pedir: { pergunta: 'Quero pedir gás', resposta: 'Vamos lá! Qual botijão e quantos?', acao: 'pedido', mais: ['qual', 'pagar', 'demora'] },
-  acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Em “Meus pedidos”, neste mesmo aparelho, você acompanha a entrega e vê o seu código.', ir: ['/meus-pedidos', 'Ver meus pedidos'], mais: ['codigo', 'pedir'] },
+  pedir: { pergunta: 'Quero pedir gás', resposta: 'Vamos lá! Eu fico com você daqui até o gás chegar: escolha o botijão, receba as ofertas e confirme a entrega.', acao: 'pedido', mais: [] },
+  acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Deixa eu ver aqui neste aparelho…', acao: 'acompanhar', mais: [] },
   verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Eu confiro! Digite o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'É sem custo para entrar: você paga uma pequena comissão só pelo gás que entregar pelo app. Me diga o nome, a cidade e o WhatsApp. A equipe do Butigás cadastra e manda pelo WhatsApp o código para você entrar.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Entre com o WhatsApp cadastrado e o código que recebeu. Sem código? Lá mesmo, toque em “Receber código”.', ir: ['/empresa/login', 'Entrar como revenda'], mais: ['verificar', 'pedir'] },
@@ -30,7 +29,7 @@ const marcarVisto = () => { try { sessionStorage.setItem(CHAVE, '1'); } catch { 
 const telefoneOk = (t) => [10, 11].includes(soDigitos(t).length);
 const erroAmigavel = (e) => (/could not find the function/i.test(String(e?.message)) ? 'Não consegui consultar agora. Tente de novo mais tarde.' : mensagemErro(e));
 
-// Buti: assistente flutuante da apresentação
+// Jãozinho: assistente flutuante da apresentação
 export default function Assistente() {
   const [aberto, setAberto] = useState(false);
   const [balao, setBalao] = useState(false);
@@ -51,6 +50,11 @@ export default function Assistente() {
     const t = setTimeout(() => setPensando(false), 650);
     return () => clearTimeout(t);
   }, [pensando]);
+  // Mostra o começo da tela do pedido quando ela troca de etapa
+  const rolarAte = () => setTimeout(() => {
+    const alvo = rolagem.current?.querySelector('.assistente-tela');
+    if (alvo) rolagem.current.scrollTo({ top: alvo.offsetTop - 12, behavior: 'smooth' }); else rolar();
+  }, 30);
   const rolar = () => setTimeout(() => rolagem.current?.scrollTo({ top: rolagem.current.scrollHeight, behavior: 'smooth' }), 30);
   useEffect(() => { rolar(); }, [conversa, pensando]);
 
@@ -61,42 +65,43 @@ export default function Assistente() {
 
   const atual = conversa.at(-1);
   const opcoes = atual ? ASSUNTOS[atual].mais : INICIAIS;
+  const atendendo = ['pedir', 'acompanhar'].includes(atual); // a tela do pedido ocupa o painel
 
-  if (!aberto) {
-    return (
-      <div className="assistente">
+  const flutuante = (
+      <>
         {balao && (
           <div className="assistente-balao">
-            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Buti!</strong>Peça seu gás ou cadastre sua revenda comigo.</button>
+            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Jãozinho!</strong>Peça seu gás ou cadastre sua revenda comigo.</button>
             <button type="button" className="btn-icone" aria-label="Dispensar a mensagem" onClick={dispensar}><X size={16} /></button>
           </div>
         )}
-        <button ref={botao} type="button" className="assistente-botao" aria-label="Abrir o assistente Buti" onClick={abrir}><AvatarButi tamanho={74} acenando={balao} /></button>
-      </div>
-    );
-  }
+        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozinho' : 'Abrir o assistente Jãozinho'} onClick={abrir}><AvatarButi tamanho={74} acenando={balao} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
+      </>
+  );
 
   return (
     <div className="assistente">
-      <section ref={painel} tabIndex={-1} className="assistente-painel" role="dialog" aria-label="Assistente Buti" onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
+      {!aberto && flutuante}
+      {conversa.length > 0 || aberto ? (
+      <section ref={painel} hidden={!aberto} tabIndex={-1} className={`assistente-painel ${atendendo ? 'atendendo' : ''}`} role="dialog" aria-label="Assistente Jãozinho" onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
         <header>
           <span className="assistente-rosto"><AvatarButi tamanho={54} acenando={!conversa.length} /></span>
-          <div><strong>Buti</strong><small>Assistente do Butigás</small></div>
+          <div><strong>Jãozinho</strong><small>Assistente do Butigás</small></div>
           {conversa.length > 0 && <button type="button" className="btn-icone" aria-label="Recomeçar a conversa" onClick={() => { setConversa([]); setPensando(false); painel.current?.focus(); }}><RotateCcw size={19} /></button>}
           <button type="button" className="btn-icone" aria-label="Fechar o assistente" onClick={fechar}><X size={22} /></button>
         </header>
         <div ref={rolagem} className="assistente-conversa" role="log" aria-live="polite">
-          <p className="fala">Oi! Eu sou o Buti. Com o que posso ajudar?</p>
+          <p className="fala">Oi! Eu sou o Jãozinho. Com o que posso ajudar?</p>
           {conversa.map((id, i) => {
             const a = ASSUNTOS[id];
             const ultima = i === conversa.length - 1;
             return (
               <div key={i} className="assistente-troca">
                 <p className="fala minha">{a.pergunta}</p>
-                {ultima && pensando ? <p className="fala pensando" aria-label="Buti está respondendo"><i /><i /><i /></p> : (
+                {ultima && pensando ? <p className="fala pensando" aria-label="Jãozinho está respondendo"><i /><i /><i /></p> : (
                   <>
                     <p className="fala">{a.resposta}</p>
-                    {ultima && a.acao === 'pedido' && <MontarPedido />}
+                    {ultima && (a.acao === 'pedido' || a.acao === 'acompanhar') && <PedidoNoButi soAcompanhar={a.acao === 'acompanhar'} onRolar={rolarAte} onFala={perguntar} />}
                     {ultima && a.acao === 'verificar' && <Verificar onMudou={rolar} onCadastrar={() => perguntar('cadastrar')} />}
                     {ultima && a.acao === 'cadastrar' && <Cadastrar onMudou={rolar} />}
                     {a.ir && <Link to={a.ir[0]} className="btn btn-peq">{a.ir[1]}<ArrowRight size={17} /></Link>}
@@ -105,43 +110,15 @@ export default function Assistente() {
               </div>
             );
           })}
-        </div>
-        <div className="assistente-opcoes">
-          {opcoes.map((id) => <button type="button" key={id} disabled={pensando} onClick={() => perguntar(id)}>{ASSUNTOS[id].pergunta}</button>)}
+          {/* As opções aparecem na conversa, logo abaixo da última fala do Jãozinho */}
+          {!atendendo && !pensando && opcoes.length > 0 && (
+            <div className="assistente-opcoes" role="group" aria-label="Escolha um assunto">
+              {opcoes.map((id) => <button type="button" key={id} onClick={() => perguntar(id)}>{ASSUNTOS[id].pergunta}</button>)}
+            </div>
+          )}
         </div>
       </section>
-    </div>
-  );
-}
-
-// Botijão e quantidade aqui; nome e endereço seguem no pedido, que já abre nessa etapa
-function MontarPedido() {
-  const navegar = useNavigate();
-  const [qtds, setQtds] = useState({});
-  const total = Object.values(qtds).reduce((s, n) => s + n, 0);
-  const mudar = (id, d) => setQtds(({ [id]: n = 0, ...resto }) => {
-    const novo = Math.max(0, Math.min(n + d, n + MAX_BOTIJOES - total));
-    return novo ? { ...resto, [id]: novo } : resto;
-  });
-  return (
-    <div className="assistente-caixa">
-      <ul className="assistente-tipos">
-        {TIPOS_BOTIJAO.map((t) => (
-          <li key={t.id} className={qtds[t.id] ? 'ativo' : ''}>
-            <Botijao tipo={t.id} altura={46} />
-            <span><b>{t.id}</b>{t.kg} kg</span>
-            <div className="assistente-qtd">
-              <button type="button" aria-label={`Menos um ${t.id}`} disabled={!qtds[t.id]} onClick={() => mudar(t.id, -1)}><Minus size={16} /></button>
-              <output aria-label={`Quantidade de ${t.id}`}>{qtds[t.id] || 0}</output>
-              <button type="button" aria-label={`Mais um ${t.id}`} disabled={total >= MAX_BOTIJOES} onClick={() => mudar(t.id, 1)}><Plus size={16} /></button>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="btn btn-bloco" disabled={!total}
-              onClick={() => navegar('/pedir', { state: { itens: qtds, etapa: 2 } })}>
-        {total ? <>Continuar com {contar(total)}<ArrowRight size={18} /></> : 'Escolha ao menos um'}
-      </button>
+      ) : null}
     </div>
   );
 }

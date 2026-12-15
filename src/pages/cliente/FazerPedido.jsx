@@ -34,7 +34,7 @@ const lugar = (e) => [e.cep, e.logradouro, e.numero, e.bairro, e.municipio].map(
  * Pedido em etapas: botijão, quantidade, nome, endereço e resumo. Nada é enviado antes do
  * "Confirmar pedido". sugestao: nome e endereço do último pedido deste aparelho.
  */
-export default function FazerPedido({ sb, codigo, sugestao, onCriado }) {
+export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEtapa }) {
   const navegar = useNavigate();
   const loc = useLocation();
   const [qtds, setQtds] = useState(() => itensIniciais(loc.state)); // quantidade por tipo; só os tipos escolhidos
@@ -68,7 +68,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado }) {
   useEffect(() => {
     if (primeira.current) { primeira.current = false; return; }
     setErro(null);
-    window.scrollTo({ top: 0 });
+    if (aoMudarEtapa) aoMudarEtapa(); else window.scrollTo({ top: 0 }); // dentro do assistente, rola só a conversa
     titulo.current?.focus({ preventScroll: true });
   }, [etapa]);
 

@@ -1,4 +1,4 @@
-/* Buti: assistente flutuante da apresentação */
+/* Jãozinho: assistente flutuante da apresentação */
 .assistente { position: fixed; z-index: 70; right: max(clamp(0.8rem, 2vw, 1.6rem), env(safe-area-inset-right)); bottom: max(clamp(0.8rem, 2vw, 1.6rem), env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 0.7rem; max-width: calc(100vw - 1.6rem); }
 .buti { display: block; overflow: visible; }
 .buti-olhos { transform-box: fill-box; transform-origin: center; animation: buti-pisca 4.6s infinite; }
@@ -36,8 +36,8 @@
 .fala.pensando i { width: 8px; height: 8px; border-radius: 50%; background: var(--chama-media); animation: buti-ponto 0.9s infinite alternate; }
 .fala.pensando i:nth-child(2) { animation-delay: 0.2s; } .fala.pensando i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes buti-ponto { from { opacity: 0.25; } to { opacity: 1; transform: translateY(-3px); } }
-.assistente-opcoes { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.8rem; border-top: 1px solid var(--borda); }
-.assistente-opcoes button { min-height: 42px; padding: 0.4rem 0.9rem; border: 1.5px solid #bcd0ec; border-radius: 99px; background: #fff; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--chama); cursor: pointer; transition: background var(--transicao); }
+.assistente-opcoes { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; margin: 0.15rem 0 0.4rem; animation: aparecer 0.3s ease-out; }
+.assistente-opcoes button { min-height: 42px; padding: 0.45rem 1rem; text-align: left; border: 1.5px solid #bcd0ec; border-radius: 99px; background: #fff; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--chama); cursor: pointer; transition: background var(--transicao); }
 .assistente-opcoes button:hover { background: var(--chama-clara); }
 .assistente-opcoes button:disabled { opacity: 0.5; cursor: default; }
 
@@ -63,3 +63,16 @@
 .assistente-aviso.ok { background: var(--verde-claro); }
 .assistente-aviso.erro { background: var(--vermelho-claro); color: #8a1c1c; }
 .assistente-aviso .mt { margin-top: 0.6rem; }
+
+/* Atendimento do pedido dentro do Jãozinho: o painel cresce e, no celular, ocupa a tela */
+.assistente-painel.atendendo { width: min(520px, calc(100vw - 1.6rem)); height: calc(100dvh - 2rem); }
+.assistente-painel[hidden] { display: none; }
+.assistente-tela { width: 100%; margin-bottom: 0.4rem; animation: aparecer 0.25s ease-out; }
+.assistente-tela > * + * { margin-top: 0.75rem; }
+.assistente-tela .cartao { box-shadow: none; }
+.assistente-marca { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; background: var(--verde); border: 2px solid #fff; }
+.assistente-botao { position: relative; }
+@media (max-width: 599px) {
+  .assistente-painel.atendendo { position: fixed; inset: 0; width: 100vw; height: 100dvh; border-radius: 0; }
+  .assistente-painel.atendendo .assistente-conversa { padding: 0.75rem; }
+}

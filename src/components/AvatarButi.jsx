@@ -1,4 +1,4 @@
-// Buti, o assistente: o botijão da logo com rosto e braços. Ele pisca e, com "acenando", dá tchau.
+// Jãozinho, o assistente: o botijão da logo com rosto e braços. Ele pisca e, com "acenando", dá tchau.
 export default function AvatarButi({ tamanho = 64, acenando = false }) {
   return (
     <svg className={`buti ${acenando ? 'buti-acena' : ''}`} viewBox="-40 10 592 500" width={tamanho} height={tamanho * (500 / 592)} aria-hidden="true">
