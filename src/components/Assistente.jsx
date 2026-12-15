@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, MessageCircle, RotateCcw, Search, Send, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
+import PedidosAnteriores from './PedidosAnteriores.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { mascaraTelefone, soDigitos } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
@@ -13,6 +14,8 @@ import './assistente.css';
 const ASSUNTOS = {
   pedir: { pergunta: 'Quero pedir gás', resposta: 'Vamos lá! Eu fico com você daqui até o gás chegar: escolha o botijão, receba as ofertas e confirme a entrega.', acao: 'pedido', mais: [] },
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Deixa eu ver aqui neste aparelho…', acao: 'acompanhar', mais: [] },
+  finalizar: { pergunta: 'Finalizar conversa com o Jãozinho', resposta: 'Foi um prazer ajudar! Quando precisar de gás, é só me chamar. Até mais!', acao: 'fim', mais: [] },
+  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Vou procurar os pedidos feitos neste aparelho…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'pagar'] },
   verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Eu confiro! Digite o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'É sem custo para entrar: você paga uma pequena comissão só pelo gás que entregar pelo app. Me diga o nome, a cidade e o WhatsApp. A equipe do Butigás cadastra e manda pelo WhatsApp o código para você entrar.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Entre com o WhatsApp cadastrado e o código que recebeu. Sem código? Lá mesmo, toque em “Receber código”.', ir: ['/empresa/login', 'Entrar como revenda'], mais: ['verificar', 'pedir'] },
@@ -21,19 +24,44 @@ const ASSUNTOS = {
   demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada revenda informa o prazo estimado na oferta. Você compara e escolhe a que for melhor.', mais: ['pedir', 'pagar'] },
   codigo: { pergunta: 'Para que serve o código?', resposta: 'São 4 números que provam que o gás chegou. Passe ao entregador só quando estiver com o botijão.', mais: ['acompanhar', 'pedir'] },
 };
-const INICIAIS = ['pedir', 'acompanhar', 'verificar', 'cadastrar', 'pagar'];
+const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar'];
 const CHAVE = 'butigas-buti-visto'; // o balão de boas-vindas aparece uma vez por visita
 
 const jaViu = () => { try { return Boolean(sessionStorage.getItem(CHAVE)); } catch { return false; } };
 const marcarVisto = () => { try { sessionStorage.setItem(CHAVE, '1'); } catch { /* sem armazenamento */ } };
+// A conversa fica guardada nesta aba: ao trocar de tela e voltar, continua de onde parou.
+// Parada há mais de 30 minutos sem ser finalizada, recomeça (o pedido em andamento continua no servidor).
+const CONVERSA = 'butigas-jaozinho-conversa';
+const PARADA_MS = 30 * 60 * 1000;
+function conversaGuardada() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(CONVERSA));
+    if (!c?.em || Date.now() - c.em > PARADA_MS) return { aberto: false, conversa: [] };
+    return { aberto: Boolean(c?.aberto), conversa: (c?.conversa || []).filter((id) => ASSUNTOS[id]) };
+  } catch { return { aberto: false, conversa: [] }; }
+}
 const telefoneOk = (t) => [10, 11].includes(soDigitos(t).length);
 const erroAmigavel = (e) => (/could not find the function/i.test(String(e?.message)) ? 'Não consegui consultar agora. Tente de novo mais tarde.' : mensagemErro(e));
 
 // Jãozinho: assistente flutuante da apresentação
 export default function Assistente() {
-  const [aberto, setAberto] = useState(false);
+  const [guardada] = useState(conversaGuardada);
+  const [aberto, setAberto] = useState(guardada.aberto);
   const [balao, setBalao] = useState(false);
-  const [conversa, setConversa] = useState([]); // assuntos já perguntados, em ordem
+  const [conversa, setConversa] = useState(guardada.conversa); // assuntos já perguntados, em ordem
+  const atividade = useRef(Date.now()); // último toque da pessoa na conversa
+  const guardar = (a = aberto, c = conversa) => {
+    try { sessionStorage.setItem(CONVERSA, JSON.stringify({ aberto: a, conversa: c, em: atividade.current })); } catch { /* sem armazenamento */ }
+  };
+  useEffect(() => { guardar(); }, [aberto, conversa]); // eslint-disable-line react-hooks/exhaustive-deps
+  function mexeu() { atividade.current = Date.now(); guardar(); }
+  // Conversa parada há mais de 30 minutos recomeça, mesmo com a tela aberta
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (Date.now() - atividade.current > PARADA_MS) { atividade.current = Date.now(); setConversa((c) => (c.length ? [] : c)); }
+    }, 60000);
+    return () => clearInterval(t);
+  }, []);
   const [pensando, setPensando] = useState(false);
   const botao = useRef(null);
   const painel = useRef(null);
@@ -58,10 +86,17 @@ export default function Assistente() {
   const rolar = () => setTimeout(() => rolagem.current?.scrollTo({ top: rolagem.current.scrollHeight, behavior: 'smooth' }), 30);
   useEffect(() => { rolar(); }, [conversa, pensando]);
 
-  function abrir() { marcarVisto(); setBalao(false); setAberto(true); }
+  function abrir() { marcarVisto(); setBalao(false); setAberto(true); mexeu(); }
   function fechar() { setAberto(false); setTimeout(() => botao.current?.focus(), 0); }
   function dispensar() { marcarVisto(); setBalao(false); }
-  function perguntar(id) { setConversa((c) => [...c, id]); setPensando(true); painel.current?.focus(); }
+  function perguntar(id) { atividade.current = Date.now(); setConversa((c) => [...c, id]); setPensando(true); painel.current?.focus(); }
+  // Depois da despedida, a conversa some e a janela fecha
+  const despedindo = conversa.at(-1) === 'finalizar' && !pensando;
+  useEffect(() => {
+    if (!despedindo) return undefined;
+    const t = setTimeout(() => { setConversa([]); fechar(); }, 2600);
+    return () => clearTimeout(t);
+  }, [despedindo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const atual = conversa.at(-1);
   const opcoes = atual ? ASSUNTOS[atual].mais : INICIAIS;
@@ -83,7 +118,7 @@ export default function Assistente() {
     <div className="assistente">
       {!aberto && flutuante}
       {conversa.length > 0 || aberto ? (
-      <section ref={painel} hidden={!aberto} tabIndex={-1} className={`assistente-painel ${atendendo ? 'atendendo' : ''}`} role="dialog" aria-label="Assistente Jãozinho" onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}>
+      <section ref={painel} hidden={!aberto} tabIndex={-1} className={`assistente-painel ${atendendo ? 'atendendo' : ''}`} role="dialog" aria-label="Assistente Jãozinho" onPointerDown={mexeu} onKeyDown={(e) => { mexeu(); if (e.key === 'Escape') fechar(); }}>
         <header>
           <span className="assistente-rosto"><AvatarButi tamanho={54} acenando={!conversa.length} /></span>
           <div><strong>Jãozinho</strong><small>Assistente do Butigás</small></div>
@@ -103,6 +138,7 @@ export default function Assistente() {
                     <p className="fala">{a.resposta}</p>
                     {ultima && (a.acao === 'pedido' || a.acao === 'acompanhar') && <PedidoNoButi soAcompanhar={a.acao === 'acompanhar'} onRolar={rolarAte} onFala={perguntar} />}
                     {ultima && a.acao === 'verificar' && <Verificar onMudou={rolar} onCadastrar={() => perguntar('cadastrar')} />}
+                    {ultima && a.acao === 'anteriores' && <PedidosAnteriores onFala={perguntar} onRolar={rolar} />}
                     {ultima && a.acao === 'cadastrar' && <Cadastrar onMudou={rolar} />}
                     {a.ir && <Link to={a.ir[0]} className="btn btn-peq">{a.ir[1]}<ArrowRight size={17} /></Link>}
                   </>
@@ -115,6 +151,10 @@ export default function Assistente() {
             <div className="assistente-opcoes" role="group" aria-label="Escolha um assunto">
               {opcoes.map((id) => <button type="button" key={id} onClick={() => perguntar(id)}>{ASSUNTOS[id].pergunta}</button>)}
             </div>
+          )}
+          {/* No fim de toda conversa: encerrar com o Jãozinho. No meio do pedido, ele continua no servidor. */}
+          {conversa.length > 0 && !pensando && atual !== 'finalizar' && (
+            <button type="button" className="assistente-finalizar" onClick={() => perguntar('finalizar')}>Finalizar conversa com o Jãozinho</button>
           )}
         </div>
       </section>

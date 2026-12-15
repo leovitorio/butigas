@@ -1121,6 +1121,18 @@ async function main() {
     const vv = await ver('3166660001');
     esperar('visitante confere a revenda pelo WhatsApp (sem o 9 também)', vv.encontrada && vv.nome === 'Gás Manual' && vv.ativa && Object.keys(vv).length === 4, vv);
     esperar('número desconhecido não é achado', (await ver('31955550000')).encontrada === false);
+    esperar('acha com o 9, com máscara e com 55 na frente', (await ver('(31) 96666-0001')).encontrada && (await ver('5531966660001')).encontrada && (await ver('+55 31 96666-0001')).encontrada);
+    await su.query(`insert into prospects (nome_fantasia, telefone1, municipio, regiao) values ('Só prospect','31955550099','Betim','BH')`);
+    esperar('empresa só na lista antiga, sem revenda, não aparece', (await ver('31955550099')).encontrada === false);
+    await su.query(`delete from prospects where telefone1='31955550099'`);
+    await su.query(`update revendas set ativa = false where id = $1`, [id]);
+    esperar('revenda desativada aparece como desativada', (await ver('31966660001')).ativa === false);
+    await su.query(`update revendas set ativa = true where id = $1`, [id]);
+    await um(su, admin, `select admin_adicionar_membro($1,'31966660011','entregador','Zé')`, [id]);
+    esperar('o número de um entregador também acha a revenda', (await ver('31966660011')).nome === 'Gás Manual');
+    await esperarErro('número incompleto é recusado', () => ver('3199'), 'telefone_invalido');
+    const naoVe = await como(su, null, `select verificar_revenda('31966660001')::text as r`, [], { role: 'anon' });
+    esperar('não mostra telefone, endereço nem dono', !/5531|Rua|dono|lat/i.test(naoVe[0].r), naoVe[0].r);
     const pedir = async (tel, nome = 'Gás do Zé') => (await como(su, null, `select solicitar_cadastro_revenda($1,$2,'Itabira') as r`, [nome, tel], { role: 'anon' }))[0].r;
     const n0 = (await q1(`select count(*)::int n from notificacoes where tipo='cadastro_revenda'`)).n;
     esperar('visitante pede cadastro e o admin é avisado', (await pedir('31955550001')).ok && (await q1(`select count(*)::int n from notificacoes n join admins a on a.user_id = n.user_id where tipo='cadastro_revenda' and corpo like '%Gás do Zé%Itabira%(31) 955550001%'`)).n >= 1);

@@ -76,3 +76,102 @@
   .assistente-painel.atendendo { position: fixed; inset: 0; width: 100vw; height: 100dvh; border-radius: 0; }
   .assistente-painel.atendendo .assistente-conversa { padding: 0.75rem; }
 }
+
+/* Telas do pedido mais compactas dentro da janela do Jãozinho (o site normal não muda) */
+.assistente-tela { container-type: inline-size; font-size: 0.94rem; }
+.assistente-tela .cartao { padding: 0.85rem; border-radius: 16px; }
+.assistente-tela .cartao + .cartao, .assistente-tela > * + * { margin-top: 0.6rem; }
+.assistente-tela h1, .assistente-tela h2 { font-size: 1.12rem; margin-bottom: 0.45em; }
+.assistente-tela h3 { font-size: 1rem; }
+.assistente-tela p { margin-bottom: 0.5em; }
+.assistente-tela .campo { margin-bottom: 0.65rem; }
+.assistente-tela .campo > span { font-size: 0.85rem; margin-bottom: 0.25rem; }
+.assistente-tela .campo small { font-size: 0.78rem; margin-top: 0.2rem; }
+.assistente-tela input, .assistente-tela .selecao { min-height: 44px; padding-top: 0.4rem; padding-bottom: 0.4rem; font-size: 0.98rem; }
+.assistente-tela .btn { min-height: 44px; padding: 0.5rem 1rem; font-size: 0.95rem; }
+.assistente-tela .btn-gigante, .assistente-tela .etapa-acoes .btn-sec { min-height: 50px; font-size: 1.02rem; border-radius: 14px; }
+.assistente-tela .etapa-acoes { margin-top: 0.75rem; gap: 0.5rem; }
+/* Etapas: só as bolinhas; o nome aparece na etapa atual */
+.assistente-tela .etapas { margin-bottom: 0.6rem; }
+.assistente-tela .etapas button { font-size: 0.68rem; gap: 0.2rem; }
+.assistente-tela .etapas button i { width: 26px; height: 26px; font-size: 0.78rem; }
+.assistente-tela .etapas li + li::before { top: 12px; right: calc(50% + 17px); left: calc(-50% + 17px); }
+.assistente-tela .etapas li:not(.atual) button > :not(i) { visibility: hidden; }
+/* Botijões e quantidades */
+.assistente-tela .tipos { gap: 0.45rem; }
+@container (min-width: 440px) { .assistente-tela .tipos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.assistente-tela .tipos button { padding: 1.4rem 0.3rem 0.55rem; border-radius: 14px; }
+.assistente-tela .tipos .botijao { width: auto; height: 74px; }
+.assistente-tela .tipos strong { margin-top: 0.3rem; font-size: 0.98rem; }
+.assistente-tela .tipos small { font-size: 0.74rem; }
+.assistente-tela .tipo-comum { top: 0.4rem; left: 0.4rem; font-size: 0.64rem; }
+.assistente-tela .tipo-marca { top: 0.35rem; right: 0.35rem; width: 20px; height: 20px; border-radius: 6px; }
+.assistente-tela .quantidades { gap: 0.45rem; }
+.assistente-tela .quantidades button { min-height: 58px; font-size: 1.4rem; border-radius: 14px; }
+.assistente-tela .quantidades button small { font-size: 0.7rem; }
+.assistente-tela .quantidade-fila { margin-bottom: 0.15rem; }
+.assistente-tela .quantidade-fila .botijao { height: 40px; width: auto; }
+.assistente-tela .quantidade-fila .botijao + .botijao { margin-left: -16px; }
+.assistente-tela .quantidades button.quantidade-mais { min-height: 46px; font-size: 0.95rem; }
+.assistente-tela .qtd-contador { padding: 0.4rem; border-radius: 14px; }
+.assistente-tela .qtd-contador span { font-size: 1.4rem; }
+.assistente-tela .quantidades .qtd-contador button { width: 44px; min-height: 44px; }
+/* Resumo, ofertas e entrega */
+.assistente-tela .resumo { margin-bottom: 0.6rem; }
+.assistente-tela .resumo-linha { padding: 0.5rem 0.4rem 0.5rem 0.7rem; gap: 0.5rem; }
+.assistente-tela .resumo-linha .botijao { height: 46px; width: auto; }
+.assistente-tela .oferta { padding: 0.8rem; gap: 0.4rem; border-radius: 16px; }
+.assistente-tela .procurando { padding: 0.5rem 0.3rem; }
+.assistente-tela .chama-anim { width: 54px; height: 54px; border-radius: 17px; margin-bottom: 0.3rem; }
+.assistente-tela .contagem { font-size: 1.5rem; }
+.assistente-tela .aneis { margin: 0.2rem 0 0.5rem; }
+.assistente-tela .aneis-lista li { padding: 0.2rem 0.6rem; font-size: 0.78rem; }
+.assistente-tela .bordao { font-size: 1.7rem; margin: 0; }
+.assistente-tela .codigo-caixa { padding: 0.7rem; }
+.assistente-tela .codigo-entrega { font-size: 2.4rem; letter-spacing: 0.45rem; padding-left: 0.45rem; }
+.assistente-tela .estado { padding: 1.2rem 0.6rem; }
+.assistente-tela .endereco-caixa { padding: 0.55rem 0.7rem; }
+
+/* Janela responsiva: o tamanho segue a tela, em qualquer largura e altura */
+.assistente-conversa { overscroll-behavior: contain; }
+.assistente-painel { height: min(620px, calc(100dvh - 3rem)); }
+.assistente-painel.atendendo { width: min(520px, calc(100vw - 2rem)); height: min(760px, calc(100dvh - 2rem)); }
+@media (min-width: 1600px) {
+  .assistente-painel { width: 420px; height: min(680px, calc(100dvh - 3rem)); }
+  .assistente-painel.atendendo { width: 580px; height: min(860px, calc(100dvh - 3rem)); }
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+  .assistente-painel, .assistente-painel.atendendo { width: min(460px, calc(100vw - 2rem)); height: calc(100dvh - 2rem); }
+}
+/* Celular: a janela ocupa a tela toda, também na conversa */
+@media (max-width: 599px) {
+  .assistente-painel, .assistente-painel.atendendo { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; border-radius: 0; }
+  .assistente-painel > header { padding-top: max(0.6rem, env(safe-area-inset-top)); }
+  .assistente-conversa { padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom)); }
+  .assistente-balao { max-width: calc(100vw - 7rem); }
+}
+/* Celular deitado ou tela baixa: aproveita toda a altura e encolhe o cabeçalho */
+@media (max-height: 560px) {
+  .assistente-painel, .assistente-painel.atendendo { height: calc(100dvh - 1rem); }
+  .assistente-painel > header { padding-top: 0.4rem; padding-bottom: 0.4rem; }
+  .assistente-rosto { flex-basis: 44px; height: 44px; }
+  .assistente-rosto .buti { width: 38px; height: auto; }
+  .assistente-botao { width: 64px; height: 64px; }
+  .assistente-botao .buti { width: 50px; height: auto; }
+}
+@media (max-width: 599px), (max-height: 420px) {
+  .assistente-painel, .assistente-painel.atendendo { position: fixed; inset: 0; width: 100vw; height: 100dvh; border-radius: 0; }
+}
+
+/* Pedidos anteriores, na conversa */
+.assistente-pedidos { list-style: none; display: grid; gap: 0.45rem; width: 100%; margin: 0 0 0.6rem; padding: 0; animation: aparecer 0.25s ease-out; }
+.assistente-pedidos li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; padding: 0.65rem 0.8rem; background: #fff; border: 1px solid var(--borda); border-radius: 14px; }
+.assistente-pedidos li.aberto { border-color: var(--chama); box-shadow: 0 0 0 3px var(--chama-anel); }
+.assistente-pedidos li > div { flex: 1 1 160px; min-width: 0; }
+.assistente-pedidos strong { display: block; font-size: 0.95rem; }
+.assistente-pedidos small { color: var(--texto-suave); font-size: 0.8rem; }
+.assistente-pedidos .btn { min-height: 38px; }
+
+/* Finalizar conversa: sempre por último na conversa */
+.assistente-finalizar { display: block; margin: 0.6rem auto 0.2rem; min-height: 40px; padding: 0.35rem 1rem; border: none; border-radius: 99px; background: none; font: inherit; font-size: 0.86rem; font-weight: 700; color: var(--texto-suave); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.assistente-finalizar:hover { color: var(--vermelho); background: var(--vermelho-claro); }

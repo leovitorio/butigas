@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { supabase, rpc } from '../lib/supabase.js';
 import { useAoVivo } from '../lib/aoVivo.js';
 import { idDoAparelho } from '../lib/aparelho.js';
@@ -61,7 +60,7 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
       <p className="assistente-aviso">Você não tem pedido em andamento neste aparelho.
         <span className="linha mt">
           <button type="button" className="btn btn-peq" onClick={() => onFala?.('pedir')}>Pedir gás</button>
-          <Link to="/meus-pedidos" className="btn btn-sec btn-peq">Pedidos anteriores</Link>
+          <button type="button" className="btn btn-sec btn-peq" onClick={() => onFala?.('anteriores')}>Pedidos anteriores</button>
         </span>
       </p>
     );
