@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/anp", "destination": "https://revendedoresapi.anp.gov.br/v1/glp" },
+    { "source": "/((?!api/|assets/|icons/|sw.js|manifest.webmanifest|offline.html).*)", "destination": "/index.html" }
+  ]
+}

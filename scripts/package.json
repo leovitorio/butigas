@@ -1,0 +1,20 @@
+{
+  "name": "butigas-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Scripts de importação do Butigás (Receita Federal e ANP). Rodados manualmente, fora do app.",
+  "scripts": {
+    "importar-cnpj": "node importar-cnpj/index.js",
+    "importar-anp": "node importar-anp/index.js",
+    "amostra-cnpj": "node importar-cnpj/teste/gerar-amostra.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "csv-parse": "^7.0.3",
+    "iconv-lite": "^0.7.3",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "yazl": "^3.3.1"
+  }
+}

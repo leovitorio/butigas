@@ -1,0 +1,12 @@
+/* Escolha dos tipos de botijão (cliente e revenda) */
+.botijao { display: block; max-width: 100%; }
+.tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+@media (min-width: 700px) { .tipos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tipos button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 1.9rem 0.5rem 0.9rem; font: inherit; color: var(--texto); background: #fff; border: 1.5px solid var(--borda); border-radius: var(--raio); cursor: pointer; transition: border-color var(--transicao), box-shadow var(--transicao), background var(--transicao); }
+.tipos button:hover { border-color: #bcc5d3; }
+.tipos button.ativo { border-color: var(--chama); background: var(--chama-clara); box-shadow: 0 0 0 4px var(--chama-anel); }
+.tipos strong { margin-top: 0.5rem; font-size: 1.1rem; }
+.tipos small { color: var(--texto-suave); line-height: 1.3; text-align: center; }
+.tipo-comum { position: absolute; top: 0.6rem; left: 0.6rem; padding: 0.12rem 0.5rem; border-radius: 99px; font-size: 0.72rem; font-weight: 800; color: #fff; background: var(--chama); }
+.tipo-marca { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-content: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; background: #fff; border: 1.5px solid var(--borda-forte); }
+.tipos .ativo .tipo-marca { background: var(--chama); border-color: var(--chama); }

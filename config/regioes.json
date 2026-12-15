@@ -1,0 +1,26 @@
+{
+  "uf": "MG",
+  "situacao_ativa": "02",
+  "cnaes": ["4784900"],
+  "regioes": {
+    "BH": {
+      "nome": "BH e região",
+      "municipios": [
+        "Baldim", "Belo Horizonte", "Betim", "Brumadinho", "Caeté", "Capim Branco", "Confins",
+        "Contagem", "Esmeraldas", "Florestal", "Ibirité", "Igarapé", "Itaguara", "Itatiaiuçu",
+        "Jaboticatubas", "Juatuba", "Lagoa Santa", "Mário Campos", "Mateus Leme", "Matozinhos",
+        "Nova Lima", "Nova União", "Pedro Leopoldo", "Raposos", "Ribeirão das Neves", "Rio Acima",
+        "Rio Manso", "Sabará", "Santa Luzia", "São Joaquim de Bicas", "São José da Lapa", "Sarzedo",
+        "Taquaraçu de Minas", "Vespasiano"
+      ]
+    },
+    "Itabira": {
+      "nome": "Itabira e região",
+      "municipios": [
+        "Itabira", "João Monlevade", "Nova Era", "Bela Vista de Minas", "Santa Maria de Itabira",
+        "Itambé do Mato Dentro", "Passabém", "Ferros", "Bom Jesus do Amparo",
+        "São Gonçalo do Rio Abaixo", "Rio Piracicaba", "Barão de Cocais", "Santa Bárbara", "Catas Altas"
+      ]
+    }
+  }
+}

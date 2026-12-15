@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#104fa2" />
+    <meta name="description" content="Butigás: peça gás de cozinha pelo ímã da geladeira." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>Butigás</title>
+    <style>
+      /* Abertura: aparece antes do JavaScript carregar e some com fade */
+      #abertura {
+        position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px;
+        background: radial-gradient(120% 90% at 50% 35%, #1a63c4 0%, #104fa2 55%, #0b3a78 100%);
+        transition: opacity .45s ease, visibility .45s ease;
+      }
+      #abertura.saindo { opacity: 0; visibility: hidden; }
+      #abertura svg { width: 124px; height: 124px; filter: drop-shadow(0 18px 30px rgba(0,0,0,.28)); }
+      #abertura .ab-fundo { fill: #fff; transform-box: view-box; transform-origin: 256px 256px; animation: abEntra .7s cubic-bezier(.34,1.56,.64,1) both; }
+      #abertura .ab-chama { fill: #104fa2; transform-box: view-box; transform-origin: 256px 400px; animation: abAcende .6s .35s cubic-bezier(.34,1.56,.64,1) both, abTremula 1.3s 1s ease-in-out infinite; }
+      #abertura .ab-miolo { fill: #A9A9A9; transform-box: view-box; transform-origin: 256px 402px; animation: abAcende .6s .5s cubic-bezier(.34,1.56,.64,1) both, abTremula 1s 1.1s ease-in-out infinite reverse; }
+      /* Nome: letra por letra, depois um reflexo passa só por dentro das letras */
+      #abertura .ab-texto {
+        position: relative; display: flex; padding: 2px 4px; font-kerning: none;
+        color: #fff; font: 800 34px/1.1 'Plus Jakarta Sans Variable', system-ui, sans-serif; letter-spacing: -.5px;
+      }
+      #abertura .ab-texto span:not(.ab-reflexo) { display: inline-block; animation: abLetra .5s calc(.55s + var(--i) * 70ms) cubic-bezier(.34,1.56,.64,1) both; }
+      /* Reflexo: uma cópia das letras por cima, com uma faixa diagonal recortada no formato das letras */
+      #abertura .ab-reflexo {
+        position: absolute; inset: 0; padding: inherit; display: block; white-space: nowrap; font-kerning: none; pointer-events: none;
+        background: linear-gradient(105deg, transparent 0 36%, #7fb0ee 43%, #dcebff 48%, #ffffff 50%, #dcebff 52%, #7fb0ee 57%, transparent 64% 100%) 130% 0 / 260% 100% no-repeat;
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: transparent;
+        animation: abReflexo 1.1s 1.55s cubic-bezier(.45,.05,.35,1) both;
+      }
+      /* Frase: palavra por palavra, e o "gás!" dá um balanço */
+      #abertura .ab-bordao {
+        display: flex; gap: .32em; margin-top: -6px;
+        color: rgba(255,255,255,.88); font: 700 17px/1 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+      }
+      #abertura .ab-bordao span { display: inline-block; animation: abPalavra .45s calc(1.15s + var(--i) * 120ms) cubic-bezier(.34,1.56,.64,1) both; }
+      #abertura .ab-bordao .ab-gas {
+        color: #104fa2; background: #fff; padding: 3px 9px; border-radius: 999px; margin-top: -3px;
+        animation: abPalavra .45s 1.39s cubic-bezier(.34,1.56,.64,1) both, abBalanco .6s 1.85s ease-in-out both;
+      }
+      @keyframes abEntra { from { transform: scale(.4) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes abAcende { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes abTremula { 0%,100% { transform: scale(1,1); } 25% { transform: scale(.97,1.05) skewX(-2deg); } 50% { transform: scale(1.03,.97); } 75% { transform: scale(.98,1.03) skewX(2deg); } }
+      @keyframes abLetra { from { transform: translateY(110%) rotate(8deg); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes abReflexo { 0% { background-position: 130% 0; opacity: 1; } 85% { opacity: 1; } 100% { background-position: -30% 0; opacity: 0; } }
+      @keyframes abPalavra { from { transform: scale(.4) translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes abBalanco { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg) scale(1.08); } 50% { transform: rotate(6deg) scale(1.08); } 75% { transform: rotate(-3deg); } }
+      @keyframes abSobe { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #abertura * { animation: none !important; } }
+    </style>
+  </head>
+  <body>
+    <div id="abertura" aria-hidden="true">
+      <svg viewBox="0 0 512 512">
+        <g class="ab-fundo">
+          <path fill-rule="evenodd" d="M178 34H334Q352 34 356 52L368 108H144L156 52Q160 34 178 34ZM190 56H236Q244 56 244 64V82Q244 90 236 90H190Q182 90 182 82V64Q182 56 190 56ZM276 56H322Q330 56 330 64V82Q330 90 322 90H276Q268 90 268 82V64Q268 56 276 56Z" />
+          <path d="M256 114C386 114 434 164 434 262V318C434 418 376 454 256 454C136 454 78 418 78 318V262C78 164 126 114 256 114Z" />
+          <path d="M148 460H364L374 490Q377 500 366 500H146Q135 500 138 490Z" />
+        </g>
+        <g transform="translate(256 290) scale(0.72) translate(-256 -235)">
+          <path class="ab-chama" d="M256 70c18 70 96 112 96 210 0 66-43 120-96 120s-96-54-96-120c0-46 22-78 44-104 4 34 18 56 40 66-12-74 0-128 12-172z" />
+          <path class="ab-miolo" d="M256 250c10 34 48 54 48 100 0 30-22 52-48 52s-48-22-48-52c0-26 14-42 26-52 2 18 10 28 20 32-4-34 0-58 2-80z" />
+        </g>
+      </svg>
+      <div class="ab-texto" aria-label="Butigás"><span style="--i:0">B</span><span style="--i:1">u</span><span style="--i:2">t</span><span style="--i:3">i</span><span style="--i:4">g</span><span style="--i:5">á</span><span style="--i:6">s</span><span class="ab-reflexo" aria-hidden="true">Butigás</span></div>
+      <div class="ab-bordao"><span style="--i:0">Ó</span><span style="--i:1">o</span><span class="ab-gas">gás!</span></div>
+    </div>
+    <script>
+      // Abertura: espera as animações de entrada terminarem (logo, nome, frase e reflexo),
+      // deixa a chama tremular mais um pouco e some com fade. Independe do app carregar.
+      (function () {
+        var ab = document.getElementById('abertura');
+        if (!ab) return;
+        function sair() { ab.classList.add('saindo'); setTimeout(function () { ab.remove(); }, 500); }
+        var anims = ab.getAnimations ? ab.getAnimations({ subtree: true }) : [];
+        var finitas = anims.filter(function (a) { return isFinite(a.effect.getComputedTiming().endTime); })
+          .map(function (a) { return a.finished.catch(function () {}); });
+        var limite = new Promise(function (ok) { setTimeout(ok, 6000); }); // nunca prende a tela
+        Promise.race([Promise.all(finitas), limite])
+          .then(function () { return new Promise(function (ok) { setTimeout(ok, 700); }); })
+          .then(sair);
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

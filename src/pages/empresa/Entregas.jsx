@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useState } from 'react';
+import Selecao from '../../components/Selecao.jsx';
+import { Truck, Map, MapPinCheck, MessageCircle, Phone, CircleCheck } from 'lucide-react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
+import { Confirmacao } from '../../components/Modal.jsx';
+import { rpc } from '../../lib/supabase.js';
+import { useAoVivo } from '../../lib/aoVivo.js';
+import { useIntervalo, useRelogio, useVisivel } from '../../lib/hooks.js';
+import { botijoes } from '../../lib/botijoes.js';
+import { hora, mmss, moeda, telefoneBonito, urlWhatsApp } from '../../lib/formatar.js';
+import { mensagemErro } from '../../lib/erros.js';
+
+const STATUS = {
+  oferta_escolhida: ['Aceito: separar o gás', 'selo-chama'],
+  em_rota: ['Em rota', 'selo-info'],
+  entregue: ['Entregue', 'selo-ok'],
+  cancelado: ['Cancelado', 'selo-erro'],
+};
+
+// O entregador avança a entrega pelo link, sem login
+const mensagemEntregador = (p) => `Entrega Butigás: ${botijoes(p)} em ${p.bairro}, até ${hora(p.prazo_em)}.\n\n`
+  + `Abra o link para ver o endereço e marcar quando sair, chegar e entregar:\n${window.location.origin}/e/${p.token_entregador}`;
+
+export default function Entregas() {
+  const { sb, perfil, recarregarPerfil } = useOutletContext();
+  const visivel = useVisivel();
+  const [lista, setLista] = useState(null);
+  const [membros, setMembros] = useState([]);
+  const [erro, setErro] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [trote, setTrote] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const agora = useRelogio(lista?.[0]?.servidor_agora);
+  const gerencia = perfil.papel !== 'entregador';
+
+  const carregar = useCallback(async () => {
+    try { setLista(await rpc(sb, 'minhas_entregas')); setErro(null); } catch (e) { setErro(e); }
+  }, [sb]);
+  useIntervalo(carregar, visivel ? 15000 : null, true);
+  useAoVivo(sb, ['pedidos'], carregar);
+  const carregarMembros = useCallback(async () => {
+    if (gerencia) await rpc(sb, 'membros_da_revenda').then((m) => setMembros(m.filter((x) => x.ativo))).catch(() => {});
+  }, [sb, gerencia]);
+  useEffect(() => { carregarMembros(); }, [carregarMembros]);
+  useAoVivo(sb, ['revenda_membros'], carregarMembros, { ativo: gerencia, reserva: 120000 });
+
+  async function acao(fn, args, texto) {
+    setMsg(null);
+    try { await rpc(sb, fn, args); if (texto) setMsg({ tipo: 'ok', texto }); carregar(); recarregarPerfil(); }
+    catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); }
+  }
+
+  async function confirmarTrote() {
+    setOcupado(true);
+    await acao('cancelar_pedido', { p_pedido_id: trote.pedido_id, p_motivo: 'trote' }, 'Trote registrado. O pedido saiu das suas pendências.');
+    setOcupado(false); setTrote(null);
+  }
+
+  if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
+  if (!lista) return <Carregando />;
+  const abertas = lista.filter((p) => ['oferta_escolhida', 'em_rota'].includes(p.status));
+  const recentes = lista.filter((p) => !['oferta_escolhida', 'em_rota'].includes(p.status));
+
+  return (
+    <div>
+      <h1>{perfil.papel === 'entregador' ? 'Minhas entregas' : 'Entregas da revenda'}</h1>
+      {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+      {abertas.length === 0 ? (
+        <Vazio icone={Truck} titulo="Nenhuma entrega pendente">
+          {perfil.papel === 'entregador' ? 'Quando o dono ou o atendente passar uma entrega para você, ela aparece aqui.' : 'Os pedidos que os clientes aceitarem aparecem aqui.'}
+        </Vazio>
+      ) : (
+        <div className="grade-cartoes">
+          {abertas.map((p) => {
+            const faltam = (new Date(p.prazo_em).getTime() - agora) / 1000;
+            return (
+              <div key={p.pedido_id} className="cartao pedido-cartao">
+                <div className="pedido-cabeca">
+                  <div>
+                    <span className={`selo ${p.chegou_em ? 'selo-ok' : STATUS[p.status][1]}`}>{p.chegou_em ? 'Chegou no local' : STATUS[p.status][0]}</span>
+                    <h3 style={{ margin: '0.3rem 0 0' }}>{p.bairro}</h3>
+                    <small className="suave">{p.municipio}</small>
+                  </div>
+                  <div className="pedido-qtd centro">{p.quantidade}{p.itens?.map((i) => <small key={i.tipo}>{i.quantidade} × {i.tipo}</small>)}<small>{moeda(p.valor)}</small></div>
+                </div>
+                <div className="endereco-caixa" style={{ background: '#fff', border: '1px dashed var(--borda)', borderRadius: 12, padding: '0.6rem' }}>{p.nome_cliente && <><strong>{p.nome_cliente}</strong><br /></>}{p.endereco}</div>
+                <div className={`tempo-restante ${faltam < 300 ? 'acabando' : ''}`}>
+                  {faltam > 0 ? <>⏱ {mmss(faltam)} <small className="suave">até {hora(p.prazo_em)}</small></> : <>Atrasado · prazo era {hora(p.prazo_em)}</>}
+                </div>
+                {p.travado && <Aviso tipo="erro">Travado por código errado. Fale com o Butigás.</Aviso>}
+                <div className="grade-2">
+                  <a className="btn btn-sec" href={`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`} target="_blank" rel="noreferrer"><Map />Mapa</a>
+                  {p.telefone_cliente && <a className="btn btn-sec" href={`tel:+${p.telefone_cliente}`}><Phone />{telefoneBonito(p.telefone_cliente)}</a>}
+                </div>
+                {gerencia && (
+                  <label className="campo" style={{ margin: 0 }}><span>Entregador</span>
+                    <Selecao value={p.entregador_membro_id || ''}
+                      onChange={(e) => acao('atribuir_entregador', { p_pedido_id: p.pedido_id, p_membro_id: e.target.value || null }, 'Entregador atualizado.')}>
+                      <option value="">Sem entregador definido</option>
+                      {membros.map((m) => <option key={m.id} value={m.id}>{m.nome || telefoneBonito(m.telefone)}</option>)}
+                    </Selecao>
+                  </label>
+                )}
+                {p.token_entregador && (
+                  <a className="btn btn-sec btn-bloco" target="_blank" rel="noreferrer"
+                    href={urlWhatsApp(p.entregador_telefone || '', mensagemEntregador(p))}><MessageCircle />Enviar link ao entregador</a>
+                )}
+                {p.status === 'em_rota' && p.chegou_em === null && (
+                  <button type="button" className="btn btn-bloco" onClick={() => acao('marcar_chegada', { p_pedido_id: p.pedido_id }, 'Chegada registrada. O cliente foi avisado.')}><MapPinCheck />Chegou no local</button>
+                )}
+                {p.status === 'oferta_escolhida' && (
+                  <button type="button" className="btn btn-bloco" onClick={() => acao('marcar_em_rota', { p_pedido_id: p.pedido_id }, 'Marcado como saiu para entrega.')}><Truck />Saiu para entrega</button>
+                )}
+                {!p.travado && <Link className="btn btn-ok btn-bloco" to={`/empresa/entregas/${p.pedido_id}/confirmar`}><CircleCheck />Confirmar entrega</Link>}
+                <button type="button" className="btn btn-texto" onClick={() => setTrote(p)}>Ninguém pediu? Informar trote</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {recentes.length > 0 && (
+        <>
+          <h2 className="mt">Últimas 24 horas</h2>
+          <div className="grade-cartoes">
+            {recentes.map((p) => (
+              <div key={p.pedido_id} className="cartao linha-entre">
+                <div><strong>{p.bairro}</strong> · {botijoes(p)} · {moeda(p.valor)}<br /><small className="suave">{p.entregador_nome || (p.entregador_telefone && telefoneBonito(p.entregador_telefone))}</small></div>
+                <span className={`selo ${STATUS[p.status][1]}`}>{p.cancelado_por === 'revenda_trote' ? 'Trote' : STATUS[p.status][0]}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <Confirmacao aberto={Boolean(trote)} titulo="Informar trote?" textoSim="Sim, foi trote" perigo ocupado={ocupado}
+        onSim={confirmarTrote} onNao={() => setTrote(null)}>
+        Use só quando ninguém no endereço fez o pedido. O pedido é cancelado sem prejudicar sua revenda e o ímã do cliente recebe uma advertência (3 trotes bloqueiam o ímã).
+      </Confirmacao>
+    </div>
+  );
+}

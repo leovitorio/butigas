@@ -1,0 +1,268 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Check, Flame, LocateFixed, Minus, Pencil, Plus } from 'lucide-react';
+import { Aviso, Erro } from '../../components/Estados.jsx';
+import Botijao from '../../components/Botijao.jsx';
+import TiposBotijao from '../../components/TiposBotijao.jsx';
+import CamposEndereco from '../../components/CamposEndereco.jsx';
+import { rpc } from '../../lib/supabase.js';
+import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar } from '../../lib/botijoes.js';
+import { mascaraCep, soDigitos } from '../../lib/formatar.js';
+import { acharNoMapa, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
+import { ENDERECO_VAZIO, ruaENumero, simples } from '../../lib/endereco.js';
+
+const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
+const ETAPAS = ['Botijão', 'Quantidade', 'Nome', 'Endereço', 'Resumo'];
+const RESUMO = 4;
+
+const enderecoDe = (s) => (s?.logradouro ? {
+  cep: mascaraCep(s.cep || ''), logradouro: s.logradouro, numero: s.numero || '', complemento: s.complemento || '',
+  bairro: s.bairro || '', municipio: s.municipio || '',
+} : ENDERECO_VAZIO);
+// O complemento não muda o lugar no mapa
+const lugar = (e) => [e.cep, e.logradouro, e.numero, e.bairro, e.municipio].map((x) => x.trim()).join('|');
+
+/**
+ * Pedido em etapas: botijão, quantidade, nome, endereço e resumo. Nada é enviado antes do
+ * "Confirmar pedido". sugestao: nome e endereço do último pedido deste aparelho.
+ */
+export default function FazerPedido({ sb, codigo, sugestao, onCriado }) {
+  const navegar = useNavigate();
+  const loc = useLocation();
+  const [qtds, setQtds] = useState({ P13: 1 }); // quantidade por tipo; só os tipos escolhidos
+  const [nome, setNome] = useState(sugestao?.nome || '');
+  const [end, setEnd] = useState(() => enderecoDe(sugestao));
+  const [local, setLocal] = useState(null);
+  const [erro, setErro] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [localizando, setLocalizando] = useState(false);
+  const [alcancada, setAlcancada] = useState(0); // etapa mais adiantada já liberada
+  const titulo = useRef(null);
+  // Última posição achada, com o endereço a que ela pertence
+  const posicao = useRef(sugestao?.lat != null ? { lugar: lugar(enderecoDe(sugestao)), lat: sugestao.lat, lng: sugestao.lng } : null);
+
+  // A etapa fica no histórico: o "voltar" do celular volta uma etapa, sem perder o preenchido
+  const etapa = Math.min(loc.state?.etapa || 0, alcancada);
+  const revisando = alcancada === RESUMO && etapa < RESUMO;
+  const sugerido = sugestao?.logradouro && lugar(end) === lugar(enderecoDe(sugestao));
+
+  const escolhidos = TIPOS_BOTIJAO.filter((t) => qtds[t.id]);
+  const total = escolhidos.reduce((soma, t) => soma + qtds[t.id], 0);
+  const alternar = (id) => { setErro(null); setQtds(({ [id]: tinha, ...resto }) => (tinha ? resto : { ...resto, [id]: 1 })); };
+
+  function ir(n) {
+    setErro(null);
+    setAlcancada((x) => Math.max(x, n));
+    navegar(loc.pathname, { state: { etapa: n } });
+  }
+
+  const primeira = useRef(true);
+  useEffect(() => {
+    if (primeira.current) { primeira.current = false; return; }
+    setErro(null);
+    window.scrollTo({ top: 0 });
+    titulo.current?.focus({ preventScroll: true });
+  }, [etapa]);
+
+  // Se depois a pessoa troca o CEP ou a cidade, a entrega é em outro lugar: vale o endereço, não o aparelho
+  const localVale = local && local.precisao <= PRECISAO_MAXIMA_M
+    && (!local.municipio || simples(local.municipio) === simples(end.municipio.trim()))
+    && (!local.cep || soDigitos(local.cep) === soDigitos(end.cep));
+
+  async function usarLocalizacao() {
+    setErro(null); setLocalizando(true);
+    try {
+      const pos = await minhaLocalizacao();
+      const achado = await enderecoDaPosicao(pos).catch(() => null);
+      if (achado) {
+        // O número vem da pessoa: o do endereço anterior não vale na rua nova
+        setEnd((x) => ({
+          ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro, municipio: achado.municipio,
+          ...(simples(achado.logradouro) !== simples(x.logradouro) && { numero: '', complemento: '' }),
+        }));
+      }
+      setLocal({ ...pos, cep: achado?.cep || '', municipio: achado?.municipio || '', achou: Boolean(achado?.logradouro) });
+    } catch (e) { setErro(e.message); } finally { setLocalizando(false); }
+  }
+
+  function outroEndereco() { setEnd(ENDERECO_VAZIO); setLocal(null); setErro(null); }
+
+  function erroDoEndereco() {
+    const cep = soDigitos(end.cep);
+    if (cep && cep.length !== 8) return 'Confira o CEP: são 8 números.';
+    if (!end.logradouro.trim() || !end.bairro.trim() || !end.municipio.trim()) return 'Preencha rua, bairro e cidade.';
+    if (!end.numero.trim()) return 'Preencha o número da casa. Se não tiver, escreva S/N.';
+    return null;
+  }
+
+  // Confere a etapa do endereço e acha a casa no mapa já aqui, onde ainda dá para corrigir
+  async function conferirEndereco() {
+    const falta = erroDoEndereco();
+    if (falta) { setErro(falta); return false; }
+    if (localVale) { posicao.current = { lugar: lugar(end), lat: local.lat, lng: local.lng }; return true; }
+    if (posicao.current?.lugar === lugar(end)) return true;
+    setOcupado(true);
+    try {
+      const pos = await acharNoMapa({ rua: ruaENumero(end), bairro: end.bairro.trim(), municipio: end.municipio.trim() });
+      if (!pos) { setErro({ codigo: 'localizacao_invalida' }); return false; }
+      posicao.current = { lugar: lugar(end), ...pos };
+      return true;
+    } finally { setOcupado(false); }
+  }
+
+  async function confirmar() {
+    setOcupado(true);
+    try {
+      const r = await rpc(sb, 'fazer_pedido', {
+        p_codigo: codigo, p_itens: escolhidos.map((t) => ({ tipo: t.id, quantidade: qtds[t.id] })), p_nome: nome, p_cep: soDigitos(end.cep),
+        p_logradouro: end.logradouro, p_numero: end.numero, p_complemento: end.complemento,
+        p_bairro: end.bairro, p_municipio: end.municipio, p_lat: posicao.current.lat, p_lng: posicao.current.lng,
+      });
+      await onCriado(r.pedido_id);
+    } catch (e) { setErro(e); } finally { setOcupado(false); }
+  }
+
+  async function avancar(e) {
+    e.preventDefault();
+    if (ocupado || localizando) return;
+    setErro(null);
+    if (etapa === 0 && !escolhidos.length) { setErro('Escolha pelo menos um botijão.'); return; }
+    if (etapa === 1 && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} botijões no total. Você escolheu ${total}.`); return; }
+    if (etapa === 2 && nome.trim().length < 2) { setErro('Informe seu nome.'); return; }
+    if (etapa === 3 && !(await conferirEndereco())) return;
+    if (etapa === RESUMO) {
+      // Alterou algo e pulou direto para o resumo pelo histórico: confere antes de enviar
+      if (!escolhidos.length) { ir(0); return; }
+      if (total > MAX_BOTIJOES) { ir(1); return; }
+      if (nome.trim().length < 2) { ir(2); return; }
+      if (posicao.current?.lugar !== lugar(end) || erroDoEndereco()) { ir(3); return; }
+      await confirmar();
+      return;
+    }
+    // Mudou os tipos: passa pela quantidade antes de voltar ao resumo
+    ir(revisando && etapa > 0 ? RESUMO : etapa + 1);
+  }
+
+  let conteudo;
+  if (etapa === 0) conteudo = (
+    <>
+      <p className="suave">Escolha um ou mais tipos.</p>
+      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum />
+    </>
+  );
+  else if (etapa === 1) conteudo = (
+    <div className="pilha">
+      {escolhidos.map((t) => (
+        <section key={t.id} aria-label={t.id}>
+          {escolhidos.length > 1 && <h2>{t.id} · {t.kg} kg</h2>}
+          <Quantidade tipo={t.id} valor={qtds[t.id]} cheio={total >= MAX_BOTIJOES} onMudar={(n) => { setErro(null); setQtds((x) => ({ ...x, [t.id]: n })); }} />
+        </section>
+      ))}
+      {escolhidos.length > 1 && <p className="centro" style={{ margin: 0 }}>Total: <strong>{contar(total)}</strong></p>}
+      {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} botijões no total.</p>}
+    </div>
+  );
+  else if (etapa === 2) conteudo = (
+    <label className="campo"><span>Seu nome</span>
+      <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={80} />
+      <small className="suave">Só a revenda que você escolher vê o seu nome.</small>
+    </label>
+  );
+  else if (etapa === 3) conteudo = (
+    <>
+      {sugerido && (
+        <Aviso tipo="ok">Este é o endereço do seu último pedido. Confira ou altere.{' '}
+          <button type="button" className="btn btn-sec btn-peq mt" onClick={outroEndereco}>Usar outro endereço</button>
+        </Aviso>
+      )}
+      <button type="button" className="btn btn-sec btn-bloco" onClick={usarLocalizacao} disabled={localizando || ocupado}>
+        {localizando ? 'Localizando…' : <><LocateFixed />Usar minha localização</>}
+      </button>
+      <p className="suave centro">Opcional, se você estiver no local da entrega. Ou comece pelo CEP:</p>
+      <CamposEndereco valor={end} onMudar={setEnd} comComplemento numeroObrigatorio />
+      {localVale && <Aviso tipo="ok">Localização recebida. {local.achou ? 'Confira a rua e o número da casa.' : 'Agora preencha o endereço.'}</Aviso>}
+      {local && !localVale && <Aviso tipo="info">Vamos usar o endereço escrito para achar sua casa. Confira a rua e o bairro.</Aviso>}
+    </>
+  );
+  else conteudo = (
+    <dl className="resumo">
+      {escolhidos.map((t) => (
+        <Linha key={t.id} rotulo={`${t.id} · ${t.kg} kg`} onAlterar={() => ir(1)} imagem={<Botijao tipo={t.id} altura={72} />}>
+          <strong>{contar(qtds[t.id])}</strong>
+        </Linha>
+      ))}
+      <div className="resumo-linha">
+        <div className="resumo-dado"><dt>Total</dt><dd><strong>{contar(total)}</strong></dd></div>
+        <button type="button" className="btn btn-texto btn-peq" onClick={() => ir(0)}><Pencil />Mudar tipos</button>
+      </div>
+      <Linha rotulo="Nome" onAlterar={() => ir(2)}><strong>{nome.trim()}</strong></Linha>
+      <Linha rotulo="Endereço" onAlterar={() => ir(3)}>
+        <strong>{ruaENumero(end)}{end.complemento.trim() && ` - ${end.complemento.trim()}`}</strong><br />
+        <span className="suave">{end.bairro.trim()}, {end.municipio.trim()}{end.cep && ` · CEP ${end.cep}`}</span>
+      </Linha>
+    </dl>
+  );
+
+  const TITULOS = ['Quais botijões você quer?', escolhidos.length === 1 ? `Quantos botijões ${escolhidos[0].id}?` : 'Quantos de cada?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
+  const rotuloAvancar = etapa === RESUMO ? (ocupado ? 'Enviando pedido…' : <><Flame />Confirmar pedido</>)
+    : ocupado ? 'Conferindo endereço…' : revisando && etapa > 0 ? <><Check />Voltar ao resumo</> : <>Continuar<ArrowRight /></>;
+
+  return (
+    <form noValidate onSubmit={avancar}>
+      <ol className="etapas" aria-label="Etapas do pedido">
+        {ETAPAS.map((nomeEtapa, i) => (
+          <li key={nomeEtapa} className={i === etapa ? 'atual' : i < etapa ? 'feita' : ''} aria-current={i === etapa ? 'step' : undefined}>
+            <button type="button" onClick={() => ir(i)} disabled={i >= etapa || ocupado} aria-label={`${nomeEtapa}, etapa ${i + 1} de ${ETAPAS.length}`}>
+              <i>{i < etapa ? <Check size={15} strokeWidth={3} /> : i + 1}</i><span>{nomeEtapa}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="cartao">
+        <h1 ref={titulo} tabIndex={-1} className="etapa-titulo">{TITULOS[etapa]}</h1>
+        {conteudo}
+        {etapa === RESUMO && <p className="suave">As revendas abertas perto de você enviam o preço e o prazo, e você escolhe. O pagamento é na entrega.</p>}
+        {erro && <div className="mt"><Erro erro={erro} /></div>}
+        <div className="etapa-acoes">
+          {etapa > 0 && !revisando && (
+            <button type="button" className="btn btn-sec" onClick={() => ir(etapa - 1)} disabled={ocupado}><ArrowLeft />Voltar</button>
+          )}
+          <button className="btn btn-gigante" disabled={ocupado || localizando}>{rotuloAvancar}</button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+// 1, 2 ou 3 num toque; acima disso, o "+" vira um contador. cheio: o pedido já está no limite
+function Quantidade({ tipo, valor, cheio, onMudar }) {
+  return (
+    <div className="quantidades" role="radiogroup" aria-label={`Quantidade de botijões ${tipo}`}>
+      {[1, 2, 3].map((n) => (
+        <button key={n} type="button" role="radio" aria-checked={valor === n} aria-label={`${contar(n)} ${tipo}`} className={valor === n ? 'ativo' : ''} onClick={() => onMudar(n)}>
+          <span className="quantidade-fila" aria-hidden="true">{Array.from({ length: n }, (_, i) => <Botijao key={i} tipo={tipo} altura={76} />)}</span>
+          {n}<small>{n === 1 ? 'botijão' : 'botijões'}</small>
+        </button>
+      ))}
+      {valor <= 3 ? (
+        <button type="button" className="quantidade-mais" onClick={() => onMudar(4)} aria-label={`Mais de 3 botijões ${tipo}`}><Plus />Mais de 3</button>
+      ) : (
+        <div className="quantidade-mais qtd-contador" role="group" aria-label={`Mais de 3 botijões ${tipo}`}>
+          <button type="button" onClick={() => onMudar(valor - 1)} aria-label={`Tirar um ${tipo}`}><Minus /></button>
+          <span aria-live="polite">{valor}<small>botijões</small></span>
+          <button type="button" onClick={() => onMudar(valor + 1)} disabled={cheio} aria-label={`Adicionar um ${tipo}`}><Plus /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Linha({ rotulo, imagem, onAlterar, children }) {
+  return (
+    <div className="resumo-linha">
+      {imagem}
+      <div className="resumo-dado"><dt>{rotulo}</dt><dd>{children}</dd></div>
+      <button type="button" className="btn btn-texto btn-peq" onClick={onAlterar} aria-label={`Alterar ${rotulo.toLowerCase()}`}><Pencil />Alterar</button>
+    </div>
+  );
+}

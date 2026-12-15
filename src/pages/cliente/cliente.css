@@ -1,0 +1,53 @@
+.oferta {
+  display: flex; flex-direction: column; gap: 0.6rem;
+  border: 1px solid var(--borda); border-radius: var(--raio); padding: 1.1rem; background: #fff; box-shadow: var(--sombra);
+  animation: chegar 0.35s ease-out;
+}
+.oferta-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; flex-wrap: wrap; }
+.oferta-stats { display: flex; gap: 0.4rem 1rem; flex-wrap: wrap; font-size: 0.95rem; color: var(--texto-suave); }
+.oferta-stats strong { color: var(--texto); }
+@keyframes chegar { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.procurando { text-align: center; padding: 1.2rem 0.5rem; }
+.chama-anim { display: inline-flex; align-items: center; justify-content: center; width: 76px; height: 76px; margin-bottom: 0.6rem; border-radius: 24px; color: #fff; background: linear-gradient(135deg, var(--chama-media), var(--chama)); box-shadow: 0 10px 24px rgba(16, 79, 162, 0.3); animation: tremular 1.1s ease-in-out infinite; }
+@keyframes tremular { 50% { transform: scale(1.06) rotate(-3deg); } }
+.contagem { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.endereco-caixa { background: #fff; border: 1px dashed var(--borda-forte); border-radius: 14px; padding: 0.75rem 0.9rem; }
+.codigo-caixa { background: linear-gradient(180deg, #f1f6fd, var(--chama-clara)); border: 1.5px solid #c4d5ee; border-radius: var(--raio); padding: 1rem; text-align: center; }
+
+/* Pedido em etapas */
+.etapas { display: flex; list-style: none; margin: 0 0 1rem; padding: 0; }
+.etapas li { position: relative; flex: 1; min-width: 0; }
+.etapas li + li::before { content: ''; position: absolute; top: 16px; right: calc(50% + 21px); left: calc(-50% + 21px); height: 2px; border-radius: 2px; background: var(--borda); }
+.etapas li.feita::before, .etapas li.atual::before { background: var(--chama); }
+.etapas button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: 100%; padding: 0; font: inherit; font-size: clamp(0.68rem, 0.6rem + 0.4vw, 0.88rem); font-weight: 600; color: var(--texto-suave); background: none; border: none; cursor: pointer; }
+.etapas button:disabled { cursor: default; }
+.etapas button i { display: grid; place-content: center; width: 34px; height: 34px; border-radius: 50%; font-style: normal; font-size: 0.9rem; font-weight: 800; background: #fff; border: 2px solid var(--borda); transition: box-shadow var(--transicao); }
+.etapas .feita i { background: var(--chama); border-color: var(--chama); color: #fff; }
+.etapas .feita button:hover i { box-shadow: 0 0 0 4px var(--chama-anel); }
+.etapas .atual button { color: var(--chama-escura); font-weight: 800; }
+.etapas .atual i { border-color: var(--chama); color: var(--chama); box-shadow: 0 0 0 4px var(--chama-anel); }
+.etapa-titulo { outline: none; }
+.etapa-acoes { display: flex; gap: 0.7rem; margin-top: 1.1rem; }
+.etapa-acoes .btn-gigante { flex: 1; min-width: 0; padding-inline: 0.8rem; }
+.etapa-acoes .btn-sec { min-height: 68px; border-radius: 18px; }
+
+.quantidade-fila { display: flex; justify-content: center; margin-bottom: 0.4rem; }
+.quantidade-fila .botijao + .botijao { margin-left: -26px; }
+@media (max-width: 520px) { .quantidade-fila .botijao { height: 58px; } .quantidade-fila .botijao + .botijao { margin-left: -24px; } }
+
+.resumo { margin: 0 0 1rem; border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+.resumo-linha { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 0.6rem 0.8rem 1rem; }
+.resumo-linha + .resumo-linha { border-top: 1px solid var(--borda); }
+.resumo-linha .botijao, .resumo-linha .btn { flex-shrink: 0; }
+.resumo-dado { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.resumo dt { font-size: 0.85rem; color: var(--texto-suave); }
+.resumo dd { margin: 0; }
+
+/* Mais de 3: o "+" vira um contador */
+.quantidades .quantidade-mais { grid-column: 1 / -1; }
+.quantidades button.quantidade-mais { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 64px; font-size: 1.1rem; letter-spacing: 0; color: var(--chama); border-style: dashed; border-color: var(--borda-forte); }
+.qtd-contador { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem; border: 1.5px solid var(--chama); border-radius: 18px; background: var(--chama-clara); box-shadow: 0 0 0 4px var(--chama-anel); }
+.qtd-contador span { text-align: center; font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--chama-escura); font-variant-numeric: tabular-nums; }
+.qtd-contador small { display: block; font-size: 0.8rem; font-weight: 600; color: var(--texto-suave); }
+.quantidades .qtd-contador button { display: grid; place-content: center; width: 60px; min-height: 60px; padding: 0; color: #fff; background: var(--chama); border-color: var(--chama); }
+.quantidades .qtd-contador button:disabled { background: #cfd5de; border-color: #cfd5de; cursor: not-allowed; transform: none; }

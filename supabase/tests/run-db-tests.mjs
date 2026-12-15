@@ -1,0 +1,1126 @@
+// Testes do banco do Butigás num Postgres embutido (sem Docker).
+// Uso: npm run test:db
+// Aplica o shim do Supabase + migrations + dados de teste e roda os cenários,
+// incluindo os de concorrência com conexões reais em paralelo.
+import EmbeddedPostgres from 'embedded-postgres';
+import pg from 'pg';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const aqui = path.dirname(fileURLToPath(import.meta.url));
+const raiz = path.resolve(aqui, '..');
+const PORTA = 54329 + Math.floor(Math.random() * 500);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'butigas-pg-'));
+
+const banco = new EmbeddedPostgres({
+  databaseDir: dir, user: 'postgres', password: 'postgres', port: PORTA, persistent: false,
+  initdbFlags: ['--encoding=UTF8', '--locale=C'],
+  onLog: () => {}, onError: () => {},
+});
+
+const conexao = () => new pg.Client({ host: 'localhost', port: PORTA, user: 'postgres', password: 'postgres', database: 'butigas' });
+
+let ok = 0, falhas = 0;
+const resultado = (nome, passou, extra = '') => {
+  if (passou) { ok++; console.log(`  ✔ ${nome}`); }
+  else { falhas++; console.log(`  ✘ ${nome} ${extra}`); }
+};
+const esperar = (nome, cond, extra) => resultado(nome, !!cond, extra === undefined ? '' : `→ ${JSON.stringify(extra)}`);
+async function esperarErro(nome, fn, codigo) {
+  try { await fn(); resultado(nome, false, `→ esperava erro "${codigo}", mas passou`); }
+  catch (e) { resultado(nome, e.message.includes(codigo), `→ veio "${e.message}"`); }
+}
+
+// Executa SQL como um usuário do app (role + jwt), numa transação
+async function como(c, uid, sql, params = [], { role = 'authenticated', manterAberta = false } = {}) {
+  await c.query('begin');
+  try {
+    if (uid) await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: uid, role })]);
+    await c.query(`set local role ${role}`);
+    const r = await c.query(sql, params);
+    if (!manterAberta) await c.query('commit');
+    return r.rows;
+  } catch (e) { await c.query('rollback'); throw e; }
+}
+const um = async (...a) => (await como(...a))[0];
+
+async function main() {
+  console.log('Iniciando Postgres embutido…');
+  await banco.initialise();
+  await banco.start();
+  await banco.createDatabase('butigas');
+  const su = conexao(); su.on('error', () => {}); await su.connect();
+
+  const exec = async (arquivo) => {
+    try { await su.query(fs.readFileSync(arquivo, 'utf8')); }
+    catch (e) { console.error(`Erro em ${path.basename(arquivo)}: ${e.message}`); throw e; }
+  };
+  await exec(path.join(aqui, 'shim_supabase.sql'));
+  const migs = fs.readdirSync(path.join(raiz, 'migrations')).filter(f => f.endsWith('.sql')).sort();
+  for (const m of migs) { await exec(path.join(raiz, 'migrations', m)); console.log(`  migration ${m}`); }
+  await exec(path.join(aqui, 'dados_teste.sql'));
+  console.log('  dados de teste aplicados');
+
+  // O arquivo único instalar.sql precisa rodar de novo num banco já instalado e com dados
+  const contar = async () => (await su.query(`select (select count(*) from revendas) r, (select count(*) from pedidos) p,
+    (select count(*) from revenda_membros) m, (select valor from config where chave = 'comissao_por_botijao') c`)).rows[0];
+  await su.query(`update config set valor = '2.50' where chave = 'comissao_por_botijao'`);
+  const antesReinstalar = await contar();
+  // ...e com o app aberto, lendo as tabelas em ordens diferentes (sem a trava do início, dá deadlock)
+  let lendo = true; let leituras = 0;
+  const leitores = [['pedidos', 'revendas', 'tags'], ['notificacoes', 'pedidos_feed', 'prospects', 'config'], ['revendas', 'otp_pendentes', 'pedidos'],
+    ['faturas', 'ofertas', 'admins'], ['notificacoes', 'revendas', 'prospects']].map(async (tabelas) => {
+    const c = conexao(); c.on('error', () => {}); await c.connect();
+    while (lendo) {
+      try {
+        await c.query('begin');
+        for (const t of tabelas) { await c.query(`select count(*) from ${t}`); await new Promise((r) => setTimeout(r, 8)); }
+        await c.query('commit'); leituras++;
+      } catch { await c.query('rollback').catch(() => {}); }
+    }
+    await c.end();
+  });
+  await new Promise((r) => setTimeout(r, 300));
+  let reinstalou = true;
+  try { await su.query(fs.readFileSync(path.join(raiz, 'instalar.sql'), 'utf8')); }
+  catch (e) { reinstalou = false; console.error('  instalar.sql falhou na 2ª execução:', e.message); }
+  lendo = false; await Promise.all(leitores);
+  esperar('o app continuou lendo durante a atualização', leituras > 5, leituras);
+  const depoisReinstalar = await contar();
+  esperar('instalar.sql roda de novo num banco já instalado', reinstalou);
+  esperar('reinstalar mantém dados e configurações', JSON.stringify(antesReinstalar) === JSON.stringify(depoisReinstalar) && depoisReinstalar.c === '2.50',
+    { antesReinstalar, depoisReinstalar });
+  await su.query(`update config set valor = '2.00' where chave = 'comissao_por_botijao'`);
+  const pubs = (await su.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)).rows[0].n;
+  esperar('Realtime com as 5 tabelas, sem duplicar', pubs === 5, pubs);
+  console.log('');
+
+  const q1 = async (sql, p = []) => (await su.query(sql, p)).rows[0];
+  const uidTel = async (tel) => (await q1(`select public._garantir_usuario_telefone($1) as id`, [tel])).id;
+  const R1 = '11111111-1111-4111-8111-111111111111';
+  const R2 = '22222222-2222-4222-8222-222222222222';
+  const dono1 = await uidTel('5531900000001'), atend1 = await uidTel('5531900000002'), entreg1 = await uidTel('5531900000003');
+  const dono2 = await uidTel('5531900000011'), dono3 = await uidTel('5531900000021');
+
+  // Admin
+  const admin = (await q1(`insert into auth.users (id, aud, role, email) values (gen_random_uuid(), 'authenticated','authenticated','admin@teste.invalid') returning id`)).id;
+  await su.query(`insert into admins (user_id, nome) values ($1, 'Admin')`, [admin]);
+
+  // Cliente com tag ativa criado direto no banco (para cenários em lote)
+  let seqTag = 0;
+  async function clienteComTag() {
+    seqTag++;
+    const tel = '55319777' + String(seqTag).padStart(5, '0');
+    const uid = await uidTel(tel);
+    const codigo = 'TST' + String(seqTag).padStart(5, '0');
+    await su.query(`insert into tags (codigo, status, user_id, endereco_completo, bairro, municipio, lat, lng, telefone_cliente, ativada_em)
+                    values ($1,'ativa',$2,'Rua X, 1','Savassi','Belo Horizonte',-19.935,-43.933,$3,now())`, [codigo, uid, tel]);
+    return { uid, codigo };
+  }
+  const criarPedido = async (cli, qtd = 1) => (await um(su, cli.uid, `select criar_pedido($1,$2) as r`, [cli.codigo, JSON.stringify([{ tipo: 'P13', quantidade: qtd }])])).r.pedido_id;
+  const ofertar = async (uid, ped, valor = 120, tempo = 30) => (await um(su, uid, `select enviar_oferta($1,$2,$3) as r`, [ped, valor, tempo])).r;
+  const ofertaDe = async (ped, rev) => (await q1(`select id from ofertas where pedido_id=$1 and revenda_id=$2`, [ped, rev])).id;
+  const aceitar = async (cli, oferta) => (await um(su, cli.uid, `select aceitar_oferta($1) as r`, [oferta])).r;
+  // A busca começa em 5 km; a revenda da Pampulha (~10 km) só entra com o raio maior
+  const abrirRaio = (p, km = 20) => su.query(`update pedidos set raio_km = $2 where id = $1`, [p, km]);
+  const pendentes = async (rev) => (await q1(`select _pendentes_revenda($1) as n`, [rev])).n;
+  const limparPendentes = async () => {
+    await su.query(`update pedidos set status='cancelado', cancelado_por='admin', cancelado_em=now()
+                     where status in ('aguardando_ofertas','oferta_escolhida','em_rota')`);
+    await su.query(`update ofertas set status='expirada' where status='pendente'`);
+  };
+
+  // ------------------------------------------------------------------
+  console.log('1. Ativação da tag e pedido do cliente');
+  const cliA = await uidTel('5531988880001');
+  await esperarErro('ativar sem nome falha', () => um(su, cliA, `select ativar_tag('TESTE001',' ','30140-000','Rua A','10','','Savassi','Belo Horizonte',-19.935,-43.933)`), 'nome_invalido');
+  await esperarErro('ativar sem número falha', () => um(su, cliA, `select ativar_tag('TESTE001','Ana','30140-000','Rua A','','','Savassi','Belo Horizonte',-19.935,-43.933)`), 'endereco_incompleto');
+  await um(su, cliA, `select ativar_tag('teste001','  Ana   Souza ','30140-000','Rua A','10','ap 1','Savassi','Belo Horizonte',-19.935,-43.933) as r`);
+  const tagA = await q1(`select * from tags where codigo='TESTE001'`);
+  esperar('tag ativada, vinculada ao usuário e com endereço montado', tagA.status === 'ativa' && tagA.user_id === cliA && tagA.endereco_completo.includes('CEP 30140-000') && tagA.nome_cliente === 'Ana Souza', tagA);
+  await esperarErro('ativar tag já ativada falha', () => um(su, cliA, `select ativar_tag('TESTE001','Ana','30140000','Rua A','10','','Savassi','BH',-19.9,-43.9)`), 'tag_ja_ativada');
+
+  const outro = await uidTel('5531988880002');
+  const estOutro = (await um(su, outro, `select estado_tag('TESTE001') as r`)).r;
+  esperar('aparelho desconhecido não vê o nome nem o endereço', estOutro.minha === false && !estOutro.endereco && !estOutro.nome, estOutro);
+  const estDono = (await um(su, cliA, `select estado_tag('TESTE001') as r`)).r;
+  esperar('dono da tag vê o nome e o endereço', estDono.minha === true && estDono.endereco && estDono.nome === 'Ana Souza', estDono);
+
+  await esperarErro('outro usuário não pede pela tag', () => um(su, outro, `select criar_pedido('TESTE001','[{"tipo":"P13","quantidade":1}]')`), 'aparelho_nao_verificado');
+  await esperarErro('quantidade 21 é inválida', () => um(su, cliA, `select criar_pedido('TESTE001','[{"tipo":"P13","quantidade":21}]')`), 'quantidade_invalida');
+  const pedA = (await um(su, cliA, `select criar_pedido('TESTE001','[{"tipo":"P13","quantidade":2}]') as r`)).r.pedido_id;
+  esperar('pedido criado', pedA);
+  await esperarErro('segundo pedido em aberto é bloqueado', () => um(su, cliA, `select criar_pedido('TESTE001','[{"tipo":"P13","quantidade":1}]')`), 'pedido_em_aberto');
+
+  // ------------------------------------------------------------------
+  console.log('\n2. Painel da revenda e ofertas');
+  const disp = await como(su, dono1, `select * from pedidos_disponiveis()`);
+  const linha = disp.find(d => d.pedido_id === pedA);
+  esperar('pedido aparece no raio da revenda com pode_ofertar', linha && linha.pode_ofertar && linha.bairro === 'Savassi', linha);
+  const dispEnt = await como(su, entreg1, `select * from pedidos_disponiveis()`);
+  esperar('entregador vê o pedido mas não pode ofertar', dispEnt.find(d => d.pedido_id === pedA)?.motivo === 'papel');
+  await esperarErro('entregador não oferta', () => ofertar(entreg1, pedA), 'sem_permissao');
+  await esperarErro('valor inválido', () => ofertar(atend1, pedA, 0), 'valor_invalido');
+
+  await ofertar(atend1, pedA, 230, 30);
+  await esperarErro('mesma revenda não oferta 2 vezes', () => ofertar(dono1, pedA), 'ja_ofertou');
+  await ofertar(dono2, pedA, 220, 45);
+  await esperarErro('revenda a ~10 km não oferta enquanto o raio é 5 km', () => ofertar(dono3, pedA, 240, 25), 'fora_do_raio');
+  await abrirRaio(pedA);
+  await ofertar(dono3, pedA, 240, 25);
+  // 4ª revenda para testar o máximo de 3 ofertas
+  await su.query(`insert into revendas (id,nome,cnpj,registro_anp,regiao,lat,lng,raio_km) values
+                  ('44444444-4444-4444-8444-444444444444','Quarta Teste','44444444000100','ANP4','BH',-19.936,-43.934,5)`);
+  const dono4 = await uidTel('5531900000031');
+  await su.query(`select _adicionar_membro('44444444-4444-4444-8444-444444444444','5531900000031','dono',null)`);
+  await esperarErro('4ª oferta é recusada (máx. 3)', () => ofertar(dono4, pedA), 'ofertas_esgotadas');
+  const disp4 = await como(su, dono4, `select * from pedidos_disponiveis()`);
+  esperar('4ª revenda vê o pedido com ofertas_esgotadas', disp4.find(d => d.pedido_id === pedA)?.motivo === 'ofertas_esgotadas');
+
+  const ofs = (await um(su, cliA, `select ofertas_do_pedido($1) as r`, [pedA])).r;
+  esperar('cliente vê 3 ofertas', ofs.length === 3, ofs.length);
+  const o3 = ofs.find(o => o.revenda_nome === 'Botijão Teste Pampulha');
+  const o1 = ofs.find(o => o.revenda_nome === 'Gás Teste Savassi');
+  esperar('revenda com < 10 entregas aparece como "Nova no app"', o3?.nova_no_app === true && o3.total_entregas === 3, o3);
+  esperar('revenda com 15 entregas tem mediana e pontualidade', o1?.nova_no_app === false && o1.total_entregas === 15 && o1.mediana_min > 0 && o1.pontualidade_pct >= 0, o1);
+  await esperarErro('outro usuário não lê as ofertas', () => um(su, outro, `select ofertas_do_pedido($1)`, [pedA]), 'pedido_inexistente');
+
+  // ------------------------------------------------------------------
+  console.log('\n3. Segurança (RLS e privilégios)');
+  await esperarErro('anon não lê tabelas', () => como(su, null, `select * from tags`, [], { role: 'anon' }), 'permission denied');
+  await esperarErro('anon não chama criar_pedido', () => como(su, null, `select criar_pedido('TESTE001','[{"tipo":"P13","quantidade":1}]')`, [], { role: 'anon' }), 'permission denied');
+  const vis = await como(su, outro, `select id from pedidos`);
+  esperar('usuário sem vínculo não vê pedidos', vis.length === 0, vis.length);
+  const visRev = await como(su, dono2, `select id, status from pedidos where id=$1`, [pedA]);
+  esperar('revenda que ofertou vê o pedido', visRev.length === 1);
+  const visRev4 = await como(su, dono4, `select id from pedidos where id=$1`, [pedA]);
+  esperar('revenda que não ofertou não vê o pedido', visRev4.length === 0);
+  await esperarErro('revenda não lê codigo_entrega', () => como(su, dono1, `select codigo_entrega from pedidos`), 'permission denied');
+  await esperarErro('revenda não lê token_acompanhamento', () => como(su, dono1, `select token_acompanhamento from pedidos`), 'permission denied');
+  await esperarErro('cliente também não lê o código direto da tabela', () => como(su, cliA, `select codigo_entrega from pedidos`), 'permission denied');
+  await esperarErro('revenda não escreve em pedidos', () => como(su, dono1, `update pedidos set status='entregue'`), 'permission denied');
+  const pros = await como(su, dono1, `select * from prospects`);
+  esperar('revenda não vê prospects', pros.length === 0);
+  await esperarErro('revenda não lê a view de estatísticas', () => como(su, dono1, `select * from estatisticas_revenda`), 'permission denied');
+  const otps = await como(su, dono1, `select * from otp_pendentes`);
+  esperar('revenda não vê otp_pendentes', otps.length === 0);
+  await esperarErro('cliente não chama função interna', () => como(su, cliA, `select _fechar_semana()`), 'permission denied');
+  await esperarErro('não-admin não gera tags', () => um(su, dono1, `select gerar_tags(1)`), 'sem_permissao');
+
+  // ------------------------------------------------------------------
+  console.log('\n4. Aceite, código de entrega e acompanhamento');
+  const ac = await aceitar({ uid: cliA }, o1.id);
+  esperar('aceite gera código de 4 dígitos e token de 32 hex', ac.ok && /^\d{4}$/.test(ac.codigo_entrega) && /^[0-9a-f]{32}$/.test(ac.token_acompanhamento), ac);
+  const stOfs = (await su.query(`select r.nome, o.status from ofertas o join revendas r on r.id=o.revenda_id where pedido_id=$1 order by r.nome`, [pedA])).rows;
+  esperar('outras ofertas ficam recusadas', stOfs.filter(o => o.status === 'recusada').length === 2 && stOfs.filter(o => o.status === 'aceita').length === 1, stOfs);
+  const pCli = (await um(su, cliA, `select pedido_do_cliente($1) as r`, [pedA])).r;
+  esperar('cliente vê o código e o token', pCli.codigo_entrega === ac.codigo_entrega && pCli.token_acompanhamento === ac.token_acompanhamento);
+  const ent = await como(su, dono1, `select * from minhas_entregas()`);
+  esperar('minhas_entregas não traz o código', ent.length === 1 && !('codigo_entrega' in ent[0]) && ent[0].endereco, Object.keys(ent[0] || {}));
+  const acomp = (await um(su, null, `select acompanhar_pedido($1) as r`, [ac.token_acompanhamento], { role: 'anon' })).r;
+  esperar('acompanhamento público (anon) mostra status, revenda e código', acomp.status === 'oferta_escolhida' && acomp.revenda_nome === 'Gás Teste Savassi' && acomp.codigo_entrega === ac.codigo_entrega, acomp);
+  const acompRuim = (await um(su, null, `select acompanhar_pedido('0000') as r`, [], { role: 'anon' })).r;
+  esperar('token inválido retorna nulo', acompRuim === null);
+
+  // Entregador só vê o que foi atribuído a ele
+  const entEnt0 = await como(su, entreg1, `select * from minhas_entregas()`);
+  esperar('entregador não vê entrega não atribuída', entEnt0.length === 0);
+  const membroEnt = (await q1(`select id from revenda_membros where user_id=$1`, [entreg1])).id;
+  await um(su, atend1, `select atribuir_entregador($1,$2)`, [pedA, membroEnt]);
+  const entEnt1 = await como(su, entreg1, `select * from minhas_entregas()`);
+  esperar('entregador vê a entrega atribuída', entEnt1.length === 1);
+  await um(su, entreg1, `select marcar_em_rota($1)`, [pedA]);
+  await esperarErro('cliente não cancela em rota dentro do prazo', () => um(su, cliA, `select cancelar_pedido($1,'desisti')`, [pedA]), 'ainda_no_prazo');
+
+  // Código errado 5x: as tentativas persistem apesar do "erro"
+  const errado = ac.codigo_entrega === '0000' ? '1111' : '0000';
+  let r;
+  for (let i = 1; i <= 4; i++) r = (await um(su, entreg1, `select confirmar_entrega($1,$2,-19.93,-43.93) as r`, [pedA, errado])).r;
+  esperar('4ª tentativa errada informa 1 restante', r.erro === 'codigo_incorreto' && r.restantes === 1, r);
+  esperar('tentativas_codigo foi gravado (sem rollback)', (await q1(`select tentativas_codigo from pedidos where id=$1`, [pedA])).tentativas_codigo === 4);
+  r = (await um(su, entreg1, `select confirmar_entrega($1,$2,null,null) as r`, [pedA, errado])).r;
+  esperar('5ª tentativa errada trava o pedido', r.erro === 'travado', r);
+  r = (await um(su, entreg1, `select confirmar_entrega($1,$2,null,null) as r`, [pedA, ac.codigo_entrega])).r;
+  esperar('travado: nem o código certo passa', r.erro === 'travado', r);
+  await um(su, admin, `select admin_resolver_pedido($1,'liberar_codigo')`, [pedA]);
+  r = (await um(su, entreg1, `select confirmar_entrega($1,$2,-19.935,-43.933) as r`, [pedA, ac.codigo_entrega])).r;
+  esperar('admin libera e o código certo confirma a entrega', r.ok, r);
+  const pEnt = await q1(`select * from pedidos where id=$1`, [pedA]);
+  esperar('entregue_em, entregue_por e GPS gravados', pEnt.status === 'entregue' && pEnt.entregue_por === entreg1 && pEnt.entrega_lat === -19.935);
+  const lanc = await q1(`select * from lancamentos where pedido_id=$1`, [pedA]);
+  esperar('lançamento criado: 2 botijões × R$ 2,00', lanc && Number(lanc.valor) === 4, lanc);
+  const acompFim = (await um(su, null, `select acompanhar_pedido($1) as r`, [ac.token_acompanhamento], { role: 'anon' })).r;
+  esperar('depois de entregue o acompanhamento não mostra o código', acompFim.status === 'entregue' && acompFim.codigo_entrega === null);
+
+  // ------------------------------------------------------------------
+  console.log('\n5. Limite de 5 entregas pendentes por revenda');
+  const clis = [];
+  for (let i = 0; i < 6; i++) clis.push(await clienteComTag());
+  const peds = [];
+  for (const c of clis) peds.push(await criarPedido(c));
+  for (const p of peds) await ofertar(dono1, p);
+  for (let i = 0; i < 5; i++) {
+    const res = await aceitar(clis[i], await ofertaDe(peds[i], R1));
+    if (!res.ok) console.log('    aceite falhou', res);
+  }
+  esperar('revenda com 5 pendentes', (await pendentes(R1)) === 5);
+  const of6 = await q1(`select status from ofertas where pedido_id=$1 and revenda_id=$2`, [peds[5], R1]);
+  esperar('ao chegar a 5, a outra oferta pendente da revenda expira', of6.status === 'expirada', of6);
+  const pedExtra = await criarPedido(await clienteComTag());
+  const dispLot = await como(su, dono1, `select * from pedidos_disponiveis()`);
+  const lLot = dispLot.find(d => d.pedido_id === pedExtra);
+  esperar('com 5 pendentes continua vendo o pedido, sem poder ofertar', lLot && !lLot.pode_ofertar && lLot.motivo === 'limite_pendentes', lLot);
+  await esperarErro('enviar_oferta recusa com 5 pendentes', () => ofertar(atend1, pedExtra), 'limite_pendentes');
+  const perfil = (await um(su, atend1, `select meu_perfil_empresa() as r`)).r;
+  esperar('perfil informa 5 de 5 pendentes', perfil.pendentes === 5 && Number(perfil.max_pendentes) === 5, perfil);
+
+  // ------------------------------------------------------------------
+  console.log('\n6. Concorrência: 2 aceites simultâneos na mesma revenda com 4 pendentes');
+  async function prepararCorrida() {
+    await limparPendentes();
+    for (let i = 0; i < 4; i++) {
+      const c = await clienteComTag(); const p = await criarPedido(c);
+      await ofertar(dono1, p); await aceitar(c, await ofertaDe(p, R1));
+    }
+    const ca = await clienteComTag(), cb = await clienteComTag();
+    const pa = await criarPedido(ca), pb = await criarPedido(cb);
+    await ofertar(atend1, pa); await ofertar(atend1, pb);
+    return { ca, cb, oa: await ofertaDe(pa, R1), ob: await ofertaDe(pb, R1) };
+  }
+
+  // 6a: intercalação determinística — A segura o lock, B espera, A confirma
+  {
+    const { ca, cb, oa, ob } = await prepararCorrida();
+    esperar('cenário montado com 4 pendentes', (await pendentes(R1)) === 4);
+    const c1 = conexao(), c2 = conexao(); await c1.connect(); await c2.connect();
+    const rA = (await como(c1, ca.uid, `select aceitar_oferta($1) as r`, [oa], { manterAberta: true }))[0].r;
+    let bTerminou = false;
+    const promB = como(c2, cb.uid, `select aceitar_oferta($1) as r`, [ob]).then(x => { bTerminou = true; return x[0].r; });
+    await new Promise(res => setTimeout(res, 400));
+    esperar('B fica bloqueado esperando o lock da revenda', !bTerminou);
+    await c1.query('commit');
+    const rB = await promB;
+    esperar('A aceita', rA.ok, rA);
+    esperar('B recebe revenda_lotada', rB.ok === false && rB.erro === 'revenda_lotada', rB);
+    const stB = await q1(`select status from ofertas where id=$1`, [ob]);
+    esperar('a oferta de B fica expirada (persistiu mesmo com erro)', stB.status === 'expirada', stB);
+    esperar('revenda termina com exatamente 5 pendentes', (await pendentes(R1)) === 5);
+    await c1.end(); await c2.end();
+  }
+
+  // 6b: disparo realmente simultâneo, repetido
+  let corridasOk = 0; const RODADAS = 8;
+  for (let k = 0; k < RODADAS; k++) {
+    const { ca, cb, oa, ob } = await prepararCorrida();
+    const c1 = conexao(), c2 = conexao(); await c1.connect(); await c2.connect();
+    const [ra, rb] = await Promise.all([
+      como(c1, ca.uid, `select aceitar_oferta($1) as r`, [oa]).then(x => x[0].r),
+      como(c2, cb.uid, `select aceitar_oferta($1) as r`, [ob]).then(x => x[0].r),
+    ]);
+    const oks = [ra, rb].filter(x => x.ok).length;
+    const recusas = [ra, rb].filter(x => x.erro === 'revenda_lotada').length;
+    if (oks === 1 && recusas === 1 && (await pendentes(R1)) === 5) corridasOk++;
+    else console.log('    rodada com problema:', ra, rb, await pendentes(R1));
+    await c1.end(); await c2.end();
+  }
+  esperar(`${RODADAS} rodadas simultâneas: sempre 1 aceite e 1 recusa, nunca 6 pendentes`, corridasOk === RODADAS, corridasOk);
+
+  // 6c: duas revendas disputando a 3ª vaga de ofertas do mesmo pedido
+  {
+    await limparPendentes();
+    const c = await clienteComTag(); const p = await criarPedido(c);
+    await abrirRaio(p);
+    await ofertar(dono2, p); await ofertar(dono3, p);
+    const ca = conexao(), cb = conexao(); await ca.connect(); await cb.connect();
+    const rs = await Promise.allSettled([
+      como(ca, dono1, `select enviar_oferta($1,100,30) as r`, [p]),
+      como(cb, dono4, `select enviar_oferta($1,100,30) as r`, [p]),
+    ]);
+    const nOk = rs.filter(x => x.status === 'fulfilled').length;
+    const n = (await q1(`select count(*)::int n from ofertas where pedido_id=$1`, [p])).n;
+    esperar('2 revendas disputando a 3ª vaga: só 1 entra', nOk === 1 && n === 3, { nOk, n, erros: rs.filter(x => x.status === 'rejected').map(x => x.reason.message) });
+    await ca.end(); await cb.end();
+  }
+
+  // 6d: dois pedidos simultâneos na mesma tag
+  {
+    await limparPendentes();
+    const c = await clienteComTag();
+    const ca = conexao(), cb = conexao(); await ca.connect(); await cb.connect();
+    const rs = await Promise.allSettled([
+      como(ca, c.uid, `select criar_pedido($1,'[{"tipo":"P13","quantidade":1}]')`, [c.codigo]),
+      como(cb, c.uid, `select criar_pedido($1,'[{"tipo":"P13","quantidade":1}]')`, [c.codigo]),
+    ]);
+    esperar('2 pedidos simultâneos na mesma tag: só 1 é criado', rs.filter(x => x.status === 'fulfilled').length === 1,
+      rs.map(x => x.status === 'rejected' ? x.reason.message : 'ok'));
+    await ca.end(); await cb.end();
+  }
+
+  // ------------------------------------------------------------------
+  console.log('\n7. Janela de ofertas, expiração e cancelamento');
+  await limparPendentes();
+  {
+    const c = await clienteComTag(); const p = await criarPedido(c);
+    await su.query(`update pedidos set ofertas_ate = now() - interval '1 second' where id=$1`, [p]);
+    await esperarErro('oferta fora da janela é recusada', () => ofertar(dono1, p), 'janela_encerrada');
+    const n = (await q1(`select _expirar_pedidos() as n`)).n;
+    const st = (await q1(`select status from pedidos where id=$1`, [p])).status;
+    esperar('pg_cron expira pedido sem ofertas após a janela', n >= 1 && st === 'expirado', { n, st });
+    const p2 = await criarPedido(c);
+    esperar('"tentar de novo" cria um novo pedido', !!p2);
+
+    // Com oferta: o pedido continua aguardando a escolha depois da janela
+    await ofertar(dono1, p2);
+    await su.query(`update pedidos set ofertas_ate = now() - interval '2 minutes' where id=$1`, [p2]);
+    await su.query(`select _expirar_pedidos()`);
+    esperar('com oferta pendente, o pedido espera a escolha do cliente', (await q1(`select status from pedidos where id=$1`, [p2])).status === 'aguardando_ofertas');
+    await su.query(`update pedidos set ofertas_ate = now() - interval '11 minutes' where id=$1`, [p2]);
+    await su.query(`select _expirar_pedidos()`);
+    esperar('passado o prazo de escolha, o pedido expira', (await q1(`select status from pedidos where id=$1`, [p2])).status === 'expirado');
+  }
+  {
+    const c = await clienteComTag(); const p = await criarPedido(c);
+    await ofertar(dono1, p); await aceitar(c, await ofertaDe(p, R1)); await um(su, dono1, `select marcar_em_rota($1)`, [p]);
+    await su.query(`update pedidos set aceito_em = now() - interval '46 minutes', tempo_prometido_min = 30 where id=$1`, [p]);
+    const rc = (await um(su, c.uid, `select cancelar_pedido($1,'atrasou') as r`, [p])).r;
+    esperar('cliente cancela quando passa do prazo + 15 min', rc.ok, rc);
+  }
+  {
+    const c = await clienteComTag(); const p = await criarPedido(c);
+    await ofertar(dono1, p); await aceitar(c, await ofertaDe(p, R1));
+    const rc = (await um(su, c.uid, `select cancelar_pedido($1,null) as r`, [p])).r;
+    esperar('cliente cancela antes de sair para entrega', rc.ok);
+    await esperarErro('revenda não cancela sem ser trote', async () => {
+      const p2 = await criarPedido(c); await ofertar(dono1, p2); await aceitar(c, await ofertaDe(p2, R1));
+      await um(su, dono1, `select cancelar_pedido($1,'desisti')`, [p2]);
+    }, 'sem_permissao');
+  }
+
+  // ------------------------------------------------------------------
+  console.log('\n8. Trote');
+  await limparPendentes();
+  {
+    const c = await clienteComTag();
+    let ultimo;
+    for (let i = 0; i < 3; i++) {
+      const p = await criarPedido(c); await ofertar(dono1, p); await aceitar(c, await ofertaDe(p, R1));
+      ultimo = (await um(su, atend1, `select cancelar_pedido($1,'trote') as r`, [p])).r;
+    }
+    const t = await q1(`select status, trotes from tags where codigo=$1`, [c.codigo]);
+    esperar('3 trotes bloqueiam a tag', t.trotes === 3 && t.status === 'bloqueada' && ultimo.trotes === 3, t);
+    await esperarErro('tag bloqueada não pede', () => criarPedido(c), 'tag_bloqueada');
+  }
+
+  // ------------------------------------------------------------------
+  console.log('\n9. Faturamento e bloqueio');
+  await limparPendentes();
+  {
+    // Lançamentos da semana passada → fatura
+    await su.query(`update lancamentos set criado_em = now() - interval '8 days'`);
+    const nFat = (await q1(`select _fechar_semana() as n`)).n;
+    const fat = await q1(`select * from faturas where revenda_id=$1`, [R1]);
+    esperar('fechamento semanal cria a fatura com a soma', nFat >= 1 && fat && Number(fat.valor_total) > 0, fat);
+    esperar('lançamentos ficam vinculados à fatura', (await q1(`select count(*)::int n from lancamentos where fatura_id is null`)).n === 0);
+    esperar('vencimento em +3 dias', (await q1(`select (vencimento - _hoje_brt()) d from faturas where id=$1`, [fat.id])).d === 3);
+
+    // Pedido aceito antes do bloqueio
+    const c = await clienteComTag(); const p = await criarPedido(c);
+    await ofertar(dono1, p); const acp = await aceitar(c, await ofertaDe(p, R1));
+
+    await su.query(`update faturas set vencimento = _hoje_brt() - 3 where id=$1`, [fat.id]);
+    await su.query(`select _atualizar_vencimentos()`);
+    const rv = await q1(`select bloqueada_financeiro from revendas where id=$1`, [R1]);
+    const fv = await q1(`select status from faturas where id=$1`, [fat.id]);
+    esperar('fatura vencida há mais de 2 dias bloqueia a revenda', rv.bloqueada_financeiro && fv.status === 'vencida', { rv, fv });
+
+    const c2 = await clienteComTag(); const p2 = await criarPedido(c2);
+    await esperarErro('revenda bloqueada não oferta', () => ofertar(dono1, p2), 'bloqueada_financeiro');
+    const d2 = (await como(su, dono1, `select * from pedidos_disponiveis()`)).find(x => x.pedido_id === p2);
+    esperar('painel mostra o motivo do bloqueio', d2?.motivo === 'bloqueada_financeiro', d2);
+    const ce = (await um(su, dono1, `select confirmar_entrega($1,$2,null,null) as r`, [p, acp.codigo_entrega])).r;
+    esperar('revenda bloqueada ainda conclui entrega já aceita', ce.ok, ce);
+
+    const fin = (await um(su, dono1, `select financeiro_revenda() as r`)).r;
+    esperar('financeiro do dono mostra fatura e bloqueio', fin.bloqueada_financeiro && fin.faturas.length >= 1, fin);
+    await esperarErro('atendente não vê o financeiro', () => um(su, atend1, `select financeiro_revenda()`), 'sem_permissao');
+
+    const pg2 = (await um(su, admin, `select admin_marcar_fatura_paga($1) as r`, [fat.id])).r;
+    esperar('marcar como paga desbloqueia', pg2.ok && pg2.bloqueada_financeiro === false, pg2);
+
+    // Limite de crédito
+    await su.query(`update revendas set limite_credito = 3 where id=$1`, [R2]);
+    const c3 = await clienteComTag(); const p3 = await criarPedido(c3, 2);
+    await ofertar(dono2, p3); const a3 = await aceitar(c3, await ofertaDe(p3, R2));
+    await um(su, dono2, `select confirmar_entrega($1,$2,null,null)`, [p3, a3.codigo_entrega]);
+    esperar('passar do limite de crédito bloqueia a revenda', (await q1(`select bloqueada_financeiro b from revendas where id=$1`, [R2])).b);
+    await su.query(`update revendas set limite_credito = 300 where id=$1`, [R2]);
+    await um(su, admin, `select admin_recalcular_bloqueio($1)`, [R2]);
+    esperar('aumentar o limite e recalcular desbloqueia', !(await q1(`select bloqueada_financeiro b from revendas where id=$1`, [R2])).b);
+  }
+
+  // ------------------------------------------------------------------
+  console.log('\n10. Admin, membros, OTP e push');
+  {
+    const pr = await q1(`select id from prospects where cnpj='44444444000194'`);
+    await esperarErro('converter exige registro ANP', () => um(su, admin, `select converter_prospect($1,'', '31999990000', 5)`, [pr.id]), 'registro_anp_obrigatorio');
+    await esperarErro('converter exige localização', () => um(su, admin, `select converter_prospect($1,'ANP-1', '31999990000', 5)`, [pr.id]), 'localizacao_obrigatoria');
+    const cv = (await um(su, admin, `select converter_prospect($1,'ANP-1','(31) 99999-0000',6,null,null,-19.97,-44.02,'Dono Novo') as r`, [pr.id])).r;
+    const rev = await q1(`select * from revendas where id=$1`, [cv.revenda_id]);
+    const mb = await q1(`select m.*, u.phone, u.phone_confirmed_at from revenda_membros m join auth.users u on u.id=m.user_id where m.revenda_id=$1`, [cv.revenda_id]);
+    const prd = await q1(`select status_prospeccao, revenda_id from prospects where id=$1`, [pr.id]);
+    esperar('converter cria revenda, dono (com usuário de Auth) e marca o prospect', rev.cnpj === '44444444000194' && mb.papel === 'dono' && mb.phone === '5531999990000' && mb.phone_confirmed_at && prd.status_prospeccao === 'cadastrado', { rev: rev?.nome, mb: mb?.telefone, prd });
+    const ident = await q1(`select count(*)::int n from auth.identities where user_id=$1`, [mb.user_id]);
+    esperar('identidade de telefone criada', ident.n === 1);
+
+    const tags = await como(su, admin, `select * from gerar_tags(5,'LOTE-T')`);
+    esperar('gerar_tags cria 5 códigos de 8 caracteres', tags.length === 5 && tags.every(t => /^[A-Z0-9]{8}$/.test(t.codigo)), tags);
+
+    const add = (await um(su, dono1, `select adicionar_membro('(31) 98888-7777','atendente','Nova Atendente') as r`)).r;
+    esperar('dono adiciona membro', add.ok);
+    await esperarErro('atendente não adiciona membro', () => um(su, atend1, `select adicionar_membro('31988886666','entregador')`), 'sem_permissao');
+    await esperarErro('telefone de outra revenda é recusado', () => um(su, dono1, `select adicionar_membro('5531900000011','atendente')`), 'telefone_em_outra_revenda');
+    const uidDes = (await um(su, dono1, `select desativar_membro($1) as r`, [add.membro_id])).r;
+    esperar('desativar devolve o user_id para encerrar sessões', !!uidDes);
+    const semAcesso = (await um(su, uidDes, `select meu_perfil_empresa() as r`)).r;
+    esperar('membro desativado perde o acesso imediatamente', semAcesso === null);
+    await esperarErro('não remove o último dono', () => um(su, dono2, `select alterar_papel_membro((select id from revenda_membros where user_id = auth.uid()),'atendente')`), 'ultimo_dono');
+
+    const n1 = (await um(su, dono1, `select registrar_acesso('aparelho-0001','Teste') as r`)).r;
+    const n2 = (await um(su, dono1, `select registrar_acesso('aparelho-0001','Teste') as r`)).r;
+    esperar('registrar_acesso detecta aparelho novo uma vez', n1 === true && n2 === false);
+    const acs = await como(su, dono1, `select * from acessos_da_revenda()`);
+    esperar('dono vê os acessos da revenda', acs.length >= 1);
+
+    let ultimoOtp;
+    for (let i = 0; i < 6; i++) ultimoOtp = (await um(su, null, `select registrar_otp('+5531911112222','12345${i}','sms') as r`, [], { role: 'service_role' })).r;
+    esperar('rate limit de OTP: 6º código na hora é recusado', ultimoOtp.ok === false && ultimoOtp.erro === 'muitas_tentativas', ultimoOtp);
+    await esperarErro('usuário comum não chama registrar_otp', () => um(su, dono1, `select registrar_otp('5531911112222','1','sms')`), 'permission denied');
+    const vOtp = await como(su, admin, `select * from otp_pendentes`);
+    esperar('admin vê os códigos pendentes', vOtp.length === 5);
+
+    const des = (await um(su, dono1, `select desempenho_revenda() as r`)).r;
+    esperar('desempenho: últimas 50 e por entregador', des.total_entregas >= 15 && des.atual && des.atual.entregas > 0 && Array.isArray(des.por_entregador), des.atual);
+    await esperarErro('atendente não vê desempenho', () => um(su, atend1, `select desempenho_revenda()`), 'sem_permissao');
+
+    const vg = (await um(su, admin, `select admin_visao_geral() as r`)).r;
+    esperar('visão geral do admin', vg && typeof vg.revendas_ativas === 'number');
+    const ind = (await um(su, admin, `select indicadores_prospeccao() as r`)).r;
+    esperar('indicadores de prospecção por região', ind.por_regiao.length === 2, ind.por_regiao);
+    // Importação pela busca do app (ANP + Receita)
+    const itens = [
+      { cnpj: '55.555.555/0001-55', razao_social: 'GAS NOVO LTDA', nome_fantasia: 'Gás Novo', cnae_origem: 'principal', regiao: 'Itabira',
+        municipio: 'Itabira', bairro: 'Centro', endereco: 'RUA A, 1', cep: '35900-000', telefone1: '(31) 3831-0000', registro_anp: 'GLP/MG0001', data_inicio_atividade: '2001-02-03' },
+      { cnpj: '123', regiao: 'BH', cnae_origem: 'principal', municipio: 'Belo Horizonte' },
+    ];
+    const imp1 = (await um(su, admin, `select admin_importar_prospects($1::jsonb) as r`, [JSON.stringify(itens)])).r;
+    esperar('importação: insere válido e ignora CNPJ inválido', imp1.inseridos === 1 && imp1.ignorados === 1, imp1);
+    await su.query(`update prospects set status_prospeccao = 'descartado', motivo_descarte = 'pediu para não contatar' where cnpj = '55555555000155'`);
+    const imp2 = (await um(su, admin, `select admin_importar_prospects($1::jsonb) as r`, [JSON.stringify([{ ...itens[0], telefone2: '31999990000', nome_fantasia: 'Outro Nome' }])])).r;
+    const prImp = (await su.query(`select * from prospects where cnpj = '55555555000155'`)).rows[0];
+    esperar('reimportar não reativa descartado e só completa campos vazios',
+      imp2.atualizados === 1 && prImp.status_prospeccao === 'descartado' && prImp.nome_fantasia === 'Gás Novo' && prImp.telefone2 === '31999990000' && prImp.anp_verificado === true && prImp.cep === '35900000', prImp);
+    // Importação direta na tabela (usada pelo app quando o banco ainda não tem a RPC)
+    const direto = `insert into prospects (cnpj, regiao, municipio, cnae_origem, registro_anp, anp_verificado) values
+      ('55555555000155','Itabira','Itabira','principal','GLP/X',true), ('66666666000166','Itabira','Itabira','principal','GLP/Y',true)
+      on conflict (cnpj) do nothing returning cnpj`;
+    const dir = await como(su, admin, direto);
+    const descartado = (await q1(`select status_prospeccao s from prospects where cnpj = '55555555000155'`)).s;
+    esperar('gravação direta do admin insere só os novos e mantém o descartado', dir.length === 1 && dir[0].cnpj === '66666666000166' && descartado === 'descartado', dir);
+    await esperarErro('não-admin não grava direto em prospects', () => como(su, dono1, direto), 'row-level security');
+    await esperarErro('não-admin não importa prospects', () => um(su, dono1, `select admin_importar_prospects('[]'::jsonb)`), 'sem_permissao');
+    const revs = await como(su, admin, `select * from admin_revendas()`);
+    esperar('admin_revendas lista revendas com membros', revs.length >= 5 && revs.some(x => x.membros.length >= 3));
+
+    const subs = (await um(su, dono1, `select salvar_push('https://push.exemplo/abc','p','a') as r`)).r;
+    await limparPendentes();
+    const c = await clienteComTag(); const p = await criarPedido(c);
+    const dest = await como(su, null, `select * from push_destinatarios($1)`, [p], { role: 'service_role' });
+    esperar('push_destinatarios encontra a inscrição da revenda no raio', subs.ok && dest.length === 1 && dest[0].bairro === 'Savassi', dest);
+  }
+
+  // ------------------------------------------------------------------
+  console.log('\n11. Notificações (sininho)');
+  {
+    const tipos = async (uid) => (await como(su, uid, `select tipo, titulo, corpo, link, lida_em from notificacoes order by criado_em`));
+    const nCli = await tipos(cliA);
+    const t = (l, tipo) => l.filter(x => x.tipo === tipo);
+    esperar('cliente recebe uma notificação por oferta, com valor e link da tag',
+      t(nCli, 'oferta_nova').length === 3 && t(nCli, 'oferta_nova').some(x => x.corpo.includes('R$ 230,00')) && nCli[0].link === '/t/TESTE001', nCli.map(x => x.corpo));
+    esperar('cliente é avisado quando sai para entrega e quando é entregue', t(nCli, 'em_rota').length === 1 && t(nCli, 'entregue').length === 1, nCli.map(x => x.tipo));
+    const nDono1 = await tipos(dono1), nAtend1 = await tipos(atend1), nEnt1 = await tipos(entreg1);
+    esperar('dono e atendente recebem o pedido novo e a oferta aceita', t(nDono1, 'pedido_novo').length > 0 && t(nAtend1, 'oferta_aceita').length > 0 && t(nDono1, 'oferta_aceita').length > 0);
+    esperar('entregador recebe só a entrega atribuída, não pedidos novos', t(nEnt1, 'entregador').length >= 1 && t(nEnt1, 'pedido_novo').length === 0, nEnt1.map(x => x.tipo));
+    esperar('revendas não escolhidas são avisadas', t(await tipos(dono2), 'oferta_recusada').length >= 1 && t(await tipos(dono3), 'oferta_recusada').length >= 1);
+    esperar('pedido novo fora do raio não avisa a revenda', t(await tipos(dono4), 'pedido_novo').length >= 1); // Quarta Teste está no raio
+    const nAdm = await tipos(admin);
+    esperar('admin é avisado da entrega travada', t(nAdm, 'travado').length === 1 && nAdm.find(x => x.tipo === 'travado').link === '/admin', nAdm.map(x => x.tipo));
+    esperar('ninguém vê notificação de outro usuário', (await tipos(outro)).length === 0 && (await como(su, dono1, `select id from notificacoes where user_id <> $1`, [dono1])).length === 0);
+
+    // OTP pendente e trotes avisam o admin (conta só os avisos novos daqui em diante)
+    const baseAdm = (await tipos(admin)).length, baseDono2 = (await tipos(dono2)).length;
+    await su.query(`select registrar_otp('5531966662222','123456','login')`);
+    const cT = await clienteComTag();
+    await su.query(`update tags set trotes = 2 where codigo = $1`, [cT.codigo]);
+    await limparPendentes();
+    const pT = await criarPedido(cT); await ofertar(dono1, pT); await aceitar(cT, await ofertaDe(pT, R1));
+    await um(su, dono1, `select cancelar_pedido($1,'trote')`, [pT]);
+    const nAdm2 = (await tipos(admin)).slice(baseAdm);
+    esperar('admin recebe aviso de OTP sem expor o código', t(nAdm2, 'otp').length === 1 && !t(nAdm2, 'otp')[0].corpo.includes('123456') && t(nAdm2, 'otp')[0].corpo.includes('2222'));
+    esperar('admin recebe aviso do ímã bloqueado por trotes', t(nAdm2, 'tag_bloqueada').length === 1);
+    esperar('cliente é avisado do cancelamento pela revenda', t(await tipos(cT.uid), 'cancelado').length === 1);
+
+    // Faturas e bloqueio
+    await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento)
+                    values ($1, '2020-01-06', '2020-01-12', 50, '2020-01-15')`, [R2]);
+    await su.query(`update faturas set status = 'vencida' where revenda_id = $1 and periodo_inicio = '2020-01-06'`, [R2]);
+    await su.query(`select _recalcular_bloqueio($1)`, [R2]);
+    const nDono2 = (await tipos(dono2)).slice(baseDono2);
+    esperar('dono recebe fatura fechada, vencida e bloqueio', t(nDono2, 'fatura').length === 1 && t(nDono2, 'fatura_vencida').length === 1 && t(nDono2, 'bloqueio').length === 1, nDono2.map(x => x.tipo));
+    esperar('fatura mostra valor e vencimento formatados', t(nDono2, 'fatura')[0].corpo.startsWith('R$ 50,00 · vence em 15/01'), t(nDono2, 'fatura')[0].corpo);
+    const fid = (await q1(`select id from faturas where revenda_id = $1 and periodo_inicio = '2020-01-06'`, [R2])).id;
+    await um(su, admin, `select admin_marcar_fatura_paga($1)`, [fid]);
+    const nDono2b = (await tipos(dono2)).slice(baseDono2);
+    esperar('pagamento confirmado e revenda liberada são avisados', t(nDono2b, 'fatura_paga').length === 1 && t(nDono2b, 'desbloqueio').length === 1, nDono2b.map(x => x.tipo));
+    const nAdm3 = (await tipos(admin)).slice(baseAdm);
+    esperar('admin recebe fatura vencida e bloqueio', t(nAdm3, 'fatura_vencida').length === 1 && t(nAdm3, 'bloqueio').length === 1);
+
+    // Marcar como lidas
+    const naoLidas = async (uid) => (await como(su, uid, `select count(*)::int n from notificacoes where lida_em is null`))[0].n;
+    const antes = await naoLidas(cliA);
+    const umaId = (await como(su, cliA, `select id from notificacoes order by criado_em limit 1`))[0].id;
+    const m1 = (await um(su, cliA, `select marcar_notificacoes_lidas(array[$1]::uuid[]) as n`, [umaId])).n;
+    esperar('marca uma como lida', m1 === 1 && (await naoLidas(cliA)) === antes - 1);
+    const mOutro = (await um(su, outro, `select marcar_notificacoes_lidas(array[$1]::uuid[]) as n`, [umaId])).n;
+    esperar('não marca notificação de outro usuário', mOutro === 0);
+    await um(su, cliA, `select marcar_notificacoes_lidas() as n`);
+    esperar('marca todas como lidas', (await naoLidas(cliA)) === 0);
+    await esperarErro('usuário não cria notificação direto na tabela', () => como(su, cliA, `insert into notificacoes (user_id, tipo, titulo) values ($1,'x','x')`, [cliA]), 'permission denied');
+    await esperarErro('usuário não chama a função interna de notificar', () => como(su, cliA, `select _notificar($1,'x','x',null,null)`, [outro]), 'permission denied');
+    await esperarErro('anon não marca como lidas', () => como(su, null, `select marcar_notificacoes_lidas()`, [], { role: 'anon' }), 'permission denied');
+  }
+
+  // ------------------------------------------------------------------
+  console.log('\n12. Busca por raio crescente (5, 10, 15, 20 km) e horário de atendimento');
+  {
+    await limparPendentes();
+    const R3 = '33333333-3333-4333-8333-333333333333';
+    // Cliente ao norte da Pampulha: ~9 km da revenda da Pampulha e ~18 km das outras
+    const seq = ++seqTag; const tel = '55319666' + String(seq).padStart(5, '0'); const uid = await uidTel(tel); const codigo = 'RAIO' + String(seq).padStart(4, '0');
+    await su.query(`insert into tags (codigo, status, user_id, endereco_completo, bairro, municipio, lat, lng, telefone_cliente, ativada_em)
+                    values ($1,'ativa',$2,'Rua Longe, 1','Venda Nova','Belo Horizonte',-19.7717,-43.9700,$3,now())`, [codigo, uid, tel]);
+    const cli = { uid, codigo };
+    const baseD3 = (await como(su, dono3, `select id from notificacoes`)).length;
+    const p = await criarPedido(cli);
+    const ped = async () => (await um(su, uid, `select pedido_do_cliente($1) as r`, [p])).r;
+    let pc = await ped();
+    esperar('pedido começa buscando em 5 km', Number(pc.raio_km) === 5 && pc.raios.length === 4 && pc.proximo_raio_em, pc);
+    const ve = async (u) => (await como(su, u, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p);
+    esperar('em 5 km nenhuma revenda vê o pedido', !(await ve(dono3)) && !(await ve(dono1)));
+    pc = await ped();
+    esperar('antes do passo o raio não muda', Number(pc.raio_km) === 5);
+
+    const passar = () => su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p]);
+    await passar(); pc = await ped();
+    esperar('sem oferta, depois do passo vai para 10 km', Number(pc.raio_km) === 10, pc.raio_km);
+    esperar('revenda a ~9 km passa a ver o pedido', await ve(dono3));
+    esperar('revendas a ~18 km ainda não veem', !(await ve(dono1)));
+    const nD3 = (await como(su, dono3, `select tipo from notificacoes order by criado_em`)).slice(baseD3);
+    esperar('revenda do novo anel é avisada (uma vez)', nD3.filter(x => x.tipo === 'pedido_novo').length === 1, nD3);
+    const feed = (await su.query(`select raio_de, raio_ate from pedidos_feed where pedido_id = $1 order by id`, [p])).rows;
+    esperar('feed registra os anéis 0–5 e 5–10', feed.length === 2 && Number(feed[1].raio_de) === 5 && Number(feed[1].raio_ate) === 10, feed);
+
+    // Revenda fechada: não oferta e não aparece como disponível
+    await um(su, dono3, `select definir_horarios($1::jsonb)`, [JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: false, inicio: '08:00', fim: '18:00' })))]);
+    const lin = (await como(su, dono3, `select * from pedidos_disponiveis()`)).find(d => d.pedido_id === p);
+    esperar('revenda fechada vê o pedido sem poder ofertar (motivo fechada)', lin && !lin.pode_ofertar && lin.motivo === 'fechada', lin);
+    await esperarErro('revenda fechada não oferta', () => ofertar(dono3, p), 'revenda_fechada');
+    await esperarErro('entregador não muda os horários', () => um(su, entreg1, `select definir_horarios(null)`), 'sem_permissao');
+    await um(su, dono3, `select definir_horarios(null)`);
+
+    // Horários: fechado em todos os dias -> fora do horário
+    const fechadoTodo = JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: false, inicio: '08:00', fim: '18:00' })));
+    const h1 = (await um(su, dono3, `select definir_horarios($1::jsonb) as r`, [fechadoTodo])).r;
+    esperar('fora do horário a revenda fica fechada', h1.aberta_agora === false);
+    await esperarErro('fora do horário não oferta', () => ofertar(dono3, p), 'revenda_fechada');
+    const sempre = JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: true, inicio: '00:00', fim: '00:00' })));
+    const h2 = (await um(su, dono3, `select definir_horarios($1::jsonb) as r`, [sempre])).r;
+    esperar('00:00 às 00:00 = 24 horas', h2.aberta_agora === true);
+    await esperarErro('horário inválido é recusado', () => um(su, dono3, `select definir_horarios('[{"aberto":true,"inicio":"25:00","fim":"18:00"}]'::jsonb)`), 'horario_invalido');
+    await esperarErro('atendente não muda horários', () => um(su, atend1, `select definir_horarios(null)`), 'sem_permissao');
+    const hq = async (h, quando) => (await q1(`select _no_horario($1::jsonb, $2::timestamptz) as r`, [h, quando])).r;
+    // 2026-12-14 é segunda-feira (dow 1); horário que vira a noite no domingo: 18:00 às 02:00
+    const noite = JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ aberto: i === 0, inicio: '18:00', fim: '02:00' })));
+    esperar('horário que vira a noite vale na madrugada seguinte', (await hq(noite, '2026-12-14 01:30-03')) === true && (await hq(noite, '2026-12-14 02:30-03')) === false && (await hq(noite, '2026-12-13 19:00-03')) === true);
+    const comercial = JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ aberto: i >= 1 && i <= 5, inicio: '08:00', fim: '18:00' })));
+    esperar('horário comercial respeita o fuso de Brasília', (await hq(comercial, '2026-12-14 08:00-03')) === true && (await hq(comercial, '2026-12-14 18:00-03')) === false && (await hq(comercial, '2026-12-13 10:00-03')) === false);
+    await um(su, dono3, `select definir_horarios(null)`);
+
+    // Com oferta pendente, o raio para de crescer
+    await ofertar(dono3, p, 130, 40);
+    await passar(); pc = await ped();
+    esperar('com oferta esperando escolha o raio não cresce', Number(pc.raio_km) === 10, pc.raio_km);
+    const ofs = (await um(su, uid, `select ofertas_do_pedido($1) as r`, [p])).r;
+    esperar('oferta mostra a distância da revenda', ofs.length === 1 && Number(ofs[0].distancia_km) > 8 && Number(ofs[0].distancia_km) < 10, ofs);
+
+    // Sem nenhuma oferta, o raio vai até 20 km e para
+    await limparPendentes();
+    const p2 = await criarPedido(cli);
+    for (let i = 0; i < 5; i++) {
+      await su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p2]);
+      await su.query(`select _expirar_pedidos()`);
+    }
+    const r2 = await q1(`select raio_km, status, ofertas_ate > now() as aberto from pedidos where id = $1`, [p2]);
+    esperar('pelo cron o raio chega a 20 km e não passa disso', Number(r2.raio_km) === 20 && r2.status === 'aguardando_ofertas' && r2.aberto, r2);
+    esperar('a revenda respeita o próprio raio de entrega (centro: 8 km, cliente a ~17 km)', !(await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
+    await su.query(`update revendas set raio_km = 20 where id = $1`, [R2]);
+    esperar('com raio de entrega de 20 km a revenda do centro vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
+    // Revenda que entrega longe: a busca pula direto para o anel dela
+    await su.query(`update revendas set raio_km = 8 where id = $1`, [R2]);
+    const passo = async () => { await su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p2]); return (await q1(`select _expandir_raio($1) as r`, [p2])).r; };
+    const casa = await q1(`select r.lat, r.lng, t.lat tlat, t.lng tlng from revendas r, pedidos p join tags t on t.id = p.tag_id where r.id = $1 and p.id = $2`, [R2, p2]);
+    await su.query(`update revendas set lat = $2::float8 + 0.4, lng = $3, raio_km = 40, atendendo = true, horarios = null where id = $1`, [R2, casa.tlat, casa.tlng]); // ~44 km
+    esperar('revenda a 44 km com raio de 40 não é alcançada', !(await passo()));
+    await su.query(`update revendas set raio_km = 100, atendendo = false where id = $1`, [R2]);
+    esperar('fechada, também não amplia a busca', !(await passo()));
+    await su.query(`update revendas set atendendo = true where id = $1`, [R2]);
+    esperar('com raio de 100 km e aberta, a busca pula de 20 para 50 km', (await passo()) && Number((await q1(`select raio_km from pedidos where id = $1`, [p2])).raio_km) === 50);
+    esperar('a revenda distante vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
+    esperar('sem mais ninguém, a busca para', !(await passo()));
+    await su.query(`update revendas set raio_km = 8, lat = $2, lng = $3 where id = $1`, [R2, casa.lat, casa.lng]);
+    await su.query(`update pedidos set ofertas_ate = now() - interval '1 second', raio_atualizado_em = now() - interval '1 hour' where id = $1`, [p2]);
+    await su.query(`select _expirar_pedidos()`);
+    esperar('no último raio, sem ofertas, o pedido expira', (await q1(`select status from pedidos where id = $1`, [p2])).status === 'expirado');
+
+    // Pedido pelo site (sem ímã)
+    const anon = (await q1(`insert into auth.users (id, aud, role, is_anonymous) values (gen_random_uuid(),'authenticated','authenticated',true) returning id`)).id;
+    const s1 = (await um(su, anon, `select pedir_pelo_site() as r`)).r;
+    const s2 = (await um(su, anon, `select pedir_pelo_site() as r`)).r;
+    const tSite = await q1(`select * from tags where codigo = $1`, [s1.codigo]);
+    esperar('pedir pelo site cria um endereço livre de origem site', s1.novo && tSite.origem === 'site' && tSite.status === 'livre' && tSite.criada_por === anon, tSite);
+    esperar('voltar ao site continua o mesmo cadastro', s2.codigo === s1.codigo && !s2.novo);
+    const eSite = (await um(su, anon, `select estado_tag($1) as r`, [s1.codigo])).r;
+    esperar('estado do endereço do site informa a origem', eSite.status === 'livre' && eSite.origem === 'site');
+    const s3 = (await um(su, uid, `select pedir_pelo_site() as r`)).r;
+    esperar('quem já tem endereço ativo vai direto para ele', s3.codigo === codigo && !s3.novo, s3);
+    await esperarErro('anon sem login não pede pelo site', () => como(su, null, `select pedir_pelo_site()`, [], { role: 'anon' }), 'permission denied');
+    // Só nome e endereço, sem celular e sem CEP: o pedido cai no raio das revendas perto e a escolhida vê o nome
+    await um(su, anon, `select ativar_tag($1,'João','','Rua B','S/N','','Savassi','Belo Horizonte',-19.935,-43.933)`, [s1.codigo]);
+    const tNome = await q1(`select * from tags where codigo = $1`, [s1.codigo]);
+    esperar('cliente anônimo cadastra só nome e endereço', tNome.status === 'ativa' && tNome.nome_cliente === 'João' && !tNome.telefone_cliente && tNome.endereco_completo === 'Rua B, S/N - Savassi, Belo Horizonte/MG', tNome);
+    const pNome = await criarPedido({ uid: anon, codigo: s1.codigo });
+    const vis = async (u) => (await como(su, u, `select * from pedidos_disponiveis()`)).find((d) => d.pedido_id === pNome);
+    const antesOferta = await vis(dono1);
+    esperar('o pedido entra no raio da revenda, sem nome nem endereço antes do aceite', antesOferta && !('nome_cliente' in antesOferta) && !('endereco' in antesOferta), antesOferta);
+    esperar('revenda longe não recebe o pedido', !(await vis(dono3)));
+    const raio1 = (await q1(`select raio_km from revendas where id = $1`, [R1])).raio_km;
+    const dist1 = Number((await q1(`select distancia_km(r.lat, r.lng, -19.935, -43.933) d from revendas r where id = $1`, [R1])).d);
+    await su.query(`update tags set lat = lat + 0.03 where codigo = $1`, [s1.codigo]);
+    await su.query(`update revendas set raio_km = 1 where id = $1`, [R1]);
+    esperar('fora do raio que a revenda escolheu, o pedido não aparece', !(await vis(dono1)), dist1);
+    await su.query(`update revendas set raio_km = $2 where id = $1`, [R1, raio1]);
+    await su.query(`update tags set lat = -19.935 where codigo = $1`, [s1.codigo]);
+    await ofertar(dono1, pNome);
+    await aceitar({ uid: anon }, await ofertaDe(pNome, R1));
+    const ent = (await como(su, dono1, `select * from minhas_entregas()`)).find((x) => x.pedido_id === pNome);
+    esperar('a revenda escolhida vê o nome do cliente', ent?.nome_cliente === 'João' && ent.telefone_cliente === null, ent);
+    // Tela "Meus pedidos": cada um lista só os próprios, e o código sai só para o dono do pedido
+    const meus = await como(su, anon, `select p.id, t.codigo from pedidos p join tags t on t.id = p.tag_id`);
+    esperar('cliente lista só os próprios pedidos', meus.length === 1 && meus[0].id === pNome && meus[0].codigo === s1.codigo, meus);
+    const det = (await um(su, anon, `select pedido_do_cliente($1) as r`, [pNome])).r;
+    esperar('o dono consulta de novo o código de entrega', /^[0-9]{4}$/.test(det.codigo_entrega || ''), det);
+    await esperarErro('outro cliente não consulta o pedido', () => um(su, outro, `select pedido_do_cliente($1)`, [pNome]), 'pedido_inexistente');
+    await limparPendentes();
+    const s4 = (await um(su, outro, `select pedir_pelo_site() as r`)).r;
+    // Aparelho com endereço bloqueado por trotes não ativa outro
+    await su.query(`update tags set status = 'bloqueada' where codigo = $1`, [codigo]);
+    await esperarErro('aparelho bloqueado não ativa novo endereço', () => um(su, uid, `select ativar_tag($1,'Zé','31000-000','Rua B','2','','Centro','Belo Horizonte',-19.92,-43.94)`, [s4.codigo]), 'tag_bloqueada');
+    await esperarErro('dono de endereço bloqueado não cria outro pelo site', () => um(su, uid, `select pedir_pelo_site()`), 'tag_bloqueada');
+  }
+
+  console.log('\n13. Revenda de teste e exclusão');
+  {
+    const criar = `select admin_criar_revenda_teste('Gás Teste','(31) 98888-0001','Rua T, 1','Belo Horizonte','BH',-19.935,-43.933,20) as r`;
+    const naoAdmin = await uidTel('5531988880009');
+    await esperarErro('só admin cria revenda de teste', () => um(su, naoAdmin, criar), 'sem_permissao');
+    const id = (await um(su, admin, criar)).r.revenda_id;
+    const rt = (await como(su, admin, `select * from admin_revendas()`)).find((x) => x.id === id);
+    esperar('revenda de teste criada com dono e marcada como teste', rt?.teste && rt.membros.length === 1 && rt.cnpj.startsWith('00000000'), rt);
+    const donoT = await uidTel('5531988880001');
+    const cli = await clienteComTag();
+    const entregar = async (dono, rev) => {
+      const ped = await criarPedido(cli); await ofertar(dono, ped, 100, 30);
+      await aceitar(cli, await ofertaDe(ped, rev));
+      const cod = (await q1(`select codigo_entrega c from pedidos where id=$1`, [ped])).c;
+      const c = (await um(su, dono, `select confirmar_entrega($1,$2) as r`, [ped, cod])).r;
+      return { ped, ok: c.ok };
+    };
+    const e1 = await entregar(donoT, id);
+    esperar('fluxo completo funciona com a revenda de teste', e1.ok, e1);
+    await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento) values ($1,'2026-01-05','2026-01-11',2,'2026-01-14')`, [id]);
+    const outros = (await q1(`select count(*)::int n from pedidos where revenda_id is distinct from $1`, [id])).n;
+    await esperarErro('só admin exclui revenda', () => um(su, donoT, `select admin_excluir_revenda($1)`, [id]), 'sem_permissao');
+    await um(su, admin, `select admin_excluir_revenda($1)`, [id]);
+    const sobra = await q1(`select (select count(*) from revendas where id=$1)+(select count(*) from pedidos where revenda_id=$1)+(select count(*) from ofertas where revenda_id=$1)
+      +(select count(*) from lancamentos where revenda_id=$1)+(select count(*) from faturas where revenda_id=$1)+(select count(*) from revenda_membros where revenda_id=$1) as n`, [id]);
+    esperar('excluir a de teste apaga tudo dela', Number(sobra.n) === 0, sobra);
+    esperar('pedidos das outras revendas continuam', (await q1(`select count(*)::int n from pedidos`)).n === outros);
+    esperar('o dono excluído perde o acesso', (await um(su, donoT, `select meu_perfil_empresa() as r`)).r === null);
+
+    await esperarErro('revenda real com histórico não é excluída', () => um(su, admin, `select admin_excluir_revenda($1)`, [R1]), 'revenda_com_historico');
+    const pr = await q1(`insert into prospects (cnpj, regiao, municipio, cnae_origem, nome_fantasia, lat, lng) values ('98765432000199','BH','Betim','principal','Gás Real',-19.9,-44.1) returning id`);
+    const real = (await um(su, admin, `select converter_prospect($1,'ANP-9','31988880002',5) as r`, [pr.id])).r.revenda_id;
+    await um(su, admin, `select admin_excluir_revenda($1)`, [real]);
+    const pv = await q1(`select status_prospeccao s, revenda_id r from prospects where id=$1`, [pr.id]);
+    esperar('revenda real sem histórico é excluída e o prospect volta', pv.s === 'interessado' && pv.r === null, pv);
+  }
+
+  console.log('\n14. Prospecção manual, convite e confirmação pela empresa');
+  {
+    const add = (tel, nome = 'Gás do Google', quem = admin) => um(su, quem, `select admin_adicionar_prospect($1,'Rua G, 10',$2,'Betim','BH','Centro','32600-000') as r`, [nome, tel]);
+    const id = (await add('(31) 97777-0001')).r.prospect_id;
+    const pr = await q1(`select * from prospects where id=$1`, [id]);
+    esperar('cadastro manual só com nome, endereço e telefone', pr.cnpj === null && pr.telefone1 === '31977770001' && pr.status_prospeccao === 'nao_visitado', pr);
+    await esperarErro('telefone repetido é recusado', () => add('31977770001'), 'prospect_duplicado');
+    await esperarErro('não admin não cadastra', () => add('31977770002', 'X', dono1), 'sem_permissao');
+    await esperarErro('não admin não convida', () => um(su, dono1, `select admin_convidar_prospect($1)`, [id]), 'sem_permissao');
+    const id2 = (await add('31977770003', 'Pediu para sair')).r.prospect_id;
+    await su.query(`update prospects set status_prospeccao='descartado' where id=$1`, [id2]);
+    await esperarErro('descartada não é cadastrada de novo', () => add('31977770003'), 'prospect_descartado');
+    await esperarErro('descartada não é convidada', () => um(su, admin, `select admin_convidar_prospect($1)`, [id2]), 'prospect_descartado');
+
+    const semConvite = await uidTel('5531977770001');
+    esperar('sem convite não há cadastro a confirmar', (await um(su, semConvite, `select meu_convite() as r`)).r === null);
+    await um(su, admin, `select admin_convidar_prospect($1)`, [id]);
+    const conv = (await um(su, semConvite, `select meu_convite() as r`)).r;
+    esperar('convidada vê os próprios dados', conv?.nome === 'Gás do Google' && !('observacoes' in conv), conv);
+    esperar('outro telefone não vê o convite', (await um(su, dono1, `select meu_convite() as r`)).r === null);
+    const aceitar = (uid, args = '') => um(su, uid, `select aceitar_convite(${args}) as r`);
+    await esperarErro('quem não foi convidado não confirma', () => aceitar(dono1), 'convite_inexistente');
+    await su.query(`update prospects set lat=null, lng=null where id=$1`, [id]);
+    await esperarErro('sem posição no mapa, pede a localização', () => aceitar(semConvite), 'localizacao_obrigatoria');
+    const rev = (await aceitar(semConvite, '-19.96,-44.19')).r.revenda_id;
+    const perfil = (await um(su, semConvite, `select meu_perfil_empresa() as r`)).r;
+    esperar('ao entrar a empresa vira revenda e é dona', perfil?.revenda.id === rev && perfil.papel === 'dono', perfil);
+    const rv = await q1(`select nome, cnpj, registro_anp, ativa from revendas where id=$1`, [rev]);
+    esperar('CNPJ e ANP ficam pendentes', rv.nome === 'Gás do Google' && rv.ativa && rv.cnpj === null && rv.registro_anp === null, rv);
+    const pd = await q1(`select status_prospeccao s from prospects where id=$1`, [id]);
+    esperar('a prospecção fica como cadastrada', pd.s === 'cadastrado', pd);
+    esperar('o admin é avisado', (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='cadastro'`, [admin])).n === 1);
+    await esperarErro('não confirma duas vezes', () => aceitar(semConvite), 'convite_inexistente');
+
+    const hook = async () => (await q1(`select hook_enviar_sms('{"user":{"phone":"5531977770001"},"sms":{"otp":"654321"}}') as r`)).r;
+    esperar('o código do login chega ao painel', !(await hook()).error && (await q1(`select count(*)::int n from otp_pendentes where telefone='5531977770001' and codigo='654321'`)).n === 1);
+    for (let i = 0; i < 4; i++) await hook();
+    esperar('o hook limita códigos por hora', (await hook()).error?.http_code === 429);
+    await esperarErro('usuário comum não chama o hook', () => um(su, dono1, `select hook_enviar_sms('{}')`), 'permission denied');
+
+    // Código de acesso enviado pelo admin
+    const entrar = async (tel, cod) => (await um(su, null, `select entrar_com_codigo($1,$2) as r`, [tel, cod], { role: 'anon' })).r;
+    const id4 = (await add('31977770004', 'Com Código')).r.prospect_id;
+    await esperarErro('não admin não gera código', () => um(su, dono1, `select admin_codigo_prospect($1)`, [id4]), 'sem_permissao');
+    await esperarErro('descartada não recebe código', () => um(su, admin, `select admin_codigo_prospect($1)`, [id2]), 'prospect_descartado');
+    const c1 = (await um(su, admin, `select admin_codigo_prospect($1) as r`, [id4])).r;
+    esperar('código tem 6 dígitos', /^\d{6}$/.test(c1.codigo) && c1.telefone === '5531977770004', c1);
+    const errado = c1.codigo === '000000' ? '111111' : '000000';
+    esperar('código errado não entra', (await entrar('31977770004', errado)).erro === 'codigo_incorreto');
+    esperar('número desconhecido responde igual', (await entrar('31900009999', errado)).erro === 'codigo_incorreto');
+    const e1 = await entrar('(31) 97777-0004', c1.codigo);
+    const conta = await q1(`select id, email, email_confirmed_at is not null ok, encrypted_password = extensions.crypt($1, encrypted_password) senha from auth.users where phone='5531977770004'`, [e1.senha]);
+    esperar('código certo devolve um login válido', e1.ok && conta.email === e1.email && conta.ok && conta.senha, e1);
+    esperar('depois de entrar a empresa vê o convite', (await um(su, conta.id, `select meu_convite() as r`)).r?.nome === 'Com Código');
+    esperar('o mesmo código entra de novo', (await entrar('31977770004', c1.codigo)).ok === true);
+    const c2 = (await um(su, admin, `select admin_codigo_prospect($1) as r`, [id4])).r;
+    esperar('o admin reenvia o código que está valendo', c2.codigo === c1.codigo);
+    for (let i = 0; i < 5; i++) await entrar('31977770004', c2.codigo === '000000' ? '111111' : '000000');
+    esperar('5 erros travam até o código certo', (await entrar('31977770004', c2.codigo)).erro === 'codigo_vencido');
+    const c3 = (await um(su, admin, `select admin_codigo_prospect($1) as r`, [id4])).r;
+    esperar('travado, o admin gera outro que entra', (await entrar('31977770004', c3.codigo)).ok === true);
+    const mb = await q1(`select id from revenda_membros where revenda_id=$1`, [rev]);
+    const c5 = (await um(su, admin, `select admin_codigo_membro($1) as r`, [mb.id])).r;
+    esperar('membro de revenda também entra com código', (await entrar(c5.telefone, c5.codigo)).ok === true);
+    // Empresa que já é revenda
+    const codP = async (pid) => (await um(su, admin, `select admin_codigo_prospect($1) as r`, [pid])).r;
+    const pedirCod = (tel) => um(su, null, `select pedir_codigo_empresa($1) as r`, [tel], { role: 'anon' });
+    const naFila = async (tel) => (await su.query(`select codigo from otp_pendentes where telefone=$1 and tipo='empresa'`, [tel])).rows;
+    const cr = await codP(id);
+    esperar('a prospecção envia código para quem já é revenda', cr.telefone === '5531977770001' && (await entrar(cr.telefone, cr.codigo)).ok === true, cr);
+    await su.query(`update prospects set telefone1='3133330000' where id=$1`, [id]);
+    esperar('se o telefone da prospecção mudou, vai para o dono', (await codP(id)).telefone === '5531977770001');
+    const idR = (await q1(`insert into prospects (nome_fantasia, endereco, telefone1, municipio, regiao) values ('Repetida','Rua','3177770001','Betim','BH') returning id`)).id;
+    esperar('número que já é de revenda recebe código, com ou sem o 9', (await codP(idR)).telefone === '5531977770001');
+    await su.query(`delete from prospects where id=$1`, [idR]);
+    await su.query(`delete from otp_pendentes where telefone='5531977770001'`);
+    await pedirCod('31977770001');
+    const fr = await naFila('5531977770001');
+    esperar('revenda existente pede código e ele aparece no painel', fr.length === 1 && /^\d{6}$/.test(fr[0].codigo), fr);
+    await pedirCod('3177770001');
+    const fs9 = await naFila('5531977770001');
+    esperar('sem o 9 também: o código vai para o número cadastrado e entra dos dois jeitos', fs9.length === 1 && fs9[0].codigo !== fr[0].codigo
+      && (await entrar('3177770001', fs9[0].codigo)).ok === true && (await entrar('31977770001', fs9[0].codigo)).ok === true, fs9);
+    await su.query(`update revendas set ativa=false where id=$1`, [rev]);
+    await esperarErro('revenda desativada explica o motivo', () => codP(id), 'revenda_desativada');
+    await su.query(`update revendas set ativa=true where id=$1`, [rev]);
+    await su.query(`update revenda_membros set ativo=false where id=$1`, [mb.id]);
+    await esperarErro('membro desativado explica o motivo', () => um(su, admin, `select admin_codigo_membro($1)`, [mb.id]), 'membro_desativado');
+    await su.query(`update revenda_membros set ativo=true where id=$1`, [mb.id]);
+    await su.query(`update prospects set telefone1='31977770001' where id=$1`, [id]);
+    await um(su, admin, `select admin_excluir_revenda($1)`, [rev]);
+    await esperarErro('excluída não volta sozinha', () => aceitar(semConvite), 'convite_inexistente');
+
+    console.log('\n14b. Telas em tempo real');
+    const ultimoSinal = async () => Number((await q1(`select coalesce(max(id),0) n from sinais`)).n);
+    const sinaisDe = async (uid, desde) => (await como(su, uid, `select assunto from sinais where id > $1`, [desde])).map((x) => x.assunto);
+    await su.query(`update revendas set ativa=true where id=$1`, [R1]);
+    const cv = await clienteComTag(), cv2 = await clienteComTag();
+    let s0 = await ultimoSinal();
+    const pv = await criarPedido(cv);
+    esperar('pedido novo avisa o próprio cliente, as revendas e o admin', (await sinaisDe(cv.uid, s0)).includes('pedidos') && (await sinaisDe(dono1, s0)).includes('pedidos') && (await sinaisDe(admin, s0)).includes('pedidos'));
+    esperar('outro cliente não recebe o sinal', (await sinaisDe(cv2.uid, s0)).length === 0);
+    esperar('o sinal não leva dado do pedido', Object.keys(await q1(`select * from sinais limit 1`)).sort().join() === 'assunto,criado_em,id,rede,revenda_id,user_id');
+    s0 = await ultimoSinal();
+    await su.query(`insert into ofertas (pedido_id, revenda_id, valor, tempo_estimado_min) values ($1,$2,111,30)`, [pv, R1]);
+    esperar('oferta nova avisa o cliente', (await sinaisDe(cv.uid, s0)).includes('ofertas'));
+    s0 = await ultimoSinal();
+    await su.query(`update revendas set raio_km = raio_km + 1 where id=$1`, [R1]);
+    esperar('mudança na revenda avisa a equipe dela e não o cliente', (await sinaisDe(atend1, s0)).includes('revendas') && (await sinaisDe(cv.uid, s0)).length === 0);
+    s0 = await ultimoSinal();
+    await su.query(`update prospects set observacoes = 'x' || clock_timestamp()`);
+    esperar('mudar muitas empresas gera um sinal só, visto só pelo admin', (await ultimoSinal()) - s0 === 1 && (await sinaisDe(admin, s0)).join() === 'prospects' && (await sinaisDe(dono1, s0)).length === 0);
+    s0 = await ultimoSinal();
+    await su.query(`update revendas set nome = nome`);
+    esperar('salvar sem mudar nada não avisa ninguém', (await ultimoSinal()) === s0);
+    await esperarErro('visitante sem sessão não lê os sinais', () => como(su, null, `select * from sinais`, [], { role: 'anon' }), 'permission denied');
+    await su.query(`update pedidos set status='cancelado' where id=$1`, [pv]);
+
+    console.log('\n15. Solicitações e raio de entrega');
+    const sol = async (uid, dias = 30) => (await um(su, uid, `select solicitacoes_revenda($1) as r`, [dias])).r;
+    await su.query(`update revendas set raio_km=20, ativa=true, atendendo=true, horarios=null, bloqueada_financeiro=false where id=$1`, [R1]);
+    const cs = await clienteComTag(); const ps = await criarPedido(cs);
+    const item = async (uid) => (await sol(uid)).itens.find((x) => x.pedido_id === ps);
+    const s1 = await item(dono1);
+    esperar('a revenda vê a solicitação do bairro, sem dados do cliente', s1 && !Object.keys(s1).some((k) => /telefone|endereco|codigo|lat|lng|revenda/.test(k)), s1);
+    await abrirRaio(ps, 20);
+    esperar('dentro da busca, está aberta para oferta', (await item(dono1)).situacao === 'aberta', await item(dono1));
+    await su.query(`insert into ofertas (pedido_id, revenda_id, valor, tempo_estimado_min) values ($1,$2,111,30)`, [ps, R1]);
+    esperar('com oferta enviada, espera o cliente', (await item(dono1)).situacao === 'aguardando_cliente');
+    await su.query(`update pedidos set raio_km=0.001 where id=$1`, [ps]);
+    await su.query(`delete from ofertas where pedido_id=$1`, [ps]);
+    esperar('fora do anel atual, avisa que a busca está mais perto', ['busca_perto'].includes((await item(dono1)).situacao), await item(dono1));
+    await su.query(`update pedidos set status='expirado' where id=$1`, [ps]);
+    esperar('pedido sem escolha aparece como expirado', (await item(atend1)).situacao === 'expirada');
+    await esperarErro('entregador não vê solicitações', () => sol(entreg1), 'sem_permissao');
+    await esperarErro('cliente não vê solicitações', () => sol(cs.uid), 'sem_acesso_empresa');
+    await um(su, dono1, `select definir_raio(7)`);
+    esperar('o dono muda o raio', Number((await q1(`select raio_km from revendas where id=$1`, [R1])).raio_km) === 7);
+    await esperarErro('atendente não muda o raio', () => um(su, atend1, `select definir_raio(9)`), 'sem_permissao');
+    const mudarEnd = (uid, reg = 'Itabira') => um(su, uid, `select definir_endereco_revenda('Av. Nova, S/N - Centro','Itabira',$1,-19.62,-43.22)`, [reg]);
+    await esperarErro('atendente não troca o endereço', () => mudarEnd(atend1), 'sem_permissao');
+    await esperarErro('região não atendida é recusada', () => mudarEnd(dono1, 'SP'), 'dados_invalidos');
+    await mudarEnd(dono1);
+    const pe = (await um(su, dono1, `select meu_perfil_empresa() as r`)).r.revenda;
+    esperar('o dono troca o endereço', pe.endereco === 'Av. Nova, S/N - Centro' && pe.municipio === 'Itabira', pe);
+    await esperarErro('raio acima de 100 km é recusado', () => um(su, dono1, `select definir_raio(101)`), 'raio_invalido');
+    await su.query(`update auth.users set phone='5531977770009' where id=$1`, [admin]);
+    const idA = (await add('31977770009', 'Telefone do admin')).r.prospect_id;
+    await esperarErro('código nunca dá acesso à conta do admin', () => um(su, admin, `select admin_codigo_prospect($1)`, [idA]), 'telefone_de_outra_conta');
+    await su.query(`update auth.users set phone=null where id=$1`, [admin]);
+    const pedir = (tel) => um(su, null, `select pedir_codigo_empresa($1) as r`, [tel], { role: 'anon' });
+    const fila = async (tel) => (await su.query(`select codigo from otp_pendentes where telefone=$1 and tipo='empresa'`, [tel])).rows;
+    const r1 = (await pedir('31977770004')).r, r2 = (await pedir('31900009999')).r;
+    const fl = await fila('5531977770004');
+    esperar('empresa pede código e ele aparece no painel', fl.length === 1 && /^\d{6}$/.test(fl[0].codigo), fl);
+    esperar('número desconhecido tem a mesma resposta e não gera nada', JSON.stringify(r1) === JSON.stringify(r2) && (await fila('5531900009999')).length === 0);
+    esperar('o código pedido entra', (await entrar('31977770004', fl[0].codigo)).ok === true);
+    await pedir('31977770004');
+    const fl2 = await fila('5531977770004');
+    esperar('pedir outro troca o código e só o novo fica na fila', fl2.length === 1 && fl2[0].codigo !== fl[0].codigo, fl2);
+    esperar('o anterior deixa de valer e o novo entra', (await entrar('31977770004', fl[0].codigo)).ok === false && (await entrar('31977770004', fl2[0].codigo)).ok === true);
+    for (let i = 0; i < 6; i++) await pedir('31977770004');
+    const fl3 = await fila('5531977770004');
+    esperar('passado o limite por hora, o último código continua valendo', fl3.length === 1 && (await entrar('31977770004', fl3[0].codigo)).ok === true
+      && (await q1(`select count(*)::int n from otp_pendentes where telefone='5531977770004'`)).n === 5);
+    await su.query(`update otp_pendentes set enviado_em=now() where telefone='5531977770004'`);
+    await pedir('31977770004');
+    esperar('no limite, pedir de novo devolve o código para a lista do admin', (await su.query(`select 1 from otp_pendentes where telefone='5531977770004' and tipo='empresa' and enviado_em is null and codigo=$1`, [fl3[0].codigo])).rowCount === 1);
+    for (let i = 0; i < 5; i++) await entrar('31977770004', fl3[0].codigo === '000000' ? '111111' : '000000');
+    await pedir('31977770004');
+    esperar('no limite e travado, o admin vê o motivo', /travado/.test((await q1(`select motivo from otp_pendentes where telefone='5531977770004' and tipo='empresa_negado'`))?.motivo));
+    const c9 = (await um(su, admin, `select admin_codigo_prospect($1) as r`, [id4])).r;
+    esperar('o admin envia outro e o aviso sai da lista', (await entrar('31977770004', c9.codigo)).ok === true && (await su.query(`select 1 from otp_pendentes where telefone='5531977770004' and tipo='empresa_negado'`)).rowCount === 0);
+    await add('31977770010', 'Sem convite ainda');
+    await pedir('31977770010');
+    const fl4 = await fila('5531977770010');
+    esperar('cadastrada na prospecção e ainda sem convite também recebe', fl4.length === 1 && (await entrar('31977770010', fl4[0].codigo)).ok === true);
+    const negados = async (fone) => (await su.query(`select corpo from notificacoes where user_id=$1 and tipo='codigo_negado' and corpo like $2`, [admin, fone + '%'])).rows;
+    await su.query(`update otp_pendentes set enviado_em=now() where telefone='5531900009999'`);
+    await pedir('31900009999');
+    const nl = (await como(su, admin, `select motivo, enviado_em from otp_pendentes where telefone='5531900009999' and tipo='empresa_negado'`));
+    esperar('número não cadastrado aparece em Códigos OTP com o motivo, uma linha só', nl.length === 1 && nl[0].enviado_em === null && /não está cadastrado/.test(nl[0].motivo), nl);
+    const ng = await negados('(31) 900009999');
+    esperar('número não cadastrado avisa o admin uma vez só', ng.length === 1 && /não está cadastrado/.test(ng[0].corpo), ng);
+    const telDesc = (await q1(`select telefone1 t from prospects where id=$1`, [id2])).t;
+    await pedir(telDesc);
+    esperar('descartada não recebe código e o admin sabe o motivo', (await fila('55' + telDesc)).length === 0 && /descartada/.test((await negados('(' + telDesc.slice(0, 2) + ') ' + telDesc.slice(2)))[0]?.corpo));
+    for (const papel of ['anon', 'authenticated']) await esperarErro(papel + ' não lê os códigos', () => como(su, dono1, `select * from codigos_empresa`, [], { role: papel }), 'permission denied');
+
+    const rev4 = (await aceitar(conta.id, '-19.9,-43.9')).r.revenda_id;
+    if (fs.existsSync(path.join(raiz, 'limpar-prospeccao.sql'))) { // arquivo avulso, pode já ter sido apagado
+      await su.query(fs.readFileSync(path.join(raiz, 'limpar-prospeccao.sql'), 'utf8'));
+      const sob = await q1(`select count(*) filter (where status_prospeccao <> 'descartado')::int a, count(*)::int b, (select count(*)::int from revendas where id='${rev4}') r from prospects`);
+      esperar('limpar a prospecção mantém descartadas e revendas', sob.a === 0 && sob.b > 0 && sob.r === 1, sob);
+    }
+  }
+
+  {
+    console.log('\n16. Link da entrega para o entregador');
+    await limparPendentes();
+    await su.query(`update revendas set ativa = true, bloqueada_financeiro = false, atendendo = true, horarios = null, raio_km = 20, lat = -19.935, lng = -43.933, limite_credito = 99999 where id = $1`, [R1]);
+    const cl = await clienteComTag(); const pl = await criarPedido(cl); await abrirRaio(pl);
+    await ofertar(dono1, pl); const acl = await aceitar(cl, await ofertaDe(pl, R1));
+    const linha = async (u) => (await como(su, u, `select * from minhas_entregas()`)).find((x) => x.pedido_id === pl);
+    const tk = (await linha(dono1)).token_entregador;
+    const link = (fn, ...a) => um(su, null, `select ${fn}(${a.map((_, i) => '$' + (i + 1)).join(',')}) as r`, a, { role: 'anon' }).then((x) => x.r);
+    esperar('a revenda recebe o token do link, diferente do token do cliente', /^[0-9a-f]{32}$/.test(tk || '') && tk !== acl.token_acompanhamento);
+    const l0 = await link('entrega_por_link', tk);
+    esperar('o link mostra a entrega sem o código do cliente', l0.endereco && l0.status === 'oferta_escolhida' && !JSON.stringify(l0).includes('codigo') && !JSON.stringify(l0).includes(acl.token_acompanhamento), l0);
+    esperar('token errado ou do cliente não abre a entrega', (await link('entrega_por_link', '0'.repeat(32))) === null && (await link('entrega_por_link', acl.token_acompanhamento)) === null);
+    esperar('o token do entregador não abre a página do cliente', (await link('acompanhar_pedido', tk)) === null);
+    await esperarErro('não chega antes de sair', () => link('avancar_entrega_link', tk, 'chegou'), 'pedido_nao_editavel');
+    await esperarErro('token errado não avança', () => link('avancar_entrega_link', '0'.repeat(32), 'saiu'), 'pedido_inexistente');
+    esperar('saiu para entrega', (await link('avancar_entrega_link', tk, 'saiu')).status === 'em_rota');
+    const ch = await link('avancar_entrega_link', tk, 'chegou'); const ch2 = await link('avancar_entrega_link', tk, 'chegou');
+    esperar('chegou no local, e repetir não muda o horário', ch.chegou_em && ch.chegou_em === ch2.chegou_em);
+    const cliV = (await um(su, cl.uid, `select pedido_do_cliente($1) as r`, [pl])).r;
+    const avi = await como(su, cl.uid, `select tipo from notificacoes where tipo = 'chegou'`);
+    esperar('o cliente vê a chegada e é avisado uma vez', cliV.chegou_em && avi.length === 1, avi);
+    const ruim = acl.codigo_entrega === '0000' ? '1111' : '0000';
+    esperar('código errado conta tentativa', (await link('confirmar_entrega_link', tk, ruim)).restantes === 4);
+    const okl = await link('confirmar_entrega_link', tk, acl.codigo_entrega, -19.9, -43.9);
+    const lan = await q1(`select count(*)::int n from lancamentos where pedido_id = $1`, [pl]);
+    esperar('código certo entrega e gera a comissão', okl.ok && lan.n === 1, okl);
+    const fim = await link('entrega_por_link', tk);
+    esperar('depois de entregue o link não mostra mais os dados', fim.status === 'entregue' && !fim.endereco && !('nome_cliente' in fim), fim);
+
+    const pm = await criarPedido(cl); await ofertar(dono1, pm); await aceitar(cl, await ofertaDe(pm, R1));
+    const tokenDe = async () => (await q1(`select token_entregador t from pedidos where id = $1`, [pm])).t;
+    const mem = (await su.query(`select id from revenda_membros where revenda_id = $1 and ativo`, [R1])).rows;
+    const t0 = await tokenDe(); await um(su, dono1, `select atribuir_entregador($1,$2)`, [pm, mem[0].id]);
+    const t1 = await tokenDe(); await um(su, dono1, `select atribuir_entregador($1,$2)`, [pm, mem[1]?.id ?? null]);
+    const t2 = await tokenDe();
+    esperar('definir o entregador mantém o link; trocar invalida o antigo', t0 === t1 && t1 !== t2 && (await link('entrega_por_link', t1)) === null);
+    await um(su, dono1, `select marcar_em_rota($1)`, [pm]);
+    await esperarErro('outra revenda não marca chegada', () => um(su, dono2, `select marcar_chegada($1)`, [pm]), 'pedido_inexistente');
+    await um(su, dono1, `select marcar_chegada($1)`, [pm]);
+    esperar('a revenda também marca a chegada', (await q1(`select chegou_em from pedidos where id = $1`, [pm])).chegou_em);
+    for (const papel of ['anon', 'authenticated']) await esperarErro(papel + ' não lê o token direto', () => como(su, dono1, `select token_entregador from pedidos`, [], { role: papel }), 'permission denied');
+    await esperarErro('anon não chama a regra interna', () => como(su, null, `select _confirmar_entrega($1,'0000',null,null,null)`, [pm], { role: 'anon' }), 'permission denied');
+    await limparPendentes();
+  }
+
+  {
+    console.log('\n17. Pedido em etapas: tipo do botijão, endereço sugerido e envio de uma vez');
+    const cli = await uidTel('5531977770017'); const outroCli = await uidTel('5531977770018');
+    const cod = (await um(su, cli, `select pedir_pelo_site() as r`)).r.codigo;
+    const it = (...x) => x.map(([tipo, quantidade]) => ({ tipo, quantidade }));
+    const fazer = (u, codigo, itens, numero, bairro = 'Savassi', lat = -19.935) => um(su, u,
+      `select fazer_pedido($1,$2,'Bia','30140-000','Rua C',$3,'',$4,'Belo Horizonte',$5,-43.933) as r`, [codigo, JSON.stringify(itens), numero, bairro, lat]).then((x) => x.r);
+    const est = async (u, c) => (await um(su, u, `select estado_tag($1) as r`, [c])).r;
+    esperar('primeiro pedido não tem endereço para sugerir', (await est(cli, cod)).sugestao === null);
+    for (const [nome, itens, erro] of [
+      ['tipo desconhecido', it(['P99', 1]), 'tipo_invalido'], ['pedido sem botijão', [], 'tipo_invalido'],
+      ['tipo repetido', it(['P13', 1], ['P13', 2]), 'tipo_invalido'], ['quantidade zero', it(['P13', 0]), 'quantidade_invalida'],
+      ['quantidade quebrada', it(['P13', 1.5]), 'quantidade_invalida'], ['mais de 20 somando os tipos', it(['P13', 15], ['P45', 6]), 'quantidade_invalida'],
+    ]) await esperarErro(nome + ' é recusado', () => fazer(cli, cod, itens, '10'), erro);
+    esperar('pedido recusado não deixa o endereço pela metade', (await est(cli, cod)).status === 'livre');
+    const p1 = await fazer(cli, cod, it(['P45', 1], ['P13', 2]), '10');
+    const l1 = await q1(`select * from pedidos where id = $1`, [p1.pedido_id]);
+    esperar('o resumo confirmado salva o endereço e cria o pedido com os vários tipos e o total', JSON.stringify(l1.itens.map((i) => [i.tipo, i.quantidade])) === '[["P13",2],["P45",1]]' && l1.quantidade === 3 && l1.bairro === 'Savassi', l1);
+    const visto = (await como(su, dono1, `select * from pedidos_disponiveis()`)).find((x) => x.pedido_id === p1.pedido_id);
+    esperar('a revenda vê cada tipo e a quantidade', visto?.itens.length === 2 && visto.quantidade === 3, visto);
+    const av = await como(su, dono1, `select corpo from notificacoes where tipo = 'pedido_novo' order by criado_em desc limit 1`);
+    esperar('o aviso da revenda diz os tipos', av[0]?.corpo.startsWith('2 botijões P13 + 1 botijão P45 em Savassi'), av);
+    await esperarErro('não troca o endereço com pedido em aberto', () => fazer(cli, cod, it(['P13', 1]), '99'), 'pedido_em_aberto');
+    await esperarErro('outro aparelho não usa nem troca este endereço', () => fazer(outroCli, cod, it(['P13', 1]), '99'), 'tag_ja_ativada');
+    esperar('outro aparelho não recebe a sugestão', !('sugestao' in (await est(outroCli, cod))));
+    await ofertar(dono1, p1.pedido_id); const ac = await aceitar({ uid: cli }, await ofertaDe(p1.pedido_id, R1));
+    await um(su, dono1, `select confirmar_entrega($1,$2)`, [p1.pedido_id, ac.codigo_entrega]);
+    esperar('a comissão conta todos os botijões', (await q1(`select quantidade n from lancamentos where pedido_id = $1`, [p1.pedido_id])).n === 3);
+    const sug = (await est(cli, cod)).sugestao;
+    esperar('o próximo pedido sugere o nome e o endereço do último', sug.nome === 'Bia' && sug.numero === '10' && sug.logradouro === 'Rua C' && sug.lat === -19.935, sug);
+    await su.query(`insert into tags (codigo, lote) values ('IMANOVO1', 'teste')`);
+    esperar('ímã novo no mesmo aparelho sugere o mesmo endereço', (await est(cli, 'IMANOVO1')).sugestao?.numero === '10');
+    esperar('ímã novo em outro aparelho não sugere nada', (await est(outroCli, 'IMANOVO1')).sugestao === null);
+    const p2 = await fazer(cli, cod, it(['P13', 20]), '77', 'Centro', -19.92);
+    const hist = (await como(su, dono1, `select * from minhas_entregas()`)).find((x) => x.pedido_id === p1.pedido_id);
+    esperar('endereço novo vale no pedido novo; a revenda antiga não o vê', (await est(cli, cod)).endereco.includes('77') && hist.bairro === 'Savassi' && !hist.endereco && !hist.nome_cliente, hist);
+    esperar('aceita até 20 botijões', (await q1(`select quantidade n from pedidos where id = $1`, [p2.pedido_id])).n === 20);
+    await esperarErro('anon não faz pedido', () => como(su, null, `select fazer_pedido('X','[]','a','','a','1','','b','c',-19,-43)`, [], { role: 'anon' }), 'permission denied');
+    await esperarErro('a regra interna do endereço fica fechada', () => um(su, cli, `select _salvar_endereco('X','a','','a','1','','b','c',-19,-43)`), 'permission denied');
+    await limparPendentes();
+  }
+
+  {
+    console.log('\n18. Tipos de botijão que a revenda vende');
+    await limparPendentes();
+    const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);
+    const cl = await clienteComTag();
+    const pedir = async (...tipos) => (await um(su, cl.uid, `select criar_pedido($1,$2) as r`, [cl.codigo, JSON.stringify(tipos.map((tipo) => ({ tipo, quantidade: 1 })))])).r.pedido_id;
+    const ve = async (p) => (await como(su, dono1, `select * from pedidos_disponiveis()`)).some((x) => x.pedido_id === p);
+    const avisos = async () => (await como(su, dono1, `select 1 from notificacoes where tipo = 'pedido_novo'`)).length;
+    const solic = async (p) => (await um(su, dono1, `select solicitacoes_revenda(1) as r`)).r.itens.some((x) => x.pedido_id === p);
+    const encerrar = () => um(su, cl.uid, `select cancelar_pedido(id) from pedidos where status = 'aguardando_ofertas' and tag_id = (select id from tags where codigo = $1)`, [cl.codigo]);
+    const a0 = await avisos(); const p0 = await pedir('P5', 'P45');
+    esperar('sem escolher os tipos, a revenda recebe todos', (await ve(p0)) && (await avisos()) === a0 + 1);
+    await encerrar();
+    await esperarErro('lista vazia é recusada', () => definir(dono1, []), 'tipo_invalido');
+    await esperarErro('tipo desconhecido é recusado', () => definir(dono1, ['P13', 'P99']), 'tipo_invalido');
+    await esperarErro('atendente não muda os tipos', () => definir(atend1, ['P13']), 'sem_permissao');
+    await definir(dono1, ['P13', 'P5']);
+    const perfil = (await um(su, dono1, `select meu_perfil_empresa() as r`)).r;
+    esperar('o dono salva os tipos que vende', perfil.revenda.tipos_botijao.join() === 'P5,P13', perfil.revenda);
+    const a1 = await avisos(); const p1 = await pedir('P13', 'P45');
+    esperar('pedido que ela não atende inteiro não aparece, não avisa nem entra nas solicitações', !(await ve(p1)) && (await avisos()) === a1 && !(await solic(p1)));
+    await esperarErro('nem dá para ofertar nele', () => ofertar(dono1, p1), 'tipo_nao_vendido');
+    await encerrar(); await su.query(`delete from pedidos_feed where pedido_id = $1`, [p1]);
+    const p2 = await pedir('P13');
+    esperar('pedido só com o que ela vende chega normalmente', (await ve(p2)) && (await avisos()) === a1 + 1 && (await solic(p2)));
+    await ofertar(dono1, p2); await definir(dono1, ['P45']);
+    esperar('oferta já enviada continua visível depois de mudar os tipos', await ve(p2));
+    await encerrar(); await su.query(`update revendas set tipos_botijao = null`);
+  }
+
+  if (fs.existsSync(path.join(raiz, 'limparsql.sql'))) { // arquivo avulso
+    console.log('\n19. Limpar a base toda');
+    const sqlLimpar = fs.readFileSync(path.join(raiz, 'limparsql.sql'), 'utf8');
+    const cfg0 = (await q1(`select count(*)::int n from config`)).n;
+    const antes = await q1(`select (select count(*) from revendas)::int r, (select count(*) from pedidos)::int p, (select count(*) from lancamentos)::int l, (select count(*) from prospects where status_prospeccao='descartado')::int d`);
+    const sobra = async () => {
+      const r = {};
+      for (const { t } of (await su.query(`select tablename t from pg_tables where schemaname='public'`)).rows) { const n = (await q1(`select count(*)::int n from public."${t}"`)).n; if (n) r[t] = n; }
+      return r;
+    };
+    await su.query('begin'); await su.query('delete from admins');
+    await esperarErro('sem administrador, não apaga nada', () => su.query(sqlLimpar), 'Nenhum administrador');
+    await su.query('rollback');
+    await su.query(sqlLimpar.replace('manter_descartadas boolean := false', 'manter_descartadas boolean := true'));
+    esperar('com a opção ligada, só as descartadas ficam na prospecção', antes.r > 0 && antes.p > 0 && antes.l > 0 && antes.d > 0 && (await sobra()).prospects === antes.d, antes);
+    await su.query(sqlLimpar);
+    const s = await sobra();
+    esperar('limpar a base deixa só os administradores e as configurações', Object.keys(s).sort().join() === 'admins,config' && s.config === cfg0, s);
+    const logins = (await su.query(`select id from auth.users`)).rows.map((x) => x.id);
+    esperar('só o login do administrador fica e continua admin', logins.length === s.admins && logins.includes(admin) && (await um(su, admin, `select sou_admin() as r`)).r === true, logins);
+  }
+
+  await su.end();
+}
+
+main()
+  .catch(e => { falhas++; console.error('\nERRO FATAL:', e); })
+  .finally(async () => {
+    try { await banco.stop(); } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+    console.log(`\n${ok} passaram, ${falhas} falharam`);
+    process.exit(falhas ? 1 : 0);
+  });

@@ -1,0 +1,47 @@
+/* Butigás · service worker: instalação do PWA, página offline e Web Push */
+const CACHE = 'butigas-v2';
+const OFFLINE = '/offline.html';
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, '/icons/icon-192.png'])).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+// Sempre rede (dados em tempo real); só a navegação sem internet cai na página offline
+self.addEventListener('fetch', (e) => {
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
+  }
+});
+
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  const titulo = d.title || 'Ó o gás! Novo pedido na sua região';
+  e.waitUntil(self.registration.showNotification(titulo, {
+    body: d.body || 'Abra o Butigás para enviar sua oferta.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: d.tag || 'novo-pedido',
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [200, 100, 200, 100, 300],
+    data: { url: d.url || '/empresa' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/empresa';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((janelas) => {
+    for (const j of janelas) {
+      if (new URL(j.url).pathname.startsWith('/empresa')) { j.focus(); return j.navigate(url); }
+    }
+    return self.clients.openWindow(url);
+  }));
+});

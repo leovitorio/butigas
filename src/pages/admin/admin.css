@@ -1,0 +1,53 @@
+/* Cabeçalho de cada tela do painel: fica fixo no topo ao rolar */
+.cabecalho-pagina {
+  position: sticky; top: var(--topo-casca, 0px); z-index: 40;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;
+  margin: calc(-1 * var(--pad-y)) calc(-1 * var(--pad-x)) 1rem;
+  padding: 0.75rem var(--pad-x); min-height: 64px;
+  background: rgba(245, 247, 250, 0.9); border-bottom: 1px solid var(--borda);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.cabecalho-pagina h1 { margin: 0; font-size: clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem); }
+
+.indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.indicador { background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 0.95rem 1.1rem; box-shadow: var(--sombra); }
+.indicador .n { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--chama-escura); }
+.indicador .r { color: var(--texto-suave); font-size: 0.88rem; }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0.6rem; margin-bottom: 0.8rem; align-items: end; }
+.filtros .campo { margin: 0; }
+.filtros input:not([type=checkbox]), .filtros .selecao { min-height: 44px; font-size: 0.95rem; padding: 0.45rem 0.7rem; }
+.filtros .campo > span { font-size: 0.85rem; }
+.abas { display: inline-flex; gap: 0.25rem; margin-bottom: 1rem; flex-wrap: wrap; padding: 0.3rem; background: #e9edf3; border-radius: 14px; }
+.abas button { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0.4rem 1rem; border-radius: 11px; border: none; background: transparent; color: var(--texto-suave); font: inherit; font-weight: 700; font-size: 0.93rem; cursor: pointer; transition: all var(--transicao); }
+.abas button:hover { color: var(--texto); }
+.abas button.ativo { background: #fff; color: var(--chama); box-shadow: 0 1px 3px rgba(20, 32, 51, 0.12); }
+.mapa-prospects { height: clamp(320px, 68vh, 1000px); border-radius: var(--raio); overflow: hidden; border: 1px solid var(--borda); }
+.legenda { display: flex; gap: 0.8rem; flex-wrap: wrap; font-size: 0.85rem; margin: 0.5rem 0; }
+.legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: middle; border: 1px solid #0003; }
+.acoes-linha { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.acoes-linha .btn { min-height: 34px; padding: 0.2rem 0.55rem; font-size: 0.85rem; border-radius: 8px; }
+.tabela .selecao.mini { min-height: 34px; padding: 0.15rem 0.4rem; font-size: 0.85rem; width: auto; }
+.otp-cartao { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.otp-codigo { font-size: 2rem; font-weight: 900; letter-spacing: 0.3rem; font-variant-numeric: tabular-nums; }
+.velho { opacity: 0.5; }
+.ic-ok { color: var(--verde); vertical-align: -3px; margin-left: 0.2rem; }
+.otp-cartao .otp-codigo { color: var(--chama-escura); }
+@media (max-width: 899px) {
+  .cabecalho-pagina { flex-wrap: nowrap; min-height: 56px; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .cabecalho-pagina h1 { font-size: 1.2rem; white-space: nowrap; }
+  .cabecalho-pagina > div { display: flex; flex-wrap: nowrap; gap: 0.4rem; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  .cabecalho-pagina .btn { white-space: nowrap; min-height: 36px; padding: 0.3rem 0.7rem; font-size: 0.82rem; border-radius: 9px; }
+}
+
+/* Ações da tabela só com ícones; o nome aparece ao passar o mouse ou focar */
+.acoes-icones { display: flex; gap: 0.15rem; flex-wrap: nowrap; }
+.acoes-icones .btn-icone { position: relative; color: var(--chama); }
+.acoes-icones .btn-icone.ligar { color: var(--verde); }
+.acoes-icones .btn-icone.excluir { color: var(--vermelho); }
+.acoes-icones .btn-icone::after {
+  content: attr(data-dica); position: absolute; right: 0; bottom: calc(100% + 2px);
+  padding: 0.25rem 0.6rem; border-radius: 8px; background: var(--texto); color: #fff; font-size: 0.8rem; font-weight: 600;
+  white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--transicao); z-index: 2;
+}
+.acoes-icones .btn-icone:focus-visible::after { opacity: 1; }
+@media (hover: hover) { .acoes-icones .btn-icone:hover::after { opacity: 1; } }

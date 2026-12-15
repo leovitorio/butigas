@@ -1,0 +1,83 @@
+import { useEffect, useState } from 'react';
+import { LogIn, MessageCircle } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import Marca from '../../components/Marca.jsx';
+import { Aviso, Erro } from '../../components/Estados.jsx';
+import { CampoCodigo, CampoTelefone } from '../../components/Campos.jsx';
+import { supabase, rpc } from '../../lib/supabase.js';
+import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
+import { idDoAparelho } from '../../lib/aparelho.js';
+
+// A revenda entra com o número e o código que a equipe envia pelo WhatsApp.
+// "Receber código" serve para confirmar a empresa no primeiro acesso ou pedir um novo.
+export default function EmpresaLogin() {
+  const sb = supabase('empresa');
+  const navegar = useNavigate();
+  const [params] = useSearchParams();
+  const [tel, setTel] = useState(() => mascaraTelefone(params.get('tel') || '')); // o link da mensagem traz o número
+  const [cod, setCod] = useState('');
+  const [erro, setErro] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  const [ocupado, setOcupado] = useState(null); // 'entrar' | 'pedir'
+
+  useEffect(() => {
+    sb.auth.getSession().then(({ data }) => { if (data.session) navegar('/empresa', { replace: true }); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function pedir() {
+    setErro(null); setAviso(null);
+    const e164 = telefoneE164(tel);
+    if (!e164) { setErro('Informe o WhatsApp com DDD para receber o código.'); return; }
+    setOcupado('pedir');
+    try {
+      await rpc(sb, 'pedir_codigo_empresa', { p_telefone: e164 });
+      setCod('');
+      setAviso('Pedido recebido! Se este número estiver cadastrado, a equipe do Butigás envia um código novo no seu WhatsApp, e o anterior deixa de valer. Quando chegar, digite acima e toque em Entrar.');
+    } catch (err) { setErro(err); } finally { setOcupado(null); }
+  }
+
+  async function entrar(e) {
+    e.preventDefault(); setErro(null); setAviso(null);
+    const e164 = telefoneE164(tel);
+    if (!e164) { setErro('Informe o WhatsApp com DDD.'); return; }
+    if (cod.length < 6) { setErro('Digite o código de 6 números.'); return; }
+    setOcupado('entrar');
+    try {
+      const r = await rpc(sb, 'entrar_com_codigo', { p_telefone: e164, p_codigo: cod });
+      if (!r.ok) throw new Error(r.erro === 'codigo_incorreto' ? 'acesso_incorreto' : r.erro);
+      const { error } = await sb.auth.signInWithPassword({ email: r.email, password: r.senha });
+      if (error) throw error;
+      const perfil = await rpc(sb, 'meu_perfil_empresa');
+      if (!perfil) {
+        // Empresa convidada: o primeiro acesso já confirma (EmpresaLayout)
+        if (await rpc(sb, 'meu_convite')) { navegar('/empresa', { replace: true }); return; }
+        await sb.auth.signOut();
+        throw new Error('sem_acesso_empresa');
+      }
+      await rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {});
+      navegar(perfil.papel === 'entregador' ? '/empresa/entregas' : '/empresa', { replace: true });
+    } catch (err) { setErro(err); } finally { setOcupado(null); }
+  }
+
+  return (
+    <div className="pagina">
+      <header className="cabecalho"><Marca /></header>
+      <div className="colunas">
+        <form noValidate className="cartao" onSubmit={entrar}>
+          <h1>Entrar como revenda</h1>
+          <Erro erro={erro} />
+          <CampoTelefone valor={tel} onMudar={setTel} rotulo="Seu WhatsApp" autoFocus={!tel} />
+          <CampoCodigo valor={cod} onMudar={setCod} rotulo="Código recebido no WhatsApp" autoFocus={Boolean(tel)} />
+          {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
+          <button className="btn btn-bloco btn-gigante" disabled={Boolean(ocupado)}><LogIn />{ocupado === 'entrar' ? 'Entrando…' : 'Entrar'}</button>
+        </form>
+        <div className="cartao">
+          <h2>Ainda não tem o código?</h2>
+          <p>Peça aqui para <strong>confirmar sua empresa</strong> no primeiro acesso ou para <strong>receber um novo</strong>. Ao entrar com o código, sua empresa já fica confirmada. O último código vale até você pedir outro.</p>
+          <button type="button" className="btn btn-sec btn-bloco" disabled={Boolean(ocupado)} onClick={pedir}><MessageCircle />{ocupado === 'pedir' ? 'Pedindo…' : 'Receber código'}</button>
+          <p className="suave mt">Ainda não é parceiro? Fale com a equipe do Butigás para cadastrar sua revenda.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

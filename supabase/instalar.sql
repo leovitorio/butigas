@@ -1,0 +1,3734 @@
+-- =====================================================================
+-- Butigás · INSTALAÇÃO E ATUALIZAÇÃO COMPLETA (arquivo único)
+-- Gerado de supabase/migrations por "npm run sql:instalar". Não edite à mão.
+--
+-- Cole tudo no SQL Editor do Supabase e clique em Run.
+-- Serve para banco novo E para banco já instalado: pode rodar quantas vezes
+-- quiser. O que já existe é mantido (dados, configurações, status) e o que
+-- falta é criado; as funções são atualizadas para a versão mais nova.
+-- =====================================================================
+
+-- Pode rodar com o app aberto: reserva todas as tabelas do Butigás de uma vez, antes
+-- de mudar qualquer coisa. Se alguma estiver em uso, solta tudo e tenta de novo (sem
+-- isto, o app lendo ao mesmo tempo pode causar "deadlock detected").
+do $$
+declare v_tabelas text; v_antes text := current_setting('lock_timeout'); v_ok boolean := false;
+begin
+  select string_agg(format('%I.%I', n.nspname, c.relname), ', ' order by c.relkind desc, c.relname) into v_tabelas
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
+     and pg_has_role(c.relowner, 'usage');
+  if v_tabelas is null then return; end if;  -- banco novo
+  for i in 1..15 loop
+    begin
+      perform set_config('lock_timeout', '4s', true);
+      execute 'lock table ' || v_tabelas || ' in access exclusive mode';
+      v_ok := true;
+    exception when lock_not_available or deadlock_detected then
+      perform pg_sleep(0.1 + random() * 0.3);
+    end;
+    exit when v_ok;
+  end loop;
+  perform set_config('lock_timeout', v_antes, true);
+  if not v_ok then
+    raise exception 'O banco está em uso. Nada foi alterado: feche as abas do Butigás, espere 1 minuto e rode de novo.';
+  end if;
+end $$;
+
+-- >>>>> 20261214000100_estrutura.sql
+-- =====================================================================
+-- Butigás · 01 · Estrutura: tabelas, restrições e índices
+-- =====================================================================
+
+-- Nenhuma função nova fica executável por padrão: cada RPC recebe grant explícito.
+alter default privileges in schema public revoke execute on functions from public;
+alter default privileges in schema public revoke execute on functions from anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Configuração geral (chave/valor)
+-- ---------------------------------------------------------------------
+create table if not exists public.config (
+  chave         text primary key,
+  valor         text not null,
+  descricao     text,
+  atualizado_em timestamptz not null default now()
+);
+
+insert into public.config (chave, valor, descricao) values
+  ('comissao_por_botijao',   '2.00', 'Comissão (R$) cobrada por botijão entregue'),
+  ('limite_credito_padrao',  '300',  'Limite de crédito padrão (R$) de uma revenda nova'),
+  ('janela_ofertas_min',     '3',    'Minutos em que as revendas podem ofertar'),
+  ('escolha_ofertas_min',    '10',   'Minutos extras para o cliente escolher depois da janela'),
+  ('max_ofertas_pedido',     '3',    'Máximo de ofertas por pedido'),
+  ('max_pendentes_revenda',  '5',    'Máximo de entregas pendentes por revenda'),
+  ('tolerancia_atraso_min',  '15',   'Tolerância (min) depois do prazo para o cliente cancelar'),
+  ('max_tentativas_codigo',  '5',    'Tentativas de código de entrega antes de travar'),
+  ('max_trotes',             '3',    'Trotes até a tag ser bloqueada'),
+  ('max_pedidos_hora_tag',   '4',    'Pedidos por hora por tag (rate limit)'),
+  ('max_otp_hora_telefone',  '5',    'Códigos OTP por hora por telefone (rate limit)'),
+  ('vencimento_dias',        '3',    'Dias para vencer a fatura depois do fechamento'),
+  ('carencia_dias',          '2',    'Dias de carência depois do vencimento antes do bloqueio'),
+  ('chave_pix',              '',     'Chave Pix para pagamento das faturas'),
+  ('nome_recebedor_pix',     'Butigás', 'Nome exibido junto da chave Pix')
+on conflict (chave) do nothing;
+
+-- ---------------------------------------------------------------------
+-- Administradores (usuários com e-mail e senha criados no painel do Supabase)
+-- ---------------------------------------------------------------------
+create table if not exists public.admins (
+  user_id   uuid primary key references auth.users(id) on delete cascade,
+  nome      text,
+  criado_em timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------
+-- Prospecção (base da Receita Federal)
+-- ---------------------------------------------------------------------
+create table if not exists public.prospects (
+  id                    uuid primary key default gen_random_uuid(),
+  cnpj                  text not null unique check (cnpj ~ '^[0-9]{14}$'),
+  razao_social          text,
+  nome_fantasia         text,
+  cnae_origem           text check (cnae_origem in ('principal','secundario')),
+  regiao                text not null check (regiao in ('BH','Itabira')),
+  municipio             text not null,
+  bairro                text,
+  endereco              text,
+  cep                   text,
+  telefone1             text,
+  telefone2             text,
+  email                 text,
+  data_inicio_atividade date,
+  ativo_receita         boolean not null default true,
+  lat                   double precision,
+  lng                   double precision,
+  geocodificado_em      timestamptz,
+  registro_anp          text,
+  anp_verificado        boolean not null default false,
+  status_prospeccao     text not null default 'nao_visitado' check (status_prospeccao in
+                          ('nao_visitado','agendado','visitado','interessado','recusou','cadastrado','descartado')),
+  observacoes           text,
+  motivo_descarte       text,
+  visitado_em           timestamptz,
+  revenda_id            uuid,
+  importado_em          timestamptz not null default now(),
+  atualizado_em         timestamptz not null default now()
+);
+
+create index if not exists prospects_regiao_municipio_status_idx
+  on public.prospects (regiao, municipio, status_prospeccao);
+
+-- ---------------------------------------------------------------------
+-- Revendas e membros
+-- ---------------------------------------------------------------------
+create table if not exists public.revendas (
+  id                   uuid primary key default gen_random_uuid(),
+  nome                 text not null,
+  cnpj                 text not null unique check (cnpj ~ '^[0-9]{14}$'),
+  registro_anp         text not null check (length(trim(registro_anp)) > 0),
+  telefone_principal   text,
+  endereco             text,
+  municipio            text,
+  regiao               text not null check (regiao in ('BH','Itabira')),
+  lat                  double precision not null,
+  lng                  double precision not null,
+  raio_km              numeric(5,2) not null default 20 check (raio_km > 0 and raio_km <= 100),
+  ativa                boolean not null default true,
+  bloqueada_financeiro boolean not null default false,
+  limite_credito       numeric(10,2) not null default 300 check (limite_credito >= 0),
+  prospect_id          uuid references public.prospects(id) on delete set null,
+  criado_em            timestamptz not null default now()
+);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'prospects_revenda_id_fkey') then
+    alter table public.prospects add constraint prospects_revenda_id_fkey foreign key (revenda_id) references public.revendas(id) on delete set null;
+  end if;
+end $$;
+
+create table if not exists public.revenda_membros (
+  id         uuid primary key default gen_random_uuid(),
+  revenda_id uuid not null references public.revendas(id) on delete cascade,
+  user_id    uuid not null unique references auth.users(id) on delete cascade,
+  telefone   text not null unique check (telefone ~ '^55[0-9]{10,11}$'),
+  papel      text not null check (papel in ('dono','atendente','entregador')),
+  nome       text,
+  ativo      boolean not null default true,
+  criado_em  timestamptz not null default now()
+);
+create index if not exists revenda_membros_revenda_idx on public.revenda_membros (revenda_id);
+
+-- ---------------------------------------------------------------------
+-- Tags (ímãs com QR code)
+-- ---------------------------------------------------------------------
+create table if not exists public.tags (
+  id                uuid primary key default gen_random_uuid(),
+  codigo            text not null unique check (codigo ~ '^[A-Z0-9]{6,16}$'),
+  status            text not null default 'livre' check (status in ('livre','ativa','bloqueada')),
+  user_id           uuid references auth.users(id) on delete set null,
+  endereco_completo text,
+  cep               text,
+  logradouro        text,
+  numero            text,
+  complemento       text,
+  bairro            text,
+  municipio         text,
+  uf                text default 'MG',
+  lat               double precision,
+  lng               double precision,
+  telefone_cliente  text,
+  ativada_em        timestamptz,
+  trotes            int not null default 0,
+  lote              text,
+  criado_em         timestamptz not null default now()
+);
+create index if not exists tags_user_idx on public.tags (user_id);
+
+-- ---------------------------------------------------------------------
+-- Pedidos e ofertas
+-- ---------------------------------------------------------------------
+create table if not exists public.pedidos (
+  id                    uuid primary key default gen_random_uuid(),
+  tag_id                uuid not null references public.tags(id),
+  quantidade            int not null check (quantidade between 1 and 20),
+  status                text not null default 'aguardando_ofertas' check (status in
+                          ('aguardando_ofertas','oferta_escolhida','em_rota','entregue','cancelado','expirado')),
+  revenda_id            uuid references public.revendas(id),
+  oferta_id             uuid,
+  valor                 numeric(10,2),
+  tempo_prometido_min   int,
+  codigo_entrega        text check (codigo_entrega ~ '^[0-9]{4}$'),
+  tentativas_codigo     int not null default 0,
+  travado_em            timestamptz,
+  token_acompanhamento  text unique check (token_acompanhamento ~ '^[0-9a-f]{32}$'),
+  entregador_membro_id  uuid references public.revenda_membros(id) on delete set null,
+  criado_em             timestamptz not null default now(),
+  ofertas_ate           timestamptz not null,
+  aceito_em             timestamptz,
+  saiu_em               timestamptz,
+  entregue_em           timestamptz,
+  entregue_por          uuid references auth.users(id) on delete set null,
+  entrega_lat           double precision,
+  entrega_lng           double precision,
+  cancelado_em          timestamptz,
+  cancelado_por         text check (cancelado_por in ('cliente','revenda_trote','sistema','admin')),
+  motivo_cancelamento   text
+);
+
+create table if not exists public.ofertas (
+  id                 uuid primary key default gen_random_uuid(),
+  pedido_id          uuid not null references public.pedidos(id) on delete cascade,
+  revenda_id         uuid not null references public.revendas(id),
+  membro_id          uuid references public.revenda_membros(id) on delete set null,
+  valor              numeric(10,2) not null check (valor > 0),
+  tempo_estimado_min int not null check (tempo_estimado_min between 5 and 240),
+  status             text not null default 'pendente' check (status in ('pendente','aceita','recusada','expirada')),
+  criado_em          timestamptz not null default clock_timestamp(),
+  unique (pedido_id, revenda_id)
+);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'pedidos_oferta_id_fkey') then
+    alter table public.pedidos add constraint pedidos_oferta_id_fkey foreign key (oferta_id) references public.ofertas(id);
+  end if;
+end $$;
+
+-- Índices pedidos no projeto
+create index if not exists pedidos_revenda_entregues_idx on public.pedidos (revenda_id, entregue_em desc) where status = 'entregue';
+create index if not exists pedidos_status_idx on public.pedidos (status);
+create index if not exists ofertas_pedido_idx on public.ofertas (pedido_id);
+-- Auxiliares
+create index if not exists pedidos_revenda_pendentes_idx on public.pedidos (revenda_id) where status in ('oferta_escolhida','em_rota');
+create index if not exists pedidos_tag_idx on public.pedidos (tag_id, criado_em desc);
+create index if not exists ofertas_revenda_idx on public.ofertas (revenda_id, status);
+-- Garantia extra da regra "só 1 pedido em aberto por tag"
+create unique index if not exists pedidos_um_aberto_por_tag_idx on public.pedidos (tag_id)
+  where status in ('aguardando_ofertas','oferta_escolhida','em_rota');
+
+-- ---------------------------------------------------------------------
+-- Faturamento
+-- ---------------------------------------------------------------------
+create table if not exists public.faturas (
+  id                  uuid primary key default gen_random_uuid(),
+  revenda_id          uuid not null references public.revendas(id),
+  periodo_inicio      date not null,
+  periodo_fim         date not null,
+  valor_total         numeric(10,2) not null check (valor_total >= 0),
+  vencimento          date not null,
+  status              text not null default 'aberta' check (status in ('aberta','paga','vencida')),
+  paga_em             timestamptz,
+  cobranca_gateway_id text,
+  criado_em           timestamptz not null default now(),
+  unique (revenda_id, periodo_inicio)
+);
+create index if not exists faturas_revenda_idx on public.faturas (revenda_id, status);
+
+create table if not exists public.lancamentos (
+  id         uuid primary key default gen_random_uuid(),
+  revenda_id uuid not null references public.revendas(id),
+  pedido_id  uuid not null unique references public.pedidos(id),
+  quantidade int not null,
+  valor      numeric(10,2) not null check (valor >= 0),
+  fatura_id  uuid references public.faturas(id) on delete set null,
+  criado_em  timestamptz not null default now()
+);
+create index if not exists lancamentos_nao_faturados_idx on public.lancamentos (revenda_id) where fatura_id is null;
+
+-- ---------------------------------------------------------------------
+-- OTP manual, acessos, push e feed de tempo real
+-- ---------------------------------------------------------------------
+create table if not exists public.otp_pendentes (
+  id          uuid primary key default gen_random_uuid(),
+  telefone    text not null,
+  codigo      text not null,
+  tipo        text,
+  criado_em   timestamptz not null default now(),
+  enviado_em  timestamptz,
+  enviado_por uuid references auth.users(id) on delete set null
+);
+-- Por que o código não foi gerado (tipo 'empresa_negado')
+alter table public.otp_pendentes add column if not exists motivo text;
+create index if not exists otp_pendentes_telefone_idx on public.otp_pendentes (telefone, criado_em desc);
+
+create table if not exists public.acessos (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null references auth.users(id) on delete cascade,
+  revenda_id       uuid references public.revendas(id) on delete cascade,
+  aparelho_id      text not null,
+  user_agent       text,
+  criado_em        timestamptz not null default now(),
+  ultimo_acesso_em timestamptz not null default now(),
+  unique (user_id, aparelho_id)
+);
+
+create table if not exists public.push_subscriptions (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null references auth.users(id) on delete cascade,
+  endpoint  text not null unique,
+  p256dh    text not null,
+  auth      text not null,
+  criado_em timestamptz not null default now()
+);
+
+-- Tabela "sinal": um insert por pedido novo. As revendas assinam pelo Realtime e
+-- recarregam a RPC pedidos_disponiveis(). Não contém dados pessoais.
+create table if not exists public.pedidos_feed (
+  id        bigint generated always as identity primary key,
+  pedido_id uuid not null references public.pedidos(id) on delete cascade,
+  criado_em timestamptz not null default now()
+);
+
+-- atualizado_em automático em prospects
+create or replace function public._tocar_atualizado_em() returns trigger
+language plpgsql as $$
+begin
+  new.atualizado_em := now();
+  return new;
+end $$;
+
+drop trigger if exists prospects_atualizado_em on public.prospects;
+create trigger prospects_atualizado_em before update on public.prospects
+  for each row execute function public._tocar_atualizado_em();
+
+
+-- ---------------------------------------------------------------------
+-- Pedido pelo site, busca por raio crescente e horário das revendas
+-- (colunas acrescentadas depois da primeira versão; seguras para rodar de novo)
+-- ---------------------------------------------------------------------
+-- origem: 'ima' (QR code da geladeira) ou 'site' (endereço criado ao pedir pelo site)
+alter table public.tags add column if not exists origem text not null default 'ima';
+alter table public.tags add column if not exists nome_cliente text;
+alter table public.tags add column if not exists criada_por uuid references auth.users(id) on delete set null;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'tags_origem_check') then
+    alter table public.tags add constraint tags_origem_check check (origem in ('ima','site'));
+  end if;
+end $$;
+create index if not exists tags_criada_por_idx on public.tags (criada_por) where criada_por is not null;
+create index if not exists tags_telefone_idx on public.tags (telefone_cliente) where telefone_cliente is not null;
+
+-- atendendo: era o botão "Atendendo / Fechado", que saiu: quem decide são os horários. Fica sempre ligado.
+-- horarios: 7 itens, de domingo (0) a sábado (6): {"aberto": true, "inicio": "08:00", "fim": "18:00"}.
+-- Nulo = sem horário definido: atende a qualquer hora.
+-- raio_km da revenda: até onde ela aceita entregar (20 km no começo, até 100 km).
+alter table public.revendas add column if not exists atendendo boolean not null default true;
+update public.revendas set atendendo = true where not atendendo;
+alter table public.revendas add column if not exists horarios jsonb;
+alter table public.revendas alter column raio_km set default 20;
+alter table public.revendas drop constraint if exists revendas_raio_km_check;
+alter table public.revendas add constraint revendas_raio_km_check check (raio_km > 0 and raio_km <= 100);
+-- Tipos de botijão que a revenda vende. Nulo = ainda não escolheu: recebe pedidos de todos os tipos
+alter table public.revendas add column if not exists tipos_botijao text[];
+-- teste: revenda criada pelo admin para experimentar o app; pode ser excluída com todo o histórico
+alter table public.revendas add column if not exists teste boolean not null default false;
+
+-- Raio atual da busca do pedido (começa no primeiro raio e cresce se ninguém oferta)
+alter table public.pedidos add column if not exists raio_km numeric(4,1) not null default 5;
+alter table public.pedidos add column if not exists raio_atualizado_em timestamptz not null default now();
+
+-- Entregador: chegada no local e token do link da entrega (/e/:token), separado do token do cliente
+alter table public.pedidos add column if not exists chegou_em timestamptz;
+alter table public.pedidos add column if not exists token_entregador text;
+create unique index if not exists pedidos_token_entregador_idx on public.pedidos (token_entregador) where token_entregador is not null;
+
+-- Botijões do pedido, por tipo: [{"tipo": "P13", "quantidade": 2}, {"tipo": "P45", "quantidade": 1}]
+-- ("quantidade" continua sendo o total, base da comissão). Também guarda o lugar da entrega na hora do pedido: o cliente pode
+-- trocar de endereço depois, e o histórico da revenda continua com o bairro e a distância certos
+alter table public.pedidos add column if not exists itens jsonb;
+alter table public.pedidos add column if not exists bairro text;
+alter table public.pedidos add column if not exists municipio text;
+alter table public.pedidos add column if not exists lat double precision;
+alter table public.pedidos add column if not exists lng double precision;
+-- Antes desta coluna, todo pedido era de P13
+update public.pedidos set itens = jsonb_build_array(jsonb_build_object('tipo', 'P13', 'quantidade', quantidade)) where itens is null;
+-- Até 20 botijões por pedido (a primeira versão aceitava até 3)
+alter table public.pedidos drop constraint if exists pedidos_quantidade_check;
+alter table public.pedidos add constraint pedidos_quantidade_check check (quantidade between 1 and 20);
+update public.pedidos p set bairro = t.bairro, municipio = t.municipio, lat = t.lat, lng = t.lng
+  from public.tags t where t.id = p.tag_id and p.bairro is null and t.bairro is not null;
+
+-- Cada sinal do feed diz qual anel foi aberto (de raio_de até raio_ate)
+alter table public.pedidos_feed add column if not exists raio_de numeric(4,1) not null default 0;
+alter table public.pedidos_feed add column if not exists raio_ate numeric(4,1);
+
+insert into public.config (chave, valor, descricao) values
+  ('raios_busca_km', '5,10,15,20,30,50,100', 'Raios (km) da busca. Acima de 20, só se houver revenda aberta que aceite ir tão longe'),
+  ('passo_raio_seg', '45',         'Segundos sem oferta antes de ampliar o raio da busca')
+on conflict (chave) do nothing;
+-- Quem ainda está com os raios da primeira versão passa a alcançar as revendas que entregam mais longe
+update public.config set valor = '5,10,15,20,30,50,100' where chave = 'raios_busca_km' and replace(valor, ' ', '') = '5,10,15,20';
+
+
+-- >>>>> 20261214000200_auxiliares_rls.sql
+-- =====================================================================
+-- Butigás · 02 · Funções auxiliares, view de estatísticas e RLS
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- Leitura de configuração
+-- ---------------------------------------------------------------------
+create or replace function public.cfg_num(p_chave text, p_padrao numeric)
+returns numeric language sql stable security definer set search_path = public as $$
+  select coalesce((select nullif(valor, '')::numeric from config where chave = p_chave), p_padrao)
+$$;
+
+create or replace function public.cfg_txt(p_chave text, p_padrao text default '')
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce((select valor from config where chave = p_chave), p_padrao)
+$$;
+
+-- ---------------------------------------------------------------------
+-- Identidade do chamador
+-- ---------------------------------------------------------------------
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from admins where user_id = auth.uid())
+$$;
+
+-- Membro ativo de revenda ativa do usuário atual (linha nula se não houver)
+create or replace function public._membro_atual()
+returns public.revenda_membros language sql stable security definer set search_path = public as $$
+  select m.*
+    from revenda_membros m
+    join revendas r on r.id = m.revenda_id
+   where m.user_id = auth.uid() and m.ativo and r.ativa
+   limit 1
+$$;
+
+create or replace function public._minha_revenda_id()
+returns uuid language sql stable security definer set search_path = public as $$
+  select (public._membro_atual()).revenda_id
+$$;
+
+create or replace function public._meu_papel()
+returns text language sql stable security definer set search_path = public as $$
+  select (public._membro_atual()).papel
+$$;
+
+-- O pedido pertence a uma tag do usuário atual?
+create or replace function public._sou_cliente_do_pedido(p_pedido_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from pedidos p join tags t on t.id = p.tag_id
+     where p.id = p_pedido_id and t.user_id = auth.uid())
+$$;
+
+-- A revenda do usuário atual fez oferta neste pedido?
+create or replace function public._minha_revenda_ofertou(p_pedido_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from ofertas o
+     where o.pedido_id = p_pedido_id and o.revenda_id = public._minha_revenda_id())
+$$;
+
+-- ---------------------------------------------------------------------
+-- Utilitários
+-- ---------------------------------------------------------------------
+create or replace function public.distancia_km(lat1 double precision, lng1 double precision,
+                                               lat2 double precision, lng2 double precision)
+returns double precision language sql immutable as $$
+  select 2 * 6371 * asin(sqrt(
+           power(sin(radians(lat2 - lat1) / 2), 2) +
+           cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)))
+$$;
+
+create or replace function public._pendentes_revenda(p_revenda_id uuid)
+returns int language sql stable security definer set search_path = public as $$
+  select count(*)::int from pedidos
+   where revenda_id = p_revenda_id and status in ('oferta_escolhida','em_rota')
+$$;
+
+-- 32 caracteres hexadecimais a partir de 2 UUIDs v4 (gerador forte do Postgres)
+create or replace function public._token_hex()
+returns text language sql volatile as $$
+  select md5(gen_random_uuid()::text || gen_random_uuid()::text)
+$$;
+
+-- A revenda vende todos os tipos deste pedido?
+create or replace function public._vende_tudo(p_tipos text[], p_itens jsonb)
+returns boolean language sql immutable as $$
+  select p_tipos is null or p_itens is null
+         or not exists (select 1 from jsonb_array_elements(p_itens) i where (i ->> 'tipo') <> all (p_tipos))
+$$;
+
+-- "2 botijões P13 + 1 botijão P45"
+create or replace function public._botijoes(p_itens jsonb, p_total int)
+returns text language sql immutable as $$
+  select coalesce(
+    (select string_agg((i ->> 'quantidade') || case when (i ->> 'quantidade')::int = 1 then ' botijão ' else ' botijões ' end || (i ->> 'tipo'), ' + ' order by n)
+       from jsonb_array_elements(p_itens) with ordinality x(i, n)),
+    p_total || case when p_total = 1 then ' botijão' else ' botijões' end)
+$$;
+
+-- 4 dígitos aleatórios
+create or replace function public._codigo_4_digitos()
+returns text language sql volatile as $$
+  select lpad(((('x' || substr(md5(gen_random_uuid()::text), 1, 8))::bit(32)::bigint) % 10000)::text, 4, '0')
+$$;
+
+create or replace function public._hoje_brt()
+returns date language sql stable as $$
+  select (now() at time zone 'America/Sao_Paulo')::date
+$$;
+
+-- A revenda está atendendo agora pelo horário configurado? (horário de Brasília)
+-- Aceita horário que vira a noite (ex.: 18:00 às 02:00) e 00:00 às 00:00 = 24 horas.
+create or replace function public._no_horario(p_horarios jsonb, p_quando timestamptz default now())
+returns boolean language plpgsql stable as $$
+declare
+  v_local timestamp := p_quando at time zone 'America/Sao_Paulo';
+  v_dia int := extract(dow from v_local)::int;
+  v_hora time := v_local::time;
+  d jsonb;
+  ini time;
+  fim time;
+begin
+  if p_horarios is null or jsonb_typeof(p_horarios) <> 'array' then return true; end if;
+  d := p_horarios -> v_dia;
+  if coalesce((d ->> 'aberto')::boolean, false) then
+    ini := (d ->> 'inicio')::time; fim := (d ->> 'fim')::time;
+    if ini < fim and v_hora >= ini and v_hora < fim then return true; end if;
+    if ini >= fim and v_hora >= ini then return true; end if;
+  end if;
+  -- madrugada: continuação do horário de ontem que virou a noite
+  d := p_horarios -> ((v_dia + 6) % 7);
+  if coalesce((d ->> 'aberto')::boolean, false) then
+    ini := (d ->> 'inicio')::time; fim := (d ->> 'fim')::time;
+    if ini >= fim and v_hora < fim then return true; end if;
+  end if;
+  return false;
+end $$;
+
+-- Normaliza telefone brasileiro para 55 + DDD + número (só dígitos)
+create or replace function public._normalizar_telefone(p_tel text)
+returns text language plpgsql immutable as $$
+declare v text := regexp_replace(coalesce(p_tel, ''), '[^0-9]', '', 'g');
+begin
+  if length(v) in (10, 11) then v := '55' || v; end if;
+  if v !~ '^55[0-9]{10,11}$' then
+    raise exception 'telefone_invalido';
+  end if;
+  return v;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Estatísticas públicas de cada revenda (últimas 50 entregas)
+-- Acesso só pelas RPCs (security definer); nenhum grant direto.
+-- ---------------------------------------------------------------------
+create or replace view public.estatisticas_revenda as
+with entregas as (
+  select p.revenda_id,
+         p.tempo_prometido_min,
+         extract(epoch from (p.entregue_em - p.aceito_em)) / 60.0 as tempo_real_min,
+         row_number() over (partition by p.revenda_id order by p.entregue_em desc) as rn,
+         count(*)     over (partition by p.revenda_id) as total_geral
+    from public.pedidos p
+   where p.status = 'entregue' and p.revenda_id is not null
+     and p.aceito_em is not null and p.entregue_em is not null
+)
+select revenda_id,
+       max(total_geral)::int as total_entregas,
+       count(*)::int         as amostra,
+       round((percentile_cont(0.5) within group (order by tempo_real_min))::numeric, 0) as mediana_min,
+       round(100.0 * avg(case when tempo_real_min <= tempo_prometido_min then 1 else 0 end), 0) as pontualidade_pct,
+       round((avg(tempo_real_min - tempo_prometido_min) filter (where tempo_real_min > tempo_prometido_min))::numeric, 0) as atraso_medio_min
+  from entregas
+ where rn <= 50
+ group by revenda_id;
+
+-- ---------------------------------------------------------------------
+-- RLS em todas as tabelas
+-- ---------------------------------------------------------------------
+alter table public.config             enable row level security;
+alter table public.admins             enable row level security;
+alter table public.prospects          enable row level security;
+alter table public.revendas           enable row level security;
+alter table public.revenda_membros    enable row level security;
+alter table public.tags               enable row level security;
+alter table public.pedidos            enable row level security;
+alter table public.ofertas            enable row level security;
+alter table public.faturas            enable row level security;
+alter table public.lancamentos        enable row level security;
+alter table public.otp_pendentes      enable row level security;
+alter table public.acessos            enable row level security;
+alter table public.push_subscriptions enable row level security;
+alter table public.pedidos_feed       enable row level security;
+
+-- config: só admin
+drop policy if exists config_admin on public.config;
+create policy config_admin on public.config for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- admins: o próprio admin
+drop policy if exists admins_leitura on public.admins;
+create policy admins_leitura on public.admins for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- prospects: só admin
+drop policy if exists prospects_admin on public.prospects;
+create policy prospects_admin on public.prospects for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- revendas: admin ou membro da própria revenda (leitura); escrita só admin
+drop policy if exists revendas_leitura on public.revendas;
+create policy revendas_leitura on public.revendas for select to authenticated
+  using (public.is_admin() or id = public._minha_revenda_id());
+drop policy if exists revendas_admin_update on public.revendas;
+create policy revendas_admin_update on public.revendas for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- membros: admin ou colegas da mesma revenda
+drop policy if exists membros_leitura on public.revenda_membros;
+create policy membros_leitura on public.revenda_membros for select to authenticated
+  using (public.is_admin() or revenda_id = public._minha_revenda_id());
+
+-- tags: admin ou dono da tag
+drop policy if exists tags_leitura on public.tags;
+create policy tags_leitura on public.tags for select to authenticated
+  using (public.is_admin() or user_id = auth.uid());
+drop policy if exists tags_admin_update on public.tags;
+create policy tags_admin_update on public.tags for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- pedidos: admin, cliente dono da tag ou revenda que ofertou / atende
+drop policy if exists pedidos_leitura on public.pedidos;
+create policy pedidos_leitura on public.pedidos for select to authenticated
+  using (
+    public.is_admin()
+    or exists (select 1 from public.tags t where t.id = pedidos.tag_id and t.user_id = auth.uid())
+    or revenda_id = public._minha_revenda_id()
+    or public._minha_revenda_ofertou(id)
+  );
+
+-- ofertas: admin, a revenda que ofertou ou o cliente do pedido
+drop policy if exists ofertas_leitura on public.ofertas;
+create policy ofertas_leitura on public.ofertas for select to authenticated
+  using (
+    public.is_admin()
+    or revenda_id = public._minha_revenda_id()
+    or public._sou_cliente_do_pedido(pedido_id)
+  );
+
+-- faturas e lançamentos: admin ou dono da revenda
+drop policy if exists faturas_leitura on public.faturas;
+create policy faturas_leitura on public.faturas for select to authenticated
+  using (public.is_admin() or (revenda_id = public._minha_revenda_id() and public._meu_papel() = 'dono'));
+drop policy if exists lancamentos_leitura on public.lancamentos;
+create policy lancamentos_leitura on public.lancamentos for select to authenticated
+  using (public.is_admin() or (revenda_id = public._minha_revenda_id() and public._meu_papel() = 'dono'));
+
+-- OTP e acessos: só admin
+drop policy if exists otp_admin on public.otp_pendentes;
+create policy otp_admin on public.otp_pendentes for select to authenticated using (public.is_admin());
+drop policy if exists acessos_admin on public.acessos;
+create policy acessos_admin on public.acessos for select to authenticated using (public.is_admin());
+
+-- push: só as próprias inscrições
+drop policy if exists push_proprias on public.push_subscriptions;
+create policy push_proprias on public.push_subscriptions for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists push_apagar_proprias on public.push_subscriptions;
+create policy push_apagar_proprias on public.push_subscriptions for delete to authenticated
+  using (user_id = auth.uid());
+
+-- feed: qualquer membro ativo de revenda, ou admin
+drop policy if exists feed_membros on public.pedidos_feed;
+create policy feed_membros on public.pedidos_feed for select to authenticated
+  using (public.is_admin() or public._minha_revenda_id() is not null);
+
+-- ---------------------------------------------------------------------
+-- Privilégios de tabela
+-- O Supabase concede tudo a anon/authenticated por padrão: retiramos e
+-- devolvemos só o necessário. anon não acessa nenhuma tabela.
+-- ---------------------------------------------------------------------
+revoke all on all tables in schema public from anon;
+revoke all on all tables in schema public from authenticated;
+revoke all on public.estatisticas_revenda from anon, authenticated;
+
+grant select on public.config, public.admins, public.prospects, public.revendas,
+                public.revenda_membros, public.tags, public.ofertas, public.faturas,
+                public.lancamentos, public.otp_pendentes, public.acessos,
+                public.push_subscriptions, public.pedidos_feed
+  to authenticated;
+
+-- pedidos: todas as colunas menos codigo_entrega e os tokens dos links.
+-- O código chega ao cliente só pelas RPCs pedido_do_cliente e acompanhar_pedido.
+grant select (id, tag_id, quantidade, itens, status, revenda_id, oferta_id, valor, tempo_prometido_min,
+              tentativas_codigo, travado_em, entregador_membro_id, criado_em, ofertas_ate, raio_km, raio_atualizado_em,
+              aceito_em, saiu_em, chegou_em, entregue_em, entregue_por, entrega_lat, entrega_lng,
+              cancelado_em, cancelado_por, motivo_cancelamento)
+  on public.pedidos to authenticated;
+
+-- Escritas diretas permitidas (RLS restringe ao admin)
+grant insert, update, delete on public.prospects to authenticated;
+grant update on public.revendas, public.tags, public.config to authenticated;
+grant delete on public.push_subscriptions to authenticated;
+
+
+-- >>>>> 20261214000300_rpc_cliente.sql
+-- =====================================================================
+-- Butigás · 03 · RPCs do cliente (tag, pedido, ofertas, acompanhamento)
+-- Convenção: erros de regra usam raise exception '<codigo>' e o frontend
+-- traduz o código. Onde um efeito precisa persistir junto com o erro,
+-- a função retorna json {ok:false, erro:'<codigo>'} em vez de exception.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- Busca por raio crescente: 5 km, 10, 15, 20 e, se houver quem atenda, até 100 (config raios_busca_km).
+-- Enquanto nenhuma revenda oferta, a cada passo_raio_seg o raio cresce
+-- para o próximo anel e as revendas desse anel são avisadas.
+-- ---------------------------------------------------------------------
+create or replace function public._raios_busca()
+returns numeric[] language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select array_agg(x::numeric order by x::numeric)
+       from unnest(string_to_array(replace(cfg_txt('raios_busca_km', '5,10,15,20,30,50,100'), ' ', ''), ',')) x
+      where x ~ '^[0-9]+(\.[0-9]+)?$' and x::numeric > 0 and x::numeric <= 100),
+    array[5, 10, 15, 20, 30, 50, 100]::numeric[])
+$$;
+
+-- Próximo raio da busca, ou nulo se acabou. Até 20 km vai sempre ao anel seguinte; acima disso,
+-- pula direto para o primeiro anel com revenda aberta que aceite entregar a essa distância.
+create or replace function public._proximo_raio(p public.pedidos)
+returns numeric language sql stable security definer set search_path = public as $$
+  select min(x) from unnest(public._raios_busca()) x
+   where x > p.raio_km
+     and (x <= 20 or exists (
+       select 1 from revendas r join tags t on t.id = p.tag_id
+        cross join lateral (select public.distancia_km(r.lat, r.lng, t.lat, t.lng) as km) d
+        where r.ativa and not r.bloqueada_financeiro and r.atendendo and public._no_horario(r.horarios)
+          and public._vende_tudo(r.tipos_botijao, p.itens)
+          and d.km > p.raio_km and d.km <= least(r.raio_km, x)))
+$$;
+
+create or replace function public._expandir_raio(p_pedido_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  p pedidos;
+  v_passo int := greatest(cfg_num('passo_raio_seg', 45)::int, 10);
+  v_prox numeric;
+begin
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found or p.status <> 'aguardando_ofertas' then return false; end if;
+  if now() < p.raio_atualizado_em + make_interval(secs => v_passo) then return false; end if;
+  -- Já tem oferta esperando a escolha do cliente: não amplia
+  if exists (select 1 from ofertas where pedido_id = p.id and status = 'pendente') then return false; end if;
+
+  v_prox := public._proximo_raio(p);
+  if v_prox is null then return false; end if;
+
+  -- O novo anel ganha pelo menos 1 minuto para ofertar
+  update pedidos set raio_km = v_prox, raio_atualizado_em = now(),
+                     ofertas_ate = greatest(ofertas_ate, now() + make_interval(secs => greatest(v_passo, 60)))
+   where id = p.id;
+  insert into pedidos_feed (pedido_id, raio_de, raio_ate) values (p.id, p.raio_km, v_prox);
+  return true;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Expiração de pedidos sem escolha (usada pelo cron e sob demanda)
+-- ---------------------------------------------------------------------
+create or replace function public._expirar_pedido(p_pedido_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  v_escolha interval := make_interval(mins => cfg_num('escolha_ofertas_min', 10)::int);
+  v_id uuid;
+begin
+  -- Sem ofertas: antes de expirar, tenta o próximo raio
+  perform public._expandir_raio(p_pedido_id);
+  update pedidos p
+     set status = 'expirado', cancelado_em = now(), cancelado_por = 'sistema',
+         motivo_cancelamento = 'sem_escolha_no_prazo'
+   where p.id = p_pedido_id
+     and p.status = 'aguardando_ofertas'
+     and (now() > p.ofertas_ate + v_escolha
+          or (now() > p.ofertas_ate
+              and not exists (select 1 from ofertas o where o.pedido_id = p.id and o.status = 'pendente')))
+  returning p.id into v_id;
+
+  if v_id is null then
+    return false;
+  end if;
+  update ofertas set status = 'expirada' where pedido_id = v_id and status = 'pendente';
+  return true;
+end $$;
+
+create or replace function public._expirar_pedidos()
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0;
+begin
+  for r in select id from pedidos
+            where status = 'aguardando_ofertas'
+              and raio_atualizado_em < now() - make_interval(secs => greatest(cfg_num('passo_raio_seg', 45)::int, 10)) loop
+    perform public._expandir_raio(r.id);
+  end loop;
+  for r in select id from pedidos where status = 'aguardando_ofertas' and ofertas_ate < now() loop
+    if public._expirar_pedido(r.id) then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- estado_tag: o que a página /t/:codigo deve mostrar
+-- ---------------------------------------------------------------------
+-- Endereço salvo, para o próprio cliente conferir e alterar no próximo pedido
+create or replace function public._endereco_salvo(t public.tags)
+returns json language sql immutable as $$
+  select json_build_object('nome', t.nome_cliente, 'cep', t.cep, 'logradouro', t.logradouro, 'numero', t.numero,
+                           'complemento', t.complemento, 'bairro', t.bairro, 'municipio', t.municipio,
+                           'lat', t.lat, 'lng', t.lng)
+$$;
+
+create or replace function public.estado_tag(p_codigo text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  t tags;
+  v_uid uuid := auth.uid();
+  v_ped_id uuid;
+  u tags;
+begin
+  select * into t from tags where codigo = upper(trim(p_codigo));
+  if not found then
+    return json_build_object('existe', false);
+  end if;
+
+  if t.status = 'livre' then
+    -- Ímã novo num aparelho que já pediu: sugere o endereço do último pedido
+    select tg.* into u from tags tg
+     where tg.user_id = v_uid and tg.status = 'ativa'
+     order by (select max(p.criado_em) from pedidos p where p.tag_id = tg.id) desc nulls last, tg.ativada_em desc limit 1;
+    return json_build_object('existe', true, 'status', 'livre', 'origem', t.origem,
+                             'sugestao', case when u.id is not null then public._endereco_salvo(u) end);
+  end if;
+
+  if v_uid is null or t.user_id is distinct from v_uid then
+    -- Aparelho desconhecido: nada do nome nem do endereço
+    return json_build_object('existe', true, 'status', t.status, 'minha', false);
+  end if;
+
+  select id into v_ped_id from pedidos
+   where tag_id = t.id and status in ('aguardando_ofertas','oferta_escolhida','em_rota')
+   order by criado_em desc limit 1;
+
+  return json_build_object(
+    'existe', true, 'status', t.status, 'minha', true, 'origem', t.origem,
+    'endereco', t.endereco_completo, 'bairro', t.bairro, 'municipio', t.municipio,
+    'nome', t.nome_cliente, 'sugestao', public._endereco_salvo(t), 'pedido_aberto_id', v_ped_id);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- _salvar_endereco: o cliente informa só o nome e o endereço (sem celular nem código).
+-- Ativa o ímã livre ou altera o endereço do próprio cliente, se não houver pedido em aberto.
+-- A posição no mapa vem do endereço ou, se ele quiser, da localização do aparelho.
+-- É ela que decide em quais raios de revenda o pedido entra.
+-- ---------------------------------------------------------------------
+drop function if exists public.ativar_tag(text, text, text, text, text, text, text, double precision, double precision);
+create or replace function public._salvar_endereco(
+  p_codigo text, p_nome text, p_cep text, p_logradouro text, p_numero text, p_complemento text,
+  p_bairro text, p_municipio text, p_lat double precision, p_lng double precision)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_nome text := trim(regexp_replace(coalesce(p_nome, ''), '\s+', ' ', 'g'));
+  v_cep text := nullif(regexp_replace(coalesce(p_cep, ''), '[^0-9]', '', 'g'), '');
+  t tags;
+begin
+  if v_uid is null then raise exception 'nao_autenticado'; end if;
+
+  -- Aparelho com endereço bloqueado por trotes não ativa outro
+  if exists (select 1 from tags where user_id = v_uid and status = 'bloqueada') then
+    raise exception 'tag_bloqueada';
+  end if;
+
+  select * into t from tags where codigo = upper(trim(p_codigo)) for update;
+  if not found then raise exception 'tag_inexistente'; end if;
+  if t.status = 'bloqueada' then raise exception 'tag_bloqueada'; end if;
+  if t.status = 'ativa' and t.user_id is distinct from v_uid then raise exception 'tag_ja_ativada'; end if;
+  if exists (select 1 from pedidos where tag_id = t.id and status in ('aguardando_ofertas','oferta_escolhida','em_rota')) then
+    raise exception 'pedido_em_aberto';
+  end if;
+
+  if length(v_nome) not between 2 and 80 then raise exception 'nome_invalido'; end if;
+  if length(v_cep) <> 8 then raise exception 'cep_invalido'; end if;
+  if coalesce(trim(p_logradouro), '') = '' or coalesce(trim(p_numero), '') = ''
+     or coalesce(trim(p_bairro), '') = '' or coalesce(trim(p_municipio), '') = '' then
+    raise exception 'endereco_incompleto';
+  end if;
+  if p_lat is null or p_lng is null or p_lat not between -34 and 6 or p_lng not between -74 and -34 then
+    raise exception 'localizacao_invalida';
+  end if;
+
+  update tags set
+    status = 'ativa',
+    user_id = v_uid,
+    nome_cliente = v_nome,
+    cep = v_cep,
+    logradouro = trim(p_logradouro),
+    numero = trim(p_numero),
+    complemento = nullif(trim(coalesce(p_complemento, '')), ''),
+    bairro = trim(p_bairro),
+    municipio = trim(p_municipio),
+    uf = 'MG',
+    lat = p_lat,
+    lng = p_lng,
+    ativada_em = coalesce(ativada_em, now()),
+    endereco_completo = trim(p_logradouro) || ', ' || trim(p_numero)
+                        || coalesce(' - ' || nullif(trim(coalesce(p_complemento, '')), ''), '')
+                        || ' - ' || trim(p_bairro) || ', ' || trim(p_municipio) || '/MG'
+                        || coalesce(' - CEP ' || substr(v_cep, 1, 5) || '-' || substr(v_cep, 6, 3), '')
+  where id = t.id;
+
+  return json_build_object('ok', true);
+end $$;
+
+-- Só ativa, sem pedir (o app pede junto, com fazer_pedido)
+create or replace function public.ativar_tag(
+  p_codigo text, p_nome text, p_cep text, p_logradouro text, p_numero text, p_complemento text,
+  p_bairro text, p_municipio text, p_lat double precision, p_lng double precision)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from tags where codigo = upper(trim(p_codigo)) and status = 'ativa') then
+    raise exception 'tag_ja_ativada';
+  end if;
+  return public._salvar_endereco(p_codigo, p_nome, p_cep, p_logradouro, p_numero, p_complemento, p_bairro, p_municipio, p_lat, p_lng);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- criar_pedido
+-- ---------------------------------------------------------------------
+-- Confere os botijões pedidos e devolve a lista limpa, do menor para o maior
+create or replace function public._conferir_itens(p_itens jsonb)
+returns jsonb language plpgsql immutable as $$
+declare i jsonb; v_total int := 0; v_tipos text[] := array['P5','P8','P13','P45']; v_vistos text[] := '{}'; v jsonb;
+begin
+  if jsonb_typeof(p_itens) is distinct from 'array' or jsonb_array_length(p_itens) not between 1 and 4 then
+    raise exception 'tipo_invalido';
+  end if;
+  for i in select * from jsonb_array_elements(p_itens) loop
+    if not coalesce((i ->> 'tipo') = any (v_tipos), false) or (i ->> 'tipo') = any (v_vistos) then raise exception 'tipo_invalido'; end if;
+    if coalesce(i ->> 'quantidade', '') !~ '^[1-9][0-9]?$' then raise exception 'quantidade_invalida'; end if;
+    v_vistos := v_vistos || (i ->> 'tipo');
+    v_total := v_total + (i ->> 'quantidade')::int;
+  end loop;
+  if v_total > 20 then raise exception 'quantidade_invalida'; end if;
+  select jsonb_agg(jsonb_build_object('tipo', x ->> 'tipo', 'quantidade', (x ->> 'quantidade')::int) order by array_position(v_tipos, x ->> 'tipo'))
+    into v from jsonb_array_elements(p_itens) x;
+  return v;
+end $$;
+
+drop function if exists public.criar_pedido(text, int);
+create or replace function public.criar_pedido(p_tag_codigo text, p_itens jsonb)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  t tags;
+  r record;
+  v_qtd_hora int;
+  v_id uuid;
+  v_ate timestamptz;
+  v_raio numeric;
+  v_itens jsonb;
+  v_total int;
+begin
+  if v_uid is null then raise exception 'nao_autenticado'; end if;
+  v_itens := public._conferir_itens(p_itens);
+  select sum((i ->> 'quantidade')::int) into v_total from jsonb_array_elements(v_itens) i;
+
+  -- Lock na tag: serializa pedidos simultâneos da mesma casa
+  select * into t from tags where codigo = upper(trim(p_tag_codigo)) for update;
+  if not found then raise exception 'tag_inexistente'; end if;
+  if t.status = 'bloqueada' then raise exception 'tag_bloqueada'; end if;
+  if t.status <> 'ativa' then raise exception 'tag_nao_ativada'; end if;
+  if t.user_id is distinct from v_uid then raise exception 'aparelho_nao_verificado'; end if;
+
+  -- Fecha pedidos parados desta tag antes de checar o "em aberto"
+  for r in select id from pedidos where tag_id = t.id and status = 'aguardando_ofertas' loop
+    perform public._expirar_pedido(r.id);
+  end loop;
+
+  if exists (select 1 from pedidos where tag_id = t.id
+              and status in ('aguardando_ofertas','oferta_escolhida','em_rota')) then
+    raise exception 'pedido_em_aberto';
+  end if;
+
+  select count(*) into v_qtd_hora from pedidos
+   where tag_id = t.id and criado_em > now() - interval '1 hour';
+  if v_qtd_hora >= cfg_num('max_pedidos_hora_tag', 4) then
+    raise exception 'muitos_pedidos';
+  end if;
+
+  v_ate := now() + make_interval(mins => cfg_num('janela_ofertas_min', 3)::int);
+  v_raio := (public._raios_busca())[1];
+  insert into pedidos (tag_id, quantidade, itens, bairro, municipio, lat, lng, ofertas_ate, raio_km, raio_atualizado_em)
+  values (t.id, v_total, v_itens, t.bairro, t.municipio, t.lat, t.lng, v_ate, v_raio, now())
+  returning id into v_id;
+
+  -- Primeiro anel: as revendas mais próximas, até o primeiro raio
+  insert into pedidos_feed (pedido_id, raio_de, raio_ate) values (v_id, 0, v_raio);
+
+  return json_build_object('pedido_id', v_id, 'ofertas_ate', v_ate, 'raio_km', v_raio);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- fazer_pedido: o botão "Confirmar pedido" do resumo. Salva nome e endereço e cria
+-- o pedido de uma vez; se algo falhar, nada fica pela metade.
+-- ---------------------------------------------------------------------
+create or replace function public.fazer_pedido(
+  p_codigo text, p_itens jsonb, p_nome text, p_cep text, p_logradouro text, p_numero text,
+  p_complemento text, p_bairro text, p_municipio text, p_lat double precision, p_lng double precision)
+returns json language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  -- Pedido antigo que já passou do tempo não impede a troca de endereço
+  for r in select p.id from pedidos p join tags t on t.id = p.tag_id
+            where t.codigo = upper(trim(p_codigo)) and t.user_id = auth.uid() and p.status = 'aguardando_ofertas' loop
+    perform public._expirar_pedido(r.id);
+  end loop;
+  perform public._salvar_endereco(p_codigo, p_nome, p_cep, p_logradouro, p_numero, p_complemento, p_bairro, p_municipio, p_lat, p_lng);
+  return public.criar_pedido(p_codigo, p_itens);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- pedido_do_cliente: estado completo do pedido para o dono da tag
+-- ---------------------------------------------------------------------
+create or replace function public.pedido_do_cliente(p_pedido_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  p pedidos;
+  v_nome text;
+  v_aberto boolean;
+  v_prazo timestamptz;
+  v_tol interval := make_interval(mins => cfg_num('tolerancia_atraso_min', 15)::int);
+  v_pode_cancelar boolean;
+  v_prox numeric;
+begin
+  if not public._sou_cliente_do_pedido(p_pedido_id) then
+    raise exception 'pedido_inexistente';
+  end if;
+
+  perform public._expirar_pedido(p_pedido_id);
+  select * into p from pedidos where id = p_pedido_id;
+  select nome into v_nome from revendas where id = p.revenda_id;
+
+  if p.status = 'aguardando_ofertas' then v_prox := public._proximo_raio(p); end if;
+  v_aberto := p.status in ('oferta_escolhida','em_rota');
+  v_prazo  := p.aceito_em + make_interval(mins => coalesce(p.tempo_prometido_min, 0));
+  v_pode_cancelar := p.status in ('aguardando_ofertas','oferta_escolhida')
+                     or (p.status = 'em_rota' and now() > v_prazo + v_tol);
+
+  return json_build_object(
+    'id', p.id,
+    'status', p.status,
+    'quantidade', p.quantidade,
+    'itens', p.itens,
+    'criado_em', p.criado_em,
+    'ofertas_ate', p.ofertas_ate,
+    'escolha_ate', p.ofertas_ate + make_interval(mins => cfg_num('escolha_ofertas_min', 10)::int),
+    'servidor_agora', now(),
+    'revenda_nome', v_nome,
+    'valor', p.valor,
+    'tempo_prometido_min', p.tempo_prometido_min,
+    'aceito_em', p.aceito_em,
+    'saiu_em', p.saiu_em,
+    'chegou_em', p.chegou_em,
+    'entregue_em', p.entregue_em,
+    'prazo_em', v_prazo,
+    'cancelavel_em', case when p.status = 'em_rota' then v_prazo + v_tol end,
+    'codigo_entrega', case when v_aberto then p.codigo_entrega end,
+    'token_acompanhamento', p.token_acompanhamento,
+    'pode_cancelar', v_pode_cancelar,
+    'motivo_cancelamento', p.motivo_cancelamento,
+    'raio_km', p.raio_km,
+    -- Os anéis acima de 20 km só aparecem quando a busca chega neles
+    'raios', (select array_agg(x order by x) from unnest(public._raios_busca()) x where x <= greatest(20, p.raio_km, v_prox)),
+    'proximo_raio_em', case when v_prox is not null
+                            then p.raio_atualizado_em + make_interval(secs => greatest(cfg_num('passo_raio_seg', 45)::int, 10)) end);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- ofertas_do_pedido: até 3 ofertas com estatísticas das revendas
+-- ---------------------------------------------------------------------
+create or replace function public.ofertas_do_pedido(p_pedido_id uuid)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v json;
+begin
+  if not public._sou_cliente_do_pedido(p_pedido_id) then
+    raise exception 'pedido_inexistente';
+  end if;
+
+  -- As 3 primeiras ofertas, mostradas da revenda mais próxima para a mais longe
+  select coalesce(json_agg(x order by x.distancia_km, x.criado_em), '[]'::json) into v from (
+    select o.id, o.valor, o.tempo_estimado_min, o.status, o.criado_em,
+           r.nome as revenda_nome,
+           round(public.distancia_km(r.lat, r.lng, t.lat, t.lng)::numeric, 1) as distancia_km,
+           coalesce(e.total_entregas, 0) as total_entregas,
+           e.mediana_min, e.pontualidade_pct,
+           coalesce(e.total_entregas, 0) < 10 as nova_no_app
+      from ofertas o
+      join revendas r on r.id = o.revenda_id
+      join pedidos pd on pd.id = o.pedido_id
+      join tags t on t.id = pd.tag_id
+      left join estatisticas_revenda e on e.revenda_id = o.revenda_id
+     where o.pedido_id = p_pedido_id
+       and (o.status = 'aceita'
+            or (o.status = 'pendente' and r.ativa and not r.bloqueada_financeiro))
+     order by o.criado_em
+     limit 3
+  ) x;
+  return v;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- aceitar_oferta
+-- Ordem de locks (igual a enviar_oferta): revenda -> pedido -> oferta.
+-- Retorna json para que a expiração da oferta persista quando a revenda lotou.
+-- ---------------------------------------------------------------------
+create or replace function public.aceitar_oferta(p_oferta_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rev_id uuid;
+  v_ped_id uuid;
+  r revendas;
+  p pedidos;
+  o ofertas;
+  v_dono uuid;
+  v_pend int;
+  v_max int := cfg_num('max_pendentes_revenda', 5)::int;
+  v_escolha interval := make_interval(mins => cfg_num('escolha_ofertas_min', 10)::int);
+  v_codigo text;
+  v_token text;
+begin
+  if v_uid is null then raise exception 'nao_autenticado'; end if;
+
+  select revenda_id, pedido_id into v_rev_id, v_ped_id from ofertas where id = p_oferta_id;
+  if v_rev_id is null then raise exception 'oferta_inexistente'; end if;
+
+  select t.user_id into v_dono from pedidos pp join tags t on t.id = pp.tag_id where pp.id = v_ped_id;
+  if v_dono is distinct from v_uid then raise exception 'oferta_inexistente'; end if;
+
+  select * into r from revendas where id = v_rev_id for update;
+  select * into p from pedidos  where id = v_ped_id for update;
+  select * into o from ofertas  where id = p_oferta_id for update;
+
+  if p.status <> 'aguardando_ofertas' or now() > p.ofertas_ate + v_escolha then
+    return json_build_object('ok', false, 'erro', 'pedido_indisponivel');
+  end if;
+  if o.status <> 'pendente' then
+    -- Expirada porque a revenda lotou (inclusive por um aceite concorrente)
+    if o.status = 'expirada' and public._pendentes_revenda(r.id) >= v_max then
+      return json_build_object('ok', false, 'erro', 'revenda_lotada');
+    end if;
+    return json_build_object('ok', false, 'erro', 'oferta_indisponivel');
+  end if;
+  if not r.ativa or r.bloqueada_financeiro then
+    update ofertas set status = 'expirada' where id = o.id;
+    return json_build_object('ok', false, 'erro', 'revenda_indisponivel');
+  end if;
+
+  v_pend := public._pendentes_revenda(r.id);
+  if v_pend >= v_max then
+    update ofertas set status = 'expirada' where id = o.id;
+    return json_build_object('ok', false, 'erro', 'revenda_lotada');
+  end if;
+
+  v_codigo := public._codigo_4_digitos();
+  v_token  := public._token_hex();
+
+  update pedidos set
+    status = 'oferta_escolhida',
+    revenda_id = r.id,
+    oferta_id = o.id,
+    valor = o.valor,
+    tempo_prometido_min = o.tempo_estimado_min,
+    codigo_entrega = v_codigo,
+    token_acompanhamento = v_token,
+    token_entregador = public._token_hex(),
+    aceito_em = now()
+  where id = p.id;
+
+  update ofertas set status = 'aceita' where id = o.id;
+  update ofertas set status = 'recusada' where pedido_id = p.id and id <> o.id and status = 'pendente';
+
+  -- A revenda chegou ao limite: as outras ofertas pendentes dela expiram
+  if v_pend + 1 >= v_max then
+    update ofertas of2 set status = 'expirada'
+      from pedidos pp
+     where of2.revenda_id = r.id and of2.status = 'pendente'
+       and pp.id = of2.pedido_id and pp.status = 'aguardando_ofertas';
+  end if;
+
+  return json_build_object('ok', true, 'pedido_id', p.id,
+                           'token_acompanhamento', v_token, 'codigo_entrega', v_codigo);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- cancelar_pedido
+--  * cliente: aguardando ofertas, antes de sair para entrega, ou atrasado
+--    (prazo prometido + tolerância);
+--  * revenda: somente motivo 'trote' (não penaliza a revenda; conta na tag).
+-- ---------------------------------------------------------------------
+create or replace function public.cancelar_pedido(p_pedido_id uuid, p_motivo text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  p pedidos;
+  t tags;
+  m revenda_membros;
+  v_tol interval := make_interval(mins => cfg_num('tolerancia_atraso_min', 15)::int);
+  v_trotes int;
+begin
+  if v_uid is null then raise exception 'nao_autenticado'; end if;
+
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found then raise exception 'pedido_inexistente'; end if;
+  select * into t from tags where id = p.tag_id;
+
+  if t.user_id = v_uid then
+    if p.status in ('aguardando_ofertas','oferta_escolhida')
+       or (p.status = 'em_rota'
+           and now() > p.aceito_em + make_interval(mins => p.tempo_prometido_min) + v_tol) then
+      update pedidos set status = 'cancelado', cancelado_em = now(), cancelado_por = 'cliente',
+                         motivo_cancelamento = coalesce(nullif(trim(p_motivo), ''), 'cliente')
+       where id = p.id;
+      update ofertas set status = 'expirada' where pedido_id = p.id and status = 'pendente';
+      return json_build_object('ok', true);
+    end if;
+    if p.status = 'em_rota' then raise exception 'ainda_no_prazo'; end if;
+    raise exception 'pedido_nao_cancelavel';
+  end if;
+
+  select * into m from public._membro_atual();
+  if m.id is not null and m.revenda_id = p.revenda_id then
+    if coalesce(p_motivo, '') <> 'trote' then raise exception 'sem_permissao'; end if;
+    if p.status not in ('oferta_escolhida','em_rota') then raise exception 'pedido_nao_cancelavel'; end if;
+    if m.papel = 'entregador' and p.entregador_membro_id is distinct from m.id then
+      raise exception 'sem_permissao';
+    end if;
+
+    update pedidos set status = 'cancelado', cancelado_em = now(), cancelado_por = 'revenda_trote',
+                       motivo_cancelamento = 'trote'
+     where id = p.id;
+
+    update tags set trotes = trotes + 1,
+                    status = case when trotes + 1 >= cfg_num('max_trotes', 3) then 'bloqueada' else status end
+     where id = t.id
+     returning trotes into v_trotes;
+    return json_build_object('ok', true, 'trotes', v_trotes);
+  end if;
+
+  raise exception 'pedido_inexistente';
+end $$;
+
+-- ---------------------------------------------------------------------
+-- pedir_pelo_site: o cliente sem ímã pede pelo site. Devolve o endereço
+-- deste aparelho (ou cria um novo, que é ativado igual a um ímã).
+-- ---------------------------------------------------------------------
+create or replace function public.pedir_pelo_site()
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  v_uid uuid := auth.uid();
+  v_cod text;
+  v_n int;
+begin
+  if v_uid is null then raise exception 'nao_autenticado'; end if;
+  if exists (select 1 from tags where user_id = v_uid and status = 'bloqueada') then
+    raise exception 'tag_bloqueada';
+  end if;
+
+  -- Endereço já ativo neste aparelho: usa o mais recente
+  select codigo into v_cod from tags
+   where user_id = v_uid and status = 'ativa'
+   order by ativada_em desc nulls last limit 1;
+  if v_cod is not null then return json_build_object('codigo', v_cod, 'novo', false); end if;
+
+  -- Começou o cadastro e não terminou: continua do mesmo
+  select codigo into v_cod from tags
+   where criada_por = v_uid and status = 'livre' and origem = 'site'
+   order by criado_em desc limit 1;
+  if v_cod is not null then return json_build_object('codigo', v_cod, 'novo', false); end if;
+
+  select count(*) into v_n from tags where criada_por = v_uid and criado_em > now() - interval '1 day';
+  if v_n >= 3 then raise exception 'muitas_tentativas'; end if;
+
+  loop
+    v_cod := public._codigo_tag();
+    begin
+      insert into tags (codigo, origem, criada_por, lote) values (v_cod, 'site', v_uid, 'site');
+      exit;
+    exception when unique_violation then
+      -- colisão rara: tenta outro código
+    end;
+  end loop;
+  return json_build_object('codigo', v_cod, 'novo', true);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- acompanhar_pedido: página pública /p/:token (role anon)
+-- ---------------------------------------------------------------------
+create or replace function public.acompanhar_pedido(p_token text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare p pedidos; v_nome text;
+begin
+  if p_token is null or p_token !~ '^[0-9a-f]{32}$' then
+    return null;
+  end if;
+  select * into p from pedidos where token_acompanhamento = p_token;
+  if not found then return null; end if;
+  select nome into v_nome from revendas where id = p.revenda_id;
+
+  return json_build_object(
+    'status', p.status,
+    'revenda_nome', v_nome,
+    'valor', p.valor,
+    'tempo_prometido_min', p.tempo_prometido_min,
+    'aceito_em', p.aceito_em,
+    'chegou_em', p.chegou_em,
+    'servidor_agora', now(),
+    'codigo_entrega', case when p.status in ('oferta_escolhida','em_rota') then p.codigo_entrega end);
+end $$;
+
+
+-- >>>>> 20261214000400_rpc_empresa.sql
+-- =====================================================================
+-- Butigás · 04 · RPCs da empresa (revenda)
+-- =====================================================================
+
+-- Exige membro ativo; opcionalmente restringe papéis
+create or replace function public._exigir_membro(p_papeis text[] default null)
+returns public.revenda_membros language plpgsql stable security definer set search_path = public as $$
+declare m revenda_membros;
+begin
+  if auth.uid() is null then raise exception 'nao_autenticado'; end if;
+  select * into m from public._membro_atual();
+  if m.id is null then raise exception 'sem_acesso_empresa'; end if;
+  if p_papeis is not null and not (m.papel = any (p_papeis)) then
+    raise exception 'sem_permissao';
+  end if;
+  return m;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Perfil e acessos
+-- ---------------------------------------------------------------------
+create or replace function public.meu_perfil_empresa()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare m revenda_membros; r revendas;
+begin
+  select * into m from public._membro_atual();
+  if m.id is null then return null; end if;
+  select * into r from revendas where id = m.revenda_id;
+  return json_build_object(
+    'membro_id', m.id, 'papel', m.papel, 'telefone', m.telefone, 'nome', m.nome,
+    'revenda', json_build_object('id', r.id, 'nome', r.nome, 'regiao', r.regiao, 'endereco', r.endereco, 'municipio', r.municipio, 'raio_km', r.raio_km,
+                                 'bloqueada_financeiro', r.bloqueada_financeiro,
+                                 'tipos_botijao', r.tipos_botijao,
+                                 'atendendo', r.atendendo, 'horarios', r.horarios,
+                                 'no_horario', public._no_horario(r.horarios),
+                                 'aberta_agora', (r.atendendo and public._no_horario(r.horarios))),
+    'pendentes', public._pendentes_revenda(r.id),
+    'max_pendentes', cfg_num('max_pendentes_revenda', 5));
+end $$;
+
+-- Registra o aparelho; retorna true quando é um aparelho novo
+create or replace function public.registrar_acesso(p_aparelho_id text, p_user_agent text default null)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_novo boolean;
+begin
+  if auth.uid() is null then raise exception 'nao_autenticado'; end if;
+  if coalesce(length(p_aparelho_id), 0) not between 8 and 100 then raise exception 'aparelho_invalido'; end if;
+  insert into acessos (user_id, revenda_id, aparelho_id, user_agent)
+  values (auth.uid(), public._minha_revenda_id(), p_aparelho_id, left(p_user_agent, 300))
+  on conflict (user_id, aparelho_id) do update set ultimo_acesso_em = now()
+  returning (xmax = 0) into v_novo;
+  return v_novo;
+end $$;
+
+create or replace function public.acessos_da_revenda()
+returns table (telefone text, nome text, papel text, user_agent text, primeiro_acesso timestamptz, ultimo_acesso timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare m revenda_membros;
+begin
+  m := public._exigir_membro(array['dono']);
+  return query
+    select mb.telefone, mb.nome, mb.papel, a.user_agent, a.criado_em, a.ultimo_acesso_em
+      from acessos a join revenda_membros mb on mb.user_id = a.user_id
+     where mb.revenda_id = m.revenda_id
+     order by a.criado_em desc
+     limit 100;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Painel de pedidos
+-- ---------------------------------------------------------------------
+drop function if exists public.pedidos_disponiveis();
+create or replace function public.pedidos_disponiveis()
+returns table (pedido_id uuid, bairro text, municipio text, distancia_km numeric, quantidade int,
+               criado_em timestamptz, ofertas_ate timestamptz, segundos_restantes int, total_ofertas int,
+               minha_oferta_valor numeric, minha_oferta_tempo int, minha_oferta_status text,
+               pode_ofertar boolean, motivo text, itens jsonb)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  m revenda_membros;
+  r revendas;
+  v_pend int;
+  v_max_pend int := cfg_num('max_pendentes_revenda', 5)::int;
+  v_max_of int := cfg_num('max_ofertas_pedido', 3)::int;
+begin
+  m := public._exigir_membro();
+  select * into r from revendas where id = m.revenda_id;
+  v_pend := public._pendentes_revenda(r.id);
+
+  return query
+  select p.id, t.bairro, t.municipio, round(d.km::numeric, 1), p.quantidade,
+         p.criado_em, p.ofertas_ate,
+         greatest(0, extract(epoch from (p.ofertas_ate - now())))::int,
+         oc.n, mo.valor, mo.tempo_estimado_min, mo.status,
+         mt.motivo is null, mt.motivo, p.itens
+    from pedidos p
+    join tags t on t.id = p.tag_id
+    cross join lateral (select public.distancia_km(r.lat, r.lng, t.lat, t.lng) as km) d
+    cross join lateral (select count(*)::int as n from ofertas o
+                         where o.pedido_id = p.id and o.status <> 'expirada') oc
+    left join ofertas mo on mo.pedido_id = p.id and mo.revenda_id = r.id
+    cross join lateral (select case
+        when r.bloqueada_financeiro then 'bloqueada_financeiro'
+        when m.papel = 'entregador' then 'papel'
+        when mo.id is null and not (r.atendendo and public._no_horario(r.horarios)) then 'fechada'
+        when mo.id is not null then 'ja_ofertou'
+        when p.ofertas_ate <= now() then 'janela_encerrada'
+        when v_pend >= v_max_pend then 'limite_pendentes'
+        when oc.n >= v_max_of then 'ofertas_esgotadas'
+        else null end as motivo) mt
+   where p.status = 'aguardando_ofertas'
+     and d.km <= least(r.raio_km, p.raio_km)
+     and (public._vende_tudo(r.tipos_botijao, p.itens) or mo.id is not null)
+     and (p.ofertas_ate > now() or (mo.id is not null and mo.status = 'pendente'))
+   order by p.criado_em;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Atendimento: dias e horários
+-- ---------------------------------------------------------------------
+drop function if exists public.definir_atendendo(boolean);
+
+-- p_horarios: nulo (sem horário, atende a qualquer hora) ou
+-- 7 itens de domingo a sábado: {"aberto": bool, "inicio": "HH:MM", "fim": "HH:MM"}
+create or replace function public.definir_horarios(p_horarios jsonb)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; r revendas; d jsonb; v jsonb := '[]'::jsonb;
+begin
+  m := public._exigir_membro(array['dono']);
+  if p_horarios is not null then
+    if jsonb_typeof(p_horarios) <> 'array' or jsonb_array_length(p_horarios) <> 7 then
+      raise exception 'horario_invalido';
+    end if;
+    for d in select * from jsonb_array_elements(p_horarios) loop
+      if jsonb_typeof(d -> 'aberto') <> 'boolean'
+         or coalesce(d ->> 'inicio', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+         or coalesce(d ->> 'fim', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then
+        raise exception 'horario_invalido';
+      end if;
+      v := v || jsonb_build_array(jsonb_build_object('aberto', (d ->> 'aberto')::boolean,
+                                                     'inicio', d ->> 'inicio', 'fim', d ->> 'fim'));
+    end loop;
+  end if;
+  update revendas set horarios = case when p_horarios is null then null else v end
+   where id = m.revenda_id returning * into r;
+  return json_build_object('ok', true, 'horarios', r.horarios, 'aberta_agora', (r.atendendo and public._no_horario(r.horarios)));
+end $$;
+
+-- Tipos de botijão que a revenda vende: só chegam pedidos que ela atende inteiros
+create or replace function public.definir_tipos_botijao(p_tipos text[])
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; v text[];
+begin
+  m := public._exigir_membro(array['dono']);
+  select array_agg(x order by n) into v
+    from unnest(array['P5','P8','P13','P45']) with ordinality y(x, n) where x = any (p_tipos);
+  if v is null or cardinality(v) <> (select count(distinct x) from unnest(p_tipos) x where x is not null) then
+    raise exception 'tipo_invalido';
+  end if;
+  update revendas set tipos_botijao = v where id = m.revenda_id;
+  return json_build_object('ok', true, 'tipos_botijao', v);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- enviar_oferta — locks: revenda -> pedido
+-- ---------------------------------------------------------------------
+create or replace function public.enviar_oferta(p_pedido_id uuid, p_valor numeric, p_tempo_min int)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  m revenda_membros;
+  r revendas;
+  p pedidos;
+  t tags;
+  v_n int;
+  v_id uuid;
+begin
+  m := public._exigir_membro(array['dono','atendente']);
+  if p_valor is null or p_valor <= 0 or p_valor > 20000 then raise exception 'valor_invalido'; end if;
+  if p_tempo_min is null or p_tempo_min not between 5 and 240 then raise exception 'tempo_invalido'; end if;
+
+  select * into r from revendas where id = m.revenda_id for update;
+  if not r.ativa then raise exception 'sem_acesso_empresa'; end if;
+  if r.bloqueada_financeiro then raise exception 'bloqueada_financeiro'; end if;
+  if not (r.atendendo and public._no_horario(r.horarios)) then raise exception 'revenda_fechada'; end if;
+  if public._pendentes_revenda(r.id) >= cfg_num('max_pendentes_revenda', 5) then
+    raise exception 'limite_pendentes';
+  end if;
+
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found then raise exception 'pedido_inexistente'; end if;
+  if p.status <> 'aguardando_ofertas' then raise exception 'pedido_indisponivel'; end if;
+  if now() >= p.ofertas_ate then raise exception 'janela_encerrada'; end if;
+
+  if not public._vende_tudo(r.tipos_botijao, p.itens) then raise exception 'tipo_nao_vendido'; end if;
+  select * into t from tags where id = p.tag_id;
+  if public.distancia_km(r.lat, r.lng, t.lat, t.lng) > least(r.raio_km, p.raio_km) then raise exception 'fora_do_raio'; end if;
+
+  if exists (select 1 from ofertas where pedido_id = p.id and revenda_id = r.id) then
+    raise exception 'ja_ofertou';
+  end if;
+  select count(*) into v_n from ofertas where pedido_id = p.id and status <> 'expirada';
+  if v_n >= cfg_num('max_ofertas_pedido', 3) then raise exception 'ofertas_esgotadas'; end if;
+
+  insert into ofertas (pedido_id, revenda_id, membro_id, valor, tempo_estimado_min)
+  values (p.id, r.id, m.id, round(p_valor, 2), p_tempo_min)
+  returning id into v_id;
+
+  return json_build_object('ok', true, 'oferta_id', v_id);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Minhas entregas
+-- ---------------------------------------------------------------------
+drop function if exists public.minhas_entregas();
+create or replace function public.minhas_entregas()
+returns table (pedido_id uuid, status text, quantidade int, valor numeric, tempo_prometido_min int,
+               aceito_em timestamptz, saiu_em timestamptz, prazo_em timestamptz, entregue_em timestamptz,
+               endereco text, bairro text, municipio text, lat double precision, lng double precision,
+               nome_cliente text, telefone_cliente text, entregador_membro_id uuid, entregador_telefone text,
+               entregador_nome text, tentativas_codigo int, travado boolean, cancelado_por text,
+               servidor_agora timestamptz, chegou_em timestamptz, token_entregador text, itens jsonb)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare m revenda_membros;
+begin
+  m := public._exigir_membro();
+  -- Terminado o pedido, os dados do cliente saem daqui: ele pode já ter outro endereço
+  return query
+  select p.id, p.status, p.quantidade, p.valor, p.tempo_prometido_min,
+         p.aceito_em, p.saiu_em, p.aceito_em + make_interval(mins => p.tempo_prometido_min), p.entregue_em,
+         case when a.aberto then t.endereco_completo end, coalesce(p.bairro, t.bairro), coalesce(p.municipio, t.municipio),
+         case when a.aberto then t.lat end, case when a.aberto then t.lng end,
+         case when a.aberto then t.nome_cliente end, case when a.aberto then t.telefone_cliente end, p.entregador_membro_id, e.telefone, e.nome,
+         p.tentativas_codigo, p.travado_em is not null, p.cancelado_por, now(), p.chegou_em,
+         case when p.status in ('oferta_escolhida','em_rota') and m.papel <> 'entregador' then p.token_entregador end,
+         p.itens
+    from pedidos p
+    join tags t on t.id = p.tag_id
+    cross join lateral (select p.status in ('oferta_escolhida','em_rota') as aberto) a
+    left join revenda_membros e on e.id = p.entregador_membro_id
+   where p.revenda_id = m.revenda_id
+     and (p.status in ('oferta_escolhida','em_rota')
+          or (p.status in ('entregue','cancelado')
+              and coalesce(p.entregue_em, p.cancelado_em) > now() - interval '24 hours'))
+     and (m.papel <> 'entregador' or p.entregador_membro_id = m.id)
+   order by case when p.status in ('oferta_escolhida','em_rota') then 0 else 1 end, p.aceito_em;
+end $$;
+
+create or replace function public.atribuir_entregador(p_pedido_id uuid, p_membro_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; p pedidos;
+begin
+  m := public._exigir_membro(array['dono','atendente']);
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found or p.revenda_id is distinct from m.revenda_id then raise exception 'pedido_inexistente'; end if;
+  if p.status not in ('oferta_escolhida','em_rota') then raise exception 'pedido_nao_editavel'; end if;
+  if p_membro_id is not null and not exists (
+       select 1 from revenda_membros where id = p_membro_id and revenda_id = m.revenda_id and ativo) then
+    raise exception 'membro_inexistente';
+  end if;
+  -- Trocar o entregador cancela o link que o anterior recebeu
+  update pedidos set entregador_membro_id = p_membro_id,
+                     token_entregador = case when p.entregador_membro_id is not null and p.entregador_membro_id is distinct from p_membro_id
+                                             then public._token_hex() else token_entregador end
+   where id = p.id;
+  return json_build_object('ok', true);
+end $$;
+
+-- Avança a entrega. Usada pelo app (p_membro_id) e pelo link do entregador (nulo).
+-- Repetir a etapa já feita não dá erro nem muda o horário.
+create or replace function public._avancar_entrega(p_pedido_id uuid, p_etapa text, p_membro_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare p pedidos;
+begin
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found then raise exception 'pedido_inexistente'; end if;
+  if p.status not in ('oferta_escolhida','em_rota') then raise exception 'pedido_nao_editavel'; end if;
+  if p_etapa = 'saiu' then
+    update pedidos set status = 'em_rota', saiu_em = now(),
+                       entregador_membro_id = coalesce(entregador_membro_id, p_membro_id)
+     where id = p.id and status = 'oferta_escolhida';
+  elsif p_etapa = 'chegou' then
+    if p.status <> 'em_rota' then raise exception 'pedido_nao_editavel'; end if;
+    update pedidos set chegou_em = now() where id = p.id and chegou_em is null;
+  else
+    raise exception 'acao_invalida';
+  end if;
+end $$;
+
+create or replace function public._avancar_como_membro(p_pedido_id uuid, p_etapa text)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; p pedidos;
+begin
+  m := public._exigir_membro();
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found or p.revenda_id is distinct from m.revenda_id then raise exception 'pedido_inexistente'; end if;
+  if m.papel = 'entregador' and p.entregador_membro_id is distinct from m.id then raise exception 'sem_permissao'; end if;
+  perform public._avancar_entrega(p.id, p_etapa, case when m.papel = 'entregador' then m.id end);
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.marcar_em_rota(p_pedido_id uuid)
+returns json language sql security definer set search_path = public as $$
+  select public._avancar_como_membro(p_pedido_id, 'saiu')
+$$;
+
+create or replace function public.marcar_chegada(p_pedido_id uuid)
+returns json language sql security definer set search_path = public as $$
+  select public._avancar_como_membro(p_pedido_id, 'chegou')
+$$;
+
+-- ---------------------------------------------------------------------
+-- Lançamento de comissão (1 por pedido) e bloqueio por crédito
+-- (definidas aqui porque confirmar_entrega depende delas; regras de
+-- fatura ficam na migration de faturamento)
+-- ---------------------------------------------------------------------
+create or replace function public._recalcular_bloqueio(p_revenda_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  v_limite numeric;
+  v_devedor numeric;
+  v_atraso boolean;
+  v_bloq boolean;
+begin
+  select limite_credito into v_limite from revendas where id = p_revenda_id;
+  if not found then return false; end if;
+
+  select coalesce(sum(valor), 0) into v_devedor from lancamentos
+   where revenda_id = p_revenda_id and fatura_id is null;
+  v_devedor := v_devedor + coalesce((select sum(valor_total) from faturas
+                                      where revenda_id = p_revenda_id and status in ('aberta','vencida')), 0);
+
+  v_atraso := exists (select 1 from faturas
+                       where revenda_id = p_revenda_id and status in ('aberta','vencida')
+                         and vencimento + cfg_num('carencia_dias', 2)::int < public._hoje_brt());
+
+  v_bloq := v_atraso or v_devedor > v_limite;
+  update revendas set bloqueada_financeiro = v_bloq
+   where id = p_revenda_id and bloqueada_financeiro is distinct from v_bloq;
+  return v_bloq;
+end $$;
+
+create or replace function public._criar_lancamento(p_pedido_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare p pedidos;
+begin
+  select * into p from pedidos where id = p_pedido_id;
+  insert into lancamentos (revenda_id, pedido_id, quantidade, valor)
+  values (p.revenda_id, p.id, p.quantidade, p.quantidade * cfg_num('comissao_por_botijao', 2.00))
+  on conflict (pedido_id) do nothing;
+  perform public._recalcular_bloqueio(p.revenda_id);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- confirmar_entrega: retorna json em vez de exception quando o código
+-- está errado, para que tentativas_codigo não seja desfeito por rollback.
+-- ---------------------------------------------------------------------
+-- _confirmar_entrega é a regra; quem chama já conferiu a permissão (membro ou link).
+create or replace function public._confirmar_entrega(p_pedido_id uuid, p_codigo text, p_lat double precision,
+                                                     p_lng double precision, p_membro_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  p pedidos;
+  v_max int := cfg_num('max_tentativas_codigo', 5)::int;
+  v_tent int;
+begin
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found then
+    return json_build_object('ok', false, 'erro', 'pedido_inexistente');
+  end if;
+  if p.status = 'entregue' then
+    return json_build_object('ok', false, 'erro', 'ja_entregue');
+  end if;
+  if p.status not in ('oferta_escolhida','em_rota') then
+    return json_build_object('ok', false, 'erro', 'pedido_nao_editavel');
+  end if;
+  if p.travado_em is not null or p.tentativas_codigo >= v_max then
+    return json_build_object('ok', false, 'erro', 'travado', 'restantes', 0);
+  end if;
+
+  if coalesce(regexp_replace(p_codigo, '[^0-9]', '', 'g'), '') <> p.codigo_entrega then
+    v_tent := p.tentativas_codigo + 1;
+    update pedidos set tentativas_codigo = v_tent,
+                       travado_em = case when v_tent >= v_max then now() end
+     where id = p.id;
+    return json_build_object('ok', false,
+                             'erro', case when v_tent >= v_max then 'travado' else 'codigo_incorreto' end,
+                             'restantes', greatest(0, v_max - v_tent));
+  end if;
+
+  update pedidos set
+    status = 'entregue',
+    saiu_em = coalesce(saiu_em, now()),
+    entregue_em = now(),
+    entregue_por = case when p_membro_id is not null then auth.uid() end,
+    entrega_lat = p_lat,
+    entrega_lng = p_lng,
+    entregador_membro_id = coalesce(entregador_membro_id, p_membro_id)
+  where id = p.id;
+
+  perform public._criar_lancamento(p.id);
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.confirmar_entrega(p_pedido_id uuid, p_codigo text,
+                                                    p_lat double precision default null,
+                                                    p_lng double precision default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; p pedidos;
+begin
+  m := public._exigir_membro();
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found or p.revenda_id is distinct from m.revenda_id then
+    return json_build_object('ok', false, 'erro', 'pedido_inexistente');
+  end if;
+  if m.papel = 'entregador' and p.entregador_membro_id is distinct from m.id then
+    return json_build_object('ok', false, 'erro', 'sem_permissao');
+  end if;
+  return public._confirmar_entrega(p.id, p_codigo, p_lat, p_lng, m.id);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Desempenho (somente dono)
+-- ---------------------------------------------------------------------
+create or replace function public.desempenho_revenda()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare m revenda_membros; v json;
+begin
+  m := public._exigir_membro(array['dono']);
+
+  with e as (
+    select p.entregue_por, p.entregador_membro_id, p.tempo_prometido_min,
+           extract(epoch from (p.entregue_em - p.aceito_em)) / 60.0 as real_min,
+           row_number() over (order by p.entregue_em desc) as rn
+      from pedidos p
+     where p.revenda_id = m.revenda_id and p.status = 'entregue'
+       and p.aceito_em is not null and p.entregue_em is not null
+  ),
+  blocos as (
+    select case when rn <= 50 then 'atual' else 'anterior' end as bloco, *
+      from e where rn <= 100
+  ),
+  resumo as (
+    select bloco,
+           count(*)::int as entregas,
+           round((percentile_cont(0.5) within group (order by real_min))::numeric, 0) as mediana_min,
+           round(100.0 * avg(case when real_min <= tempo_prometido_min then 1 else 0 end), 0) as pontualidade_pct,
+           round((avg(real_min - tempo_prometido_min) filter (where real_min > tempo_prometido_min))::numeric, 0) as atraso_medio_min,
+           round(avg(tempo_prometido_min)::numeric, 0) as prometido_medio_min
+      from blocos group by bloco
+  ),
+  por_entregador as (
+    select coalesce(mb.nome, mb.telefone, 'Sem registro') as entregador, mb.telefone,
+           count(*)::int as entregas,
+           round((percentile_cont(0.5) within group (order by b.real_min))::numeric, 0) as mediana_min,
+           round(100.0 * avg(case when b.real_min <= b.tempo_prometido_min then 1 else 0 end), 0) as pontualidade_pct
+      from blocos b
+      left join revenda_membros mb on mb.id = b.entregador_membro_id
+     where b.bloco = 'atual'
+     group by mb.nome, mb.telefone
+  )
+  select json_build_object(
+    'total_entregas', (select count(*) from e),
+    'atual',    (select row_to_json(x) from resumo x where bloco = 'atual'),
+    'anterior', (select row_to_json(x) from resumo x where bloco = 'anterior'),
+    'por_entregador', coalesce((select json_agg(x order by x.entregas desc) from por_entregador x), '[]'::json),
+    'cancelados_cliente_30d', (select count(*) from pedidos
+                                where revenda_id = m.revenda_id and cancelado_por = 'cliente'
+                                  and cancelado_em > now() - interval '30 days'),
+    'trotes_30d', (select count(*) from pedidos
+                    where revenda_id = m.revenda_id and cancelado_por = 'revenda_trote'
+                      and cancelado_em > now() - interval '30 days'),
+    'pendentes', public._pendentes_revenda(m.revenda_id)
+  ) into v;
+  return v;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Membros
+-- ---------------------------------------------------------------------
+-- Garante um usuário de Auth com este telefone (confirmado), para que o
+-- login por OTP com shouldCreateUser:false funcione.
+create or replace function public._garantir_usuario_telefone(p_telefone text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_tel text := public._normalizar_telefone(p_telefone); v_id uuid;
+begin
+  select id into v_id from auth.users where phone = v_tel;
+  if v_id is not null then
+    update auth.users set phone_confirmed_at = coalesce(phone_confirmed_at, now()) where id = v_id;
+    return v_id;
+  end if;
+
+  v_id := gen_random_uuid();
+  insert into auth.users (instance_id, id, aud, role, phone, phone_confirmed_at,
+                          raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+                          confirmation_token, recovery_token, email_change_token_new, email_change,
+                          phone_change, phone_change_token, email_change_token_current, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_tel, now(),
+          '{"provider":"phone","providers":["phone"]}'::jsonb, '{}'::jsonb, now(), now(),
+          '', '', '', '', '', '', '', '');
+
+  insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (v_id::text, v_id, jsonb_build_object('sub', v_id::text, 'phone', v_tel), 'phone', null, now(), now());
+
+  return v_id;
+end $$;
+
+create or replace function public._adicionar_membro(p_revenda_id uuid, p_telefone text, p_papel text, p_nome text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_tel text := public._normalizar_telefone(p_telefone);
+  v_uid uuid;
+  v_exist revenda_membros;
+  v_id uuid;
+begin
+  if p_papel not in ('dono','atendente','entregador') then raise exception 'papel_invalido'; end if;
+
+  select * into v_exist from revenda_membros where telefone = v_tel;
+  if v_exist.id is not null then
+    if v_exist.revenda_id <> p_revenda_id then raise exception 'telefone_em_outra_revenda'; end if;
+    update revenda_membros set ativo = true, papel = p_papel, nome = coalesce(nullif(trim(p_nome), ''), nome)
+     where id = v_exist.id;
+    return v_exist.id;
+  end if;
+
+  v_uid := public._garantir_usuario_telefone(v_tel);
+  if exists (select 1 from revenda_membros where user_id = v_uid) then
+    raise exception 'telefone_em_outra_revenda';
+  end if;
+
+  insert into revenda_membros (revenda_id, user_id, telefone, papel, nome)
+  values (p_revenda_id, v_uid, v_tel, p_papel, nullif(trim(p_nome), ''))
+  returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.membros_da_revenda()
+returns table (id uuid, telefone text, nome text, papel text, ativo boolean, criado_em timestamptz,
+               ultimo_acesso timestamptz, sou_eu boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare m revenda_membros;
+begin
+  m := public._exigir_membro(array['dono','atendente']);
+  return query
+    select mb.id, mb.telefone, mb.nome, mb.papel, mb.ativo, mb.criado_em,
+           (select max(a.ultimo_acesso_em) from acessos a where a.user_id = mb.user_id),
+           mb.id = m.id
+      from revenda_membros mb
+     where mb.revenda_id = m.revenda_id
+       and (m.papel = 'dono' or mb.ativo)
+     order by mb.ativo desc, mb.papel, mb.criado_em;
+end $$;
+
+create or replace function public.adicionar_membro(p_telefone text, p_papel text, p_nome text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; v_id uuid;
+begin
+  m := public._exigir_membro(array['dono']);
+  v_id := public._adicionar_membro(m.revenda_id, p_telefone, p_papel, p_nome);
+  return json_build_object('ok', true, 'membro_id', v_id);
+end $$;
+
+create or replace function public.alterar_papel_membro(p_membro_id uuid, p_papel text)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; alvo revenda_membros;
+begin
+  m := public._exigir_membro(array['dono']);
+  if p_papel not in ('dono','atendente','entregador') then raise exception 'papel_invalido'; end if;
+  select * into alvo from revenda_membros where id = p_membro_id and revenda_id = m.revenda_id for update;
+  if alvo.id is null then raise exception 'membro_inexistente'; end if;
+  if alvo.papel = 'dono' and p_papel <> 'dono'
+     and (select count(*) from revenda_membros where revenda_id = m.revenda_id and papel = 'dono' and ativo) <= 1 then
+    raise exception 'ultimo_dono';
+  end if;
+  update revenda_membros set papel = p_papel where id = alvo.id;
+  return json_build_object('ok', true);
+end $$;
+
+-- Desativa o membro e devolve o user_id (a Edge Function encerra as sessões).
+-- Pode ser chamada pelo dono da revenda ou pelo admin.
+create or replace function public.desativar_membro(p_membro_id uuid)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; alvo revenda_membros;
+begin
+  select * into alvo from revenda_membros where id = p_membro_id for update;
+  if alvo.id is null then raise exception 'membro_inexistente'; end if;
+
+  if not public.is_admin() then
+    m := public._exigir_membro(array['dono']);
+    if alvo.revenda_id <> m.revenda_id then raise exception 'membro_inexistente'; end if;
+    if alvo.id = m.id then raise exception 'nao_pode_desativar_a_si'; end if;
+  end if;
+
+  if alvo.papel = 'dono' and alvo.ativo
+     and (select count(*) from revenda_membros where revenda_id = alvo.revenda_id and papel = 'dono' and ativo) <= 1 then
+    raise exception 'ultimo_dono';
+  end if;
+
+  update revenda_membros set ativo = false where id = alvo.id;
+  delete from push_subscriptions where user_id = alvo.user_id;
+  update pedidos set entregador_membro_id = null
+   where entregador_membro_id = alvo.id and status in ('oferta_escolhida','em_rota');
+  return alvo.user_id;
+end $$;
+
+create or replace function public.reativar_membro(p_membro_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros;
+begin
+  if public.is_admin() then
+    update revenda_membros set ativo = true where id = p_membro_id;
+  else
+    m := public._exigir_membro(array['dono']);
+    update revenda_membros set ativo = true where id = p_membro_id and revenda_id = m.revenda_id;
+  end if;
+  if not found then raise exception 'membro_inexistente'; end if;
+  return json_build_object('ok', true);
+end $$;
+
+-- Apaga sessões e refresh tokens (só service_role, via Edge Function)
+create or replace function public._encerrar_sessoes(p_user_id uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  delete from auth.refresh_tokens where user_id = p_user_id::text;
+  delete from auth.sessions where user_id = p_user_id;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Push
+-- ---------------------------------------------------------------------
+create or replace function public.salvar_push(p_endpoint text, p_p256dh text, p_auth text)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'nao_autenticado'; end if;
+  if coalesce(p_endpoint, '') !~ '^https://' then raise exception 'push_invalido'; end if;
+  insert into push_subscriptions (user_id, endpoint, p256dh, auth)
+  values (auth.uid(), p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+  return json_build_object('ok', true);
+end $$;
+
+-- Destinatários do push de um pedido novo (só service_role)
+drop function if exists public.push_destinatarios(uuid);
+create or replace function public.push_destinatarios(p_pedido_id uuid)
+returns table (endpoint text, p256dh text, auth text, bairro text, quantidade int, distancia_km numeric, descricao text)
+language sql stable security definer set search_path = public as $$
+  select s.endpoint, s.p256dh, s.auth, t.bairro, p.quantidade,
+         round(public.distancia_km(r.lat, r.lng, t.lat, t.lng)::numeric, 1), public._botijoes(p.itens, p.quantidade)
+    from pedidos p
+    join tags t on t.id = p.tag_id
+    join revendas r on r.ativa and not r.bloqueada_financeiro
+                   and r.atendendo and public._no_horario(r.horarios)
+                   and public._vende_tudo(r.tipos_botijao, p.itens)
+                   and public.distancia_km(r.lat, r.lng, t.lat, t.lng) <= least(r.raio_km, p.raio_km)
+    join revenda_membros mb on mb.revenda_id = r.id and mb.ativo and mb.papel in ('dono','atendente')
+    join push_subscriptions s on s.user_id = mb.user_id
+   where p.id = p_pedido_id and p.status = 'aguardando_ofertas'
+$$;
+
+
+-- >>>>> 20261214000500_rpc_admin_faturamento.sql
+-- =====================================================================
+-- Butigás · 05 · Admin, faturamento, pg_cron, Realtime e grants
+-- =====================================================================
+
+create or replace function public._exigir_admin()
+returns void language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'sem_permissao'; end if;
+end $$;
+
+create or replace function public.sou_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin()
+$$;
+
+-- ---------------------------------------------------------------------
+-- Faturamento
+-- ---------------------------------------------------------------------
+-- Fecha a semana anterior (segunda a domingo, horário de Brasília)
+create or replace function public._fechar_semana()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_fim date := date_trunc('week', now() at time zone 'America/Sao_Paulo')::date;  -- segunda atual
+  v_ini date := v_fim - 7;
+  v_venc date := public._hoje_brt() + cfg_num('vencimento_dias', 3)::int;
+  r record;
+  v_fat uuid;
+  n int := 0;
+begin
+  for r in
+    select revenda_id, sum(valor) as total
+      from lancamentos
+     where fatura_id is null and (criado_em at time zone 'America/Sao_Paulo')::date < v_fim
+     group by revenda_id
+  loop
+    insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento)
+    values (r.revenda_id, v_ini, v_fim - 1, r.total, v_venc)
+    on conflict (revenda_id, periodo_inicio)
+      do update set valor_total = faturas.valor_total + excluded.valor_total
+    returning id into v_fat;
+
+    update lancamentos set fatura_id = v_fat
+     where revenda_id = r.revenda_id and fatura_id is null
+       and (criado_em at time zone 'America/Sao_Paulo')::date < v_fim;
+
+    perform public._recalcular_bloqueio(r.revenda_id);
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Marca vencidas e recalcula bloqueios (diário)
+create or replace function public._atualizar_vencimentos()
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0;
+begin
+  update faturas set status = 'vencida' where status = 'aberta' and vencimento < public._hoje_brt();
+  for r in select id from revendas loop
+    if public._recalcular_bloqueio(r.id) then n := n + 1; end if;
+  end loop;
+  return n;  -- revendas bloqueadas
+end $$;
+
+create or replace function public.financeiro_revenda()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  m revenda_membros;
+  r revendas;
+  v_ini date := date_trunc('week', now() at time zone 'America/Sao_Paulo')::date;
+  v json;
+begin
+  m := public._exigir_membro(array['dono']);
+  select * into r from revendas where id = m.revenda_id;
+
+  select json_build_object(
+    'semana_inicio', v_ini,
+    'semana_botijoes', coalesce((select sum(quantidade) from lancamentos
+                                  where revenda_id = r.id and fatura_id is null
+                                    and (criado_em at time zone 'America/Sao_Paulo')::date >= v_ini), 0),
+    'semana_valor', coalesce((select sum(valor) from lancamentos
+                               where revenda_id = r.id and fatura_id is null
+                                 and (criado_em at time zone 'America/Sao_Paulo')::date >= v_ini), 0),
+    'nao_faturado', coalesce((select sum(valor) from lancamentos where revenda_id = r.id and fatura_id is null), 0),
+    'em_aberto', coalesce((select sum(valor_total) from faturas
+                            where revenda_id = r.id and status in ('aberta','vencida')), 0),
+    'limite_credito', r.limite_credito,
+    'bloqueada_financeiro', r.bloqueada_financeiro,
+    'comissao_por_botijao', cfg_num('comissao_por_botijao', 2.00),
+    'carencia_dias', cfg_num('carencia_dias', 2),
+    'chave_pix', cfg_txt('chave_pix'),
+    'nome_recebedor_pix', cfg_txt('nome_recebedor_pix', 'Butigás'),
+    'faturas', coalesce((select json_agg(f order by f.periodo_inicio desc) from (
+                  select id, periodo_inicio, periodo_fim, valor_total, vencimento, status, paga_em
+                    from faturas where revenda_id = r.id order by periodo_inicio desc limit 26) f), '[]'::json)
+  ) into v;
+  return v;
+end $$;
+
+create or replace function public.admin_marcar_fatura_paga(p_fatura_id uuid, p_gateway_id text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare f faturas; v_bloq boolean;
+begin
+  perform public._exigir_admin();
+  update faturas set status = 'paga', paga_em = now(),
+                     cobranca_gateway_id = coalesce(p_gateway_id, cobranca_gateway_id)
+   where id = p_fatura_id and status <> 'paga'
+  returning * into f;
+  if f.id is null then raise exception 'fatura_inexistente'; end if;
+  v_bloq := public._recalcular_bloqueio(f.revenda_id);
+  return json_build_object('ok', true, 'bloqueada_financeiro', v_bloq);
+end $$;
+
+create or replace function public.admin_fechar_semana()
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  perform public._exigir_admin();
+  return json_build_object('faturas', public._fechar_semana(), 'bloqueadas', public._atualizar_vencimentos());
+end $$;
+
+create or replace function public.admin_recalcular_bloqueio(p_revenda_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  perform public._exigir_admin();
+  return json_build_object('bloqueada_financeiro', public._recalcular_bloqueio(p_revenda_id));
+end $$;
+
+create or replace function public.admin_faturas()
+returns table (id uuid, revenda_id uuid, revenda_nome text, periodo_inicio date, periodo_fim date,
+               valor_total numeric, vencimento date, status text, paga_em timestamptz,
+               cobranca_gateway_id text, bloqueada_financeiro boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  perform public._exigir_admin();
+  return query
+    select f.id, f.revenda_id, r.nome, f.periodo_inicio, f.periodo_fim, f.valor_total, f.vencimento,
+           f.status, f.paga_em, f.cobranca_gateway_id, r.bloqueada_financeiro
+      from faturas f join revendas r on r.id = f.revenda_id
+     order by case f.status when 'vencida' then 0 when 'aberta' then 1 else 2 end, f.vencimento desc
+     limit 500;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Visão geral, revendas, pedidos travados
+-- ---------------------------------------------------------------------
+create or replace function public.admin_visao_geral()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v json;
+begin
+  perform public._exigir_admin();
+  select json_build_object(
+    'hoje', (select json_build_object(
+               'pedidos', count(*),
+               'entregues', count(*) filter (where status = 'entregue'),
+               'cancelados', count(*) filter (where status = 'cancelado'),
+               'expirados', count(*) filter (where status = 'expirado'))
+             from pedidos where (criado_em at time zone 'America/Sao_Paulo')::date = public._hoje_brt()),
+    'revendas_ativas', (select count(*) from revendas where ativa),
+    'revendas_bloqueadas', (select count(*) from revendas where bloqueada_financeiro),
+    'tags_ativas', (select count(*) from tags where status = 'ativa'),
+    'tags_livres', (select count(*) from tags where status = 'livre'),
+    'otp_pendentes', (select count(*) from otp_pendentes where enviado_em is null and tipo is distinct from 'empresa_trocado'
+                        and criado_em > now() - case when tipo in ('empresa', 'empresa_negado') then interval '2 days' else interval '10 minutes' end),
+    'em_andamento', coalesce((select json_agg(x order by x.criado_em) from (
+        select p.id, p.status, p.quantidade, p.itens, p.valor, p.criado_em, p.ofertas_ate, p.aceito_em, p.saiu_em,
+               p.tempo_prometido_min, p.tentativas_codigo, p.travado_em is not null as travado, p.raio_km,
+               t.bairro, t.municipio, r.nome as revenda_nome,
+               (select count(*) from ofertas o where o.pedido_id = p.id) as ofertas
+          from pedidos p join tags t on t.id = p.tag_id left join revendas r on r.id = p.revenda_id
+         where p.status in ('aguardando_ofertas','oferta_escolhida','em_rota')
+         order by p.criado_em limit 200) x), '[]'::json)
+  ) into v;
+  return v;
+end $$;
+
+-- p_acao: 'liberar_codigo' (zera tentativas) | 'confirmar_entrega' | 'cancelar'
+create or replace function public.admin_resolver_pedido(p_pedido_id uuid, p_acao text, p_motivo text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare p pedidos;
+begin
+  perform public._exigir_admin();
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found then raise exception 'pedido_inexistente'; end if;
+
+  if p_acao = 'liberar_codigo' then
+    update pedidos set tentativas_codigo = 0, travado_em = null where id = p.id;
+  elsif p_acao = 'confirmar_entrega' then
+    if p.status not in ('oferta_escolhida','em_rota') then raise exception 'pedido_nao_editavel'; end if;
+    update pedidos set status = 'entregue', saiu_em = coalesce(saiu_em, now()), entregue_em = now(),
+                       entregue_por = auth.uid(), travado_em = null
+     where id = p.id;
+    perform public._criar_lancamento(p.id);
+  elsif p_acao = 'cancelar' then
+    if p.status not in ('aguardando_ofertas','oferta_escolhida','em_rota') then raise exception 'pedido_nao_editavel'; end if;
+    update pedidos set status = 'cancelado', cancelado_em = now(), cancelado_por = 'admin',
+                       motivo_cancelamento = coalesce(nullif(trim(p_motivo), ''), 'admin')
+     where id = p.id;
+    update ofertas set status = 'expirada' where pedido_id = p.id and status = 'pendente';
+  else
+    raise exception 'acao_invalida';
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
+-- (o drop permite acrescentar colunas ao retorno em bancos já instalados)
+drop function if exists public.admin_revendas();
+create or replace function public.admin_revendas()
+returns table (id uuid, nome text, cnpj text, registro_anp text, telefone_principal text, endereco text,
+               municipio text, regiao text, lat double precision, lng double precision, raio_km numeric,
+               ativa boolean, bloqueada_financeiro boolean, limite_credito numeric, criado_em timestamptz,
+               pendentes int, total_entregas int, mediana_min numeric, pontualidade_pct numeric,
+               nao_faturado numeric, em_aberto numeric, membros json, teste boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  perform public._exigir_admin();
+  return query
+    select r.id, r.nome, r.cnpj, r.registro_anp, r.telefone_principal, r.endereco, r.municipio, r.regiao,
+           r.lat, r.lng, r.raio_km, r.ativa, r.bloqueada_financeiro, r.limite_credito, r.criado_em,
+           public._pendentes_revenda(r.id),
+           coalesce(e.total_entregas, 0), e.mediana_min, e.pontualidade_pct,
+           coalesce((select sum(valor) from lancamentos l where l.revenda_id = r.id and l.fatura_id is null), 0),
+           coalesce((select sum(valor_total) from faturas f where f.revenda_id = r.id and f.status in ('aberta','vencida')), 0),
+           coalesce((select json_agg(json_build_object('id', mb.id, 'telefone', mb.telefone, 'nome', mb.nome,
+                                                       'papel', mb.papel, 'ativo', mb.ativo) order by mb.papel)
+                       from revenda_membros mb where mb.revenda_id = r.id), '[]'::json),
+           r.teste
+      from revendas r
+      left join estatisticas_revenda e on e.revenda_id = r.id
+     order by r.regiao, r.nome;
+end $$;
+
+create or replace function public.admin_adicionar_membro(p_revenda_id uuid, p_telefone text, p_papel text, p_nome text default null)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  perform public._exigir_admin();
+  if not exists (select 1 from revendas where id = p_revenda_id) then raise exception 'revenda_inexistente'; end if;
+  return json_build_object('ok', true, 'membro_id', public._adicionar_membro(p_revenda_id, p_telefone, p_papel, p_nome));
+end $$;
+
+-- Revenda de teste: não precisa de prospect nem de CNPJ real (gera um CNPJ 00000000xxxxxx)
+create or replace function public.admin_criar_revenda_teste(
+  p_nome text, p_telefone_dono text, p_endereco text, p_municipio text, p_regiao text,
+  p_lat double precision, p_lng double precision, p_raio_km numeric default 20)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_cnpj text; v_rev uuid; v_tel text;
+begin
+  perform public._exigir_admin();
+  if coalesce(trim(p_nome), '') = '' or coalesce(trim(p_municipio), '') = ''
+     or coalesce(p_regiao, '') not in ('BH','Itabira')
+     or p_raio_km is null or p_raio_km <= 0 or p_raio_km > 100 then
+    raise exception 'dados_invalidos';
+  end if;
+  if p_lat is null or p_lng is null or p_lat not between -34 and 6 or p_lng not between -74 and -34 then
+    raise exception 'localizacao_obrigatoria';
+  end if;
+  v_tel := public._normalizar_telefone(p_telefone_dono);
+
+  loop
+    v_cnpj := '00000000' || lpad(floor(random() * 1000000)::int::text, 6, '0');
+    exit when not exists (select 1 from revendas where cnpj = v_cnpj);
+  end loop;
+
+  insert into revendas (nome, cnpj, registro_anp, telefone_principal, endereco, municipio, regiao,
+                        lat, lng, raio_km, limite_credito, teste)
+  values (trim(p_nome), v_cnpj, 'TESTE', v_tel, nullif(trim(coalesce(p_endereco, '')), ''), trim(p_municipio), p_regiao,
+          p_lat, p_lng, p_raio_km, cfg_num('limite_credito_padrao', 300), true)
+  returning id into v_rev;
+  perform public._adicionar_membro(v_rev, v_tel, 'dono', 'Dono (teste)');
+  return json_build_object('ok', true, 'revenda_id', v_rev);
+end $$;
+
+-- Excluir revenda. De teste: apaga junto pedidos, ofertas, comissões e faturas dela.
+-- Real: só se nunca teve pedido nem cobrança (senão perderia o histórico: desative).
+create or replace function public.admin_excluir_revenda(p_revenda_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare r revendas;
+begin
+  perform public._exigir_admin();
+  select * into r from revendas where id = p_revenda_id for update;
+  if not found then raise exception 'revenda_inexistente'; end if;
+
+  if r.teste then
+    delete from lancamentos where revenda_id = r.id;
+    delete from pedidos where revenda_id = r.id;
+    delete from faturas where revenda_id = r.id;
+  elsif exists (select 1 from pedidos where revenda_id = r.id)
+     or exists (select 1 from lancamentos where revenda_id = r.id)
+     or exists (select 1 from faturas where revenda_id = r.id) then
+    raise exception 'revenda_com_historico';
+  end if;
+
+  delete from ofertas where revenda_id = r.id;
+  -- O prospect de origem volta para a lista como "interessado" e sem convite: senão a
+  -- empresa, ainda conectada, viraria revenda de novo sozinha ao abrir o app
+  update prospects set status_prospeccao = 'interessado', revenda_id = null, convidado_em = null
+   where revenda_id = r.id and status_prospeccao = 'cadastrado';
+  delete from revendas where id = r.id;  -- membros e acessos saem junto
+  return json_build_object('ok', true);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Prospecção
+-- ---------------------------------------------------------------------
+create or replace function public.converter_prospect(
+  p_prospect_id uuid, p_registro_anp text, p_telefone_dono text, p_raio_km numeric default 20,
+  p_nome text default null, p_endereco text default null,
+  p_lat double precision default null, p_lng double precision default null,
+  p_nome_dono text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  pr prospects;
+  v_rev uuid;
+  v_lat double precision;
+  v_lng double precision;
+begin
+  perform public._exigir_admin();
+  select * into pr from prospects where id = p_prospect_id for update;
+  if not found then raise exception 'prospect_inexistente'; end if;
+  if pr.revenda_id is not null then raise exception 'prospect_ja_convertido'; end if;
+  if coalesce(trim(p_registro_anp), '') = '' then raise exception 'registro_anp_obrigatorio'; end if;
+  if coalesce(trim(p_telefone_dono), '') = '' then raise exception 'telefone_dono_obrigatorio'; end if;
+
+  v_lat := coalesce(p_lat, pr.lat);
+  v_lng := coalesce(p_lng, pr.lng);
+  if v_lat is null or v_lng is null then raise exception 'localizacao_obrigatoria'; end if;
+
+  insert into revendas (nome, cnpj, registro_anp, telefone_principal, endereco, municipio, regiao,
+                        lat, lng, raio_km, limite_credito, prospect_id)
+  values (coalesce(nullif(trim(p_nome), ''), pr.nome_fantasia, pr.razao_social),
+          pr.cnpj, trim(p_registro_anp), public._normalizar_telefone(p_telefone_dono),
+          coalesce(nullif(trim(p_endereco), ''), pr.endereco), pr.municipio, pr.regiao,
+          v_lat, v_lng, coalesce(p_raio_km, 20), cfg_num('limite_credito_padrao', 300), pr.id)
+  returning id into v_rev;
+
+  perform public._adicionar_membro(v_rev, p_telefone_dono, 'dono', p_nome_dono);
+
+  update prospects set status_prospeccao = 'cadastrado', revenda_id = v_rev,
+                       registro_anp = trim(p_registro_anp), anp_verificado = true,
+                       lat = v_lat, lng = v_lng
+   where id = pr.id;
+
+  return json_build_object('ok', true, 'revenda_id', v_rev);
+end $$;
+
+create or replace function public.indicadores_prospeccao()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v json;
+begin
+  perform public._exigir_admin();
+  select json_build_object(
+    'por_regiao', coalesce((select json_agg(x order by x.regiao) from (
+        select regiao,
+               count(*) filter (where ativo_receita) as total,
+               count(*) filter (where status_prospeccao in ('visitado','interessado','recusou','cadastrado')) as visitados,
+               count(*) filter (where status_prospeccao = 'cadastrado') as cadastrados,
+               count(*) filter (where status_prospeccao = 'descartado') as descartados
+          from prospects group by regiao) x), '[]'::json),
+    'cobertura_bairros', coalesce((select json_agg(x order by x.cadastradas desc, x.bairro) from (
+        select regiao, municipio, coalesce(nullif(bairro, ''), '(sem bairro)') as bairro,
+               count(*) as prospects,
+               count(*) filter (where status_prospeccao = 'cadastrado') as cadastradas,
+               count(*) filter (where status_prospeccao = 'cadastrado') >= 3 as apto_imas
+          from prospects where ativo_receita
+         group by regiao, municipio, coalesce(nullif(bairro, ''), '(sem bairro)')) x), '[]'::json)
+  ) into v;
+  return v;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Tags
+-- ---------------------------------------------------------------------
+create or replace function public._codigo_tag()
+returns text language plpgsql volatile as $$
+declare
+  alfabeto text := 'ACDEFHJKMNPRTUVWXY34679';
+  b bytea := decode(md5(gen_random_uuid()::text || clock_timestamp()::text), 'hex');
+  v text := '';
+begin
+  for i in 0..7 loop
+    v := v || substr(alfabeto, (get_byte(b, i) % length(alfabeto)) + 1, 1);
+  end loop;
+  return v;
+end $$;
+
+create or replace function public.gerar_tags(p_quantidade int, p_lote text default null)
+returns table (codigo text)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare v_lote text := coalesce(nullif(trim(p_lote), ''), to_char(now() at time zone 'America/Sao_Paulo', 'YYYYMMDD-HH24MI'));
+        v text; n int := 0;
+begin
+  perform public._exigir_admin();
+  if p_quantidade is null or p_quantidade not between 1 and 5000 then raise exception 'quantidade_invalida'; end if;
+  while n < p_quantidade loop
+    v := public._codigo_tag();
+    begin
+      insert into tags (codigo, lote) values (v, v_lote);
+      n := n + 1;
+      codigo := v;
+      return next;
+    exception when unique_violation then
+      -- colisão rara: tenta outro código
+    end;
+  end loop;
+end $$;
+
+create or replace function public.admin_tag_acao(p_tag_id uuid, p_acao text)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  perform public._exigir_admin();
+  if exists (select 1 from pedidos where tag_id = p_tag_id and status in ('aguardando_ofertas','oferta_escolhida','em_rota'))
+     and p_acao in ('resetar','bloquear') then
+    raise exception 'pedido_em_aberto';
+  end if;
+  if p_acao = 'bloquear' then
+    update tags set status = 'bloqueada' where id = p_tag_id;
+  elsif p_acao = 'desbloquear' then
+    update tags set status = case when user_id is null then 'livre' else 'ativa' end, trotes = 0 where id = p_tag_id;
+  elsif p_acao = 'resetar' then
+    update tags set status = 'livre', user_id = null, endereco_completo = null, cep = null, logradouro = null,
+                    numero = null, complemento = null, bairro = null, municipio = null, lat = null, lng = null,
+                    nome_cliente = null, telefone_cliente = null, ativada_em = null, trotes = 0
+     where id = p_tag_id;
+    update pedidos set lat = null, lng = null where tag_id = p_tag_id;
+  else
+    raise exception 'acao_invalida';
+  end if;
+  if not found then raise exception 'tag_inexistente'; end if;
+  return json_build_object('ok', true);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- OTP manual
+-- ---------------------------------------------------------------------
+create or replace function public.marcar_otp_enviado(p_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  perform public._exigir_admin();
+  update otp_pendentes set enviado_em = now(), enviado_por = auth.uid() where id = p_id;
+  return json_build_object('ok', true);
+end $$;
+
+-- Usada pela Edge Function enviar-otp (service_role): grava o código e aplica rate limit
+create or replace function public.registrar_otp(p_telefone text, p_codigo text, p_tipo text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_tel text := regexp_replace(coalesce(p_telefone, ''), '[^0-9]', '', 'g'); v_n int;
+begin
+  select count(*) into v_n from otp_pendentes where telefone = v_tel and criado_em > now() - interval '1 hour';
+  if v_n >= cfg_num('max_otp_hora_telefone', 5) then
+    return json_build_object('ok', false, 'erro', 'muitas_tentativas');
+  end if;
+  insert into otp_pendentes (telefone, codigo, tipo) values (v_tel, p_codigo, p_tipo);
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public._limpar_otp()
+returns void language sql security definer set search_path = public as $$
+  delete from otp_pendentes where criado_em < now() - interval '2 days';
+$$;
+
+-- ---------------------------------------------------------------------
+-- pg_cron (habilite a extensão no painel: Database > Extensions > pg_cron)
+-- Horários em UTC: 06:00 UTC = 03:00 em Brasília.
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+  end if;
+exception when others then
+  raise notice 'pg_cron indisponível: %', sqlerrm;
+end $$;
+
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.schedule('butigas-expirar-pedidos', '* * * * *',  'select public._expirar_pedidos()');
+    perform cron.schedule('butigas-fechar-semana',   '0 6 * * 1',  'select public._fechar_semana()');
+    perform cron.schedule('butigas-vencimentos',     '30 6 * * *', 'select public._atualizar_vencimentos()');
+    perform cron.schedule('butigas-limpar-otp',      '0 7 * * *',  'select public._limpar_otp()');
+  else
+    raise notice 'Schema cron não encontrado: agende os jobs depois de habilitar o pg_cron (ver README).';
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Realtime
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ofertas') then
+      alter publication supabase_realtime add table public.ofertas;
+    end if;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pedidos_feed') then
+      alter publication supabase_realtime add table public.pedidos_feed;
+    end if;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'otp_pendentes') then
+      alter publication supabase_realtime add table public.otp_pendentes;
+    end if;
+  end if;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Grants de execução (todo o resto fica fechado)
+-- ---------------------------------------------------------------------
+revoke execute on all functions in schema public from public, anon, authenticated;
+
+-- Público (página de acompanhamento sem login)
+grant execute on function public.acompanhar_pedido(text) to anon, authenticated;
+
+-- Funções usadas dentro das policies de RLS precisam ser executáveis pelo papel que consulta
+grant execute on function public.is_admin(), public._membro_atual(), public._minha_revenda_id(),
+                          public._meu_papel(), public._sou_cliente_do_pedido(uuid),
+                          public._minha_revenda_ofertou(uuid)
+  to authenticated;
+
+-- Cliente
+grant execute on function
+  public.estado_tag(text),
+  public.ativar_tag(text, text, text, text, text, text, text, text, double precision, double precision),
+  public.pedir_pelo_site(),
+  public.fazer_pedido(text, jsonb, text, text, text, text, text, text, text, double precision, double precision),
+  public.criar_pedido(text, jsonb),
+  public.pedido_do_cliente(uuid),
+  public.ofertas_do_pedido(uuid),
+  public.aceitar_oferta(uuid),
+  public.cancelar_pedido(uuid, text)
+  to authenticated;
+
+-- Empresa
+grant execute on function
+  public.meu_perfil_empresa(),
+  public.definir_horarios(jsonb),
+  public.definir_tipos_botijao(text[]),
+  public.registrar_acesso(text, text),
+  public.acessos_da_revenda(),
+  public.pedidos_disponiveis(),
+  public.enviar_oferta(uuid, numeric, int),
+  public.minhas_entregas(),
+  public.atribuir_entregador(uuid, uuid),
+  public.marcar_em_rota(uuid),
+  public.marcar_chegada(uuid),
+  public.confirmar_entrega(uuid, text, double precision, double precision),
+  public.desempenho_revenda(),
+  public.membros_da_revenda(),
+  public.adicionar_membro(text, text, text),
+  public.alterar_papel_membro(uuid, text),
+  public.desativar_membro(uuid),
+  public.reativar_membro(uuid),
+  public.financeiro_revenda(),
+  public.salvar_push(text, text, text)
+  to authenticated;
+
+-- Admin (cada função valida is_admin())
+grant execute on function
+  public.sou_admin(),
+  public.admin_visao_geral(),
+  public.admin_resolver_pedido(uuid, text, text),
+  public.admin_revendas(),
+  public.admin_adicionar_membro(uuid, text, text, text),
+  public.admin_criar_revenda_teste(text, text, text, text, text, double precision, double precision, numeric),
+  public.admin_excluir_revenda(uuid),
+  public.admin_faturas(),
+  public.admin_marcar_fatura_paga(uuid, text),
+  public.admin_fechar_semana(),
+  public.admin_recalcular_bloqueio(uuid),
+  public.converter_prospect(uuid, text, text, numeric, text, text, double precision, double precision, text),
+  public.indicadores_prospeccao(),
+  public.gerar_tags(int, text),
+  public.admin_tag_acao(uuid, text),
+  public.marcar_otp_enviado(uuid)
+  to authenticated;
+
+-- Somente Edge Functions (service_role)
+grant execute on function
+  public.registrar_otp(text, text, text),
+  public.push_destinatarios(uuid),
+  public._encerrar_sessoes(uuid),
+  public.desativar_membro(uuid)
+  to service_role;
+
+
+-- >>>>> 20261214000600_importar_prospects.sql
+-- =====================================================================
+-- Butigás · 06 · Importação de prospects pela busca do app (ANP + Receita)
+-- O admin busca no app as revendas de GLP autorizadas pela ANP, confirma
+-- o CNAE 4784-9/00 na Receita (BrasilAPI) e importa aqui.
+-- Nunca muda o status de quem já existe: um "descartado" (pediu para não
+-- ser contatado) continua descartado.
+-- =====================================================================
+create or replace function public.admin_importar_prospects(p_itens jsonb)
+returns json language plpgsql security definer set search_path = public as $$
+declare
+  it jsonb;
+  v_cnpj text;
+  v_ins int := 0;
+  v_upd int := 0;
+  v_ign int := 0;
+  v_novo boolean;
+begin
+  perform public._exigir_admin();
+  if jsonb_typeof(p_itens) is distinct from 'array' then raise exception 'dados_invalidos'; end if;
+  if jsonb_array_length(p_itens) > 1000 then raise exception 'muitos_itens'; end if;
+
+  for it in select * from jsonb_array_elements(p_itens) loop
+    v_cnpj := regexp_replace(coalesce(it->>'cnpj', ''), '[^0-9]', '', 'g');
+    if v_cnpj !~ '^[0-9]{14}$'
+       or coalesce(it->>'regiao', '') not in ('BH','Itabira')
+       or coalesce(it->>'cnae_origem', '') not in ('principal','secundario')
+       or coalesce(trim(it->>'municipio'), '') = '' then
+      v_ign := v_ign + 1;
+      continue;
+    end if;
+
+    insert into prospects (cnpj, razao_social, nome_fantasia, cnae_origem, regiao, municipio, bairro, endereco, cep,
+                           telefone1, telefone2, email, data_inicio_atividade, ativo_receita, registro_anp, anp_verificado)
+    values (v_cnpj,
+            nullif(trim(it->>'razao_social'), ''),
+            nullif(trim(it->>'nome_fantasia'), ''),
+            it->>'cnae_origem',
+            it->>'regiao',
+            trim(it->>'municipio'),
+            nullif(trim(it->>'bairro'), ''),
+            nullif(trim(it->>'endereco'), ''),
+            nullif(regexp_replace(coalesce(it->>'cep', ''), '[^0-9]', '', 'g'), ''),
+            nullif(regexp_replace(coalesce(it->>'telefone1', ''), '[^0-9]', '', 'g'), ''),
+            nullif(regexp_replace(coalesce(it->>'telefone2', ''), '[^0-9]', '', 'g'), ''),
+            nullif(lower(trim(it->>'email')), ''),
+            case when it->>'data_inicio_atividade' ~ '^\d{4}-\d{2}-\d{2}$' then (it->>'data_inicio_atividade')::date end,
+            true,
+            nullif(trim(it->>'registro_anp'), ''),
+            nullif(trim(it->>'registro_anp'), '') is not null)
+    on conflict (cnpj) do update set
+      -- só completa o que está vazio; status, observações e descarte ficam como estão
+      razao_social          = coalesce(prospects.razao_social, excluded.razao_social),
+      nome_fantasia         = coalesce(prospects.nome_fantasia, excluded.nome_fantasia),
+      bairro                = coalesce(prospects.bairro, excluded.bairro),
+      endereco              = coalesce(prospects.endereco, excluded.endereco),
+      cep                   = coalesce(prospects.cep, excluded.cep),
+      telefone1             = coalesce(prospects.telefone1, excluded.telefone1),
+      telefone2             = coalesce(prospects.telefone2, excluded.telefone2),
+      email                 = coalesce(prospects.email, excluded.email),
+      data_inicio_atividade = coalesce(prospects.data_inicio_atividade, excluded.data_inicio_atividade),
+      ativo_receita         = true,
+      registro_anp          = coalesce(excluded.registro_anp, prospects.registro_anp),
+      anp_verificado        = prospects.anp_verificado or excluded.anp_verificado
+    returning (xmax = 0) into v_novo;
+
+    if v_novo then v_ins := v_ins + 1; else v_upd := v_upd + 1; end if;
+  end loop;
+
+  return json_build_object('inseridos', v_ins, 'atualizados', v_upd, 'ignorados', v_ign);
+end $$;
+
+revoke execute on function public.admin_importar_prospects(jsonb) from public, anon, authenticated;
+grant execute on function public.admin_importar_prospects(jsonb) to authenticated;
+
+
+-- >>>>> 20261214000700_notificacoes.sql
+-- =====================================================================
+-- Butigás · 07 · Notificações (sininho) para clientes, revendas e admin
+-- Cada aviso vai para um usuário (user_id). Os gatilhos abaixo geram os
+-- avisos a partir dos eventos do app; o frontend lê a tabela (RLS: só as
+-- próprias) e recebe as novas pelo Realtime.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+
+create table if not exists public.notificacoes (
+  id        uuid primary key default gen_random_uuid(),
+  user_id   uuid not null references auth.users(id) on delete cascade,
+  tipo      text not null,
+  titulo    text not null,
+  corpo     text,
+  link      text,
+  lida_em   timestamptz,
+  criado_em timestamptz not null default now()
+);
+create index if not exists notificacoes_user_idx on public.notificacoes (user_id, criado_em desc);
+create index if not exists notificacoes_nao_lidas_idx on public.notificacoes (user_id) where lida_em is null;
+
+alter table public.notificacoes enable row level security;
+drop policy if exists notificacoes_proprias on public.notificacoes;
+create policy notificacoes_proprias on public.notificacoes for select to authenticated
+  using (user_id = auth.uid());
+
+revoke all on public.notificacoes from anon, authenticated;
+grant select on public.notificacoes to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Auxiliares
+-- ---------------------------------------------------------------------
+create or replace function public._moeda(v numeric)
+returns text language sql immutable as $$
+  select 'R$ ' || replace(to_char(coalesce(v, 0), 'FM999G990D00'), '.', ',')
+$$;
+
+drop function if exists public._botijoes(int);
+
+create or replace function public._notificar(p_user uuid, p_tipo text, p_titulo text, p_corpo text, p_link text)
+returns void language sql security definer set search_path = public as $$
+  insert into notificacoes (user_id, tipo, titulo, corpo, link)
+  select p_user, p_tipo, p_titulo, p_corpo, p_link where p_user is not null
+$$;
+
+create or replace function public._notificar_revenda(p_revenda uuid, p_papeis text[], p_tipo text,
+                                                     p_titulo text, p_corpo text, p_link text)
+returns void language sql security definer set search_path = public as $$
+  insert into notificacoes (user_id, tipo, titulo, corpo, link)
+  select m.user_id, p_tipo, p_titulo, p_corpo, p_link
+    from revenda_membros m
+   where m.revenda_id = p_revenda and m.ativo and m.papel = any (p_papeis)
+$$;
+
+create or replace function public._notificar_admins(p_tipo text, p_titulo text, p_corpo text, p_link text)
+returns void language sql security definer set search_path = public as $$
+  insert into notificacoes (user_id, tipo, titulo, corpo, link)
+  select a.user_id, p_tipo, p_titulo, p_corpo, p_link from admins a
+$$;
+
+-- ---------------------------------------------------------------------
+-- Gatilhos. Um erro aqui nunca derruba o pedido: vira só um aviso no log.
+-- ---------------------------------------------------------------------
+
+-- Pedido novo ou raio ampliado (sinal em pedidos_feed) -> donos e atendentes das
+-- revendas atendendo no anel que acabou de abrir (as de dentro já foram avisadas)
+create or replace function public._notif_pedido_novo() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r record;
+begin
+  for r in
+    select rv.id as revenda_id, t.bairro, p.quantidade, p.itens,
+           round(public.distancia_km(rv.lat, rv.lng, t.lat, t.lng)::numeric, 1) as km
+      from pedidos p
+      join tags t on t.id = p.tag_id
+      join revendas rv on rv.ativa and not rv.bloqueada_financeiro
+                      and rv.atendendo and public._no_horario(rv.horarios)
+                      and public._vende_tudo(rv.tipos_botijao, p.itens)
+                      and (new.raio_de = 0 or public.distancia_km(rv.lat, rv.lng, t.lat, t.lng) > new.raio_de)
+                      and public.distancia_km(rv.lat, rv.lng, t.lat, t.lng) <= least(rv.raio_km, coalesce(new.raio_ate, p.raio_km))
+     where p.id = new.pedido_id
+  loop
+    perform public._notificar_revenda(r.revenda_id, array['dono','atendente'], 'pedido_novo',
+      'Novo pedido perto de você',
+      public._botijoes(r.itens, r.quantidade) || ' em ' || coalesce(r.bairro, 'bairro não informado') || ' · '
+        || replace(r.km::text, '.', ',') || ' km. Envie sua oferta em até '
+        || cfg_num('janela_ofertas_min', 3)::int || ' min.',
+      '/empresa');
+  end loop;
+  return null;
+exception when others then
+  raise warning 'notificação de pedido novo falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_pedido_novo on public.pedidos_feed;
+create trigger notif_pedido_novo after insert on public.pedidos_feed
+  for each row execute function public._notif_pedido_novo();
+
+-- Oferta nova -> cliente; oferta recusada (cliente escolheu outra) -> revenda
+create or replace function public._notif_ofertas() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid; v_cod text; v_rev text; v_bairro text;
+begin
+  if tg_op = 'INSERT' then
+    select t.user_id, t.codigo into v_user, v_cod
+      from pedidos p join tags t on t.id = p.tag_id where p.id = new.pedido_id;
+    select nome into v_rev from revendas where id = new.revenda_id;
+    perform public._notificar(v_user, 'oferta_nova', 'Nova oferta para o seu pedido',
+      coalesce(v_rev, 'Uma revenda') || ' oferece ' || public._moeda(new.valor)
+        || ' e chega em até ' || new.tempo_estimado_min || ' min.',
+      '/t/' || v_cod);
+  elsif new.status = 'recusada' and old.status = 'pendente' then
+    select t.bairro into v_bairro from pedidos p join tags t on t.id = p.tag_id where p.id = new.pedido_id;
+    perform public._notificar_revenda(new.revenda_id, array['dono','atendente'], 'oferta_recusada',
+      'O cliente escolheu outra oferta',
+      'Pedido em ' || coalesce(v_bairro, 'bairro não informado') || '. Sua oferta de '
+        || public._moeda(new.valor) || ' não foi a escolhida.',
+      '/empresa');
+  end if;
+  return null;
+exception when others then
+  raise warning 'notificação de oferta falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_ofertas on public.ofertas;
+create trigger notif_ofertas after insert or update of status on public.ofertas
+  for each row execute function public._notif_ofertas();
+
+-- Mudanças do pedido -> cliente, revenda, entregador e admin
+create or replace function public._notif_pedido() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  t tags;
+  v_rev text;
+  v_ent uuid;
+  v_link_cli text;
+begin
+  select * into t from tags where id = new.tag_id;
+  select nome into v_rev from revendas where id = new.revenda_id;
+  v_link_cli := '/t/' || t.codigo;
+
+  if new.status is distinct from old.status then
+    if new.status = 'oferta_escolhida' then
+      perform public._notificar_revenda(new.revenda_id, array['dono','atendente'], 'oferta_aceita',
+        'Sua oferta foi aceita!',
+        public._botijoes(new.itens, new.quantidade) || ' em ' || coalesce(t.bairro, 'bairro não informado')
+          || ' por ' || public._moeda(new.valor) || '. Prazo: ' || new.tempo_prometido_min || ' min.',
+        '/empresa/entregas');
+
+    elsif new.status = 'em_rota' then
+      perform public._notificar(t.user_id, 'em_rota', 'Seu gás saiu para entrega',
+        coalesce(v_rev, 'A revenda') || ' está a caminho. Tenha o código de entrega em mãos.', v_link_cli);
+
+    elsif new.status = 'entregue' then
+      perform public._notificar(t.user_id, 'entregue', 'Gás entregue',
+        'Entrega de ' || coalesce(v_rev, 'sua revenda') || ' confirmada. Obrigado por usar o Butigás!', v_link_cli);
+
+    elsif new.status = 'cancelado' then
+      if new.cancelado_por = 'cliente' and new.revenda_id is not null then
+        perform public._notificar_revenda(new.revenda_id, array['dono','atendente'], 'cancelado',
+          'Pedido cancelado pelo cliente',
+          public._botijoes(new.itens, new.quantidade) || ' em ' || coalesce(t.bairro, 'bairro não informado') || '. Não precisa mais entregar.',
+          '/empresa/entregas');
+        if new.entregador_membro_id is not null then
+          select user_id into v_ent from revenda_membros
+           where id = new.entregador_membro_id and papel = 'entregador';
+          perform public._notificar(v_ent, 'cancelado', 'Entrega cancelada pelo cliente',
+            'Pedido em ' || coalesce(t.bairro, 'bairro não informado') || '. Não precisa mais entregar.',
+            '/empresa/entregas');
+        end if;
+      elsif new.cancelado_por = 'revenda_trote' then
+        perform public._notificar(t.user_id, 'cancelado', 'Pedido cancelado pela revenda',
+          'A revenda informou que não reconheceu o pedido. Se foi engano, fale com o suporte do Butigás.', v_link_cli);
+      elsif new.cancelado_por = 'admin' then
+        perform public._notificar(t.user_id, 'cancelado', 'Pedido cancelado pelo suporte',
+          'O suporte do Butigás cancelou o seu pedido. Você pode pedir de novo quando quiser.', v_link_cli);
+        if new.revenda_id is not null then
+          perform public._notificar_revenda(new.revenda_id, array['dono','atendente'], 'cancelado',
+            'Pedido cancelado pelo suporte',
+            public._botijoes(new.itens, new.quantidade) || ' em ' || coalesce(t.bairro, 'bairro não informado') || '. Não precisa mais entregar.',
+            '/empresa/entregas');
+        end if;
+      end if;
+
+    elsif new.status = 'expirado' then
+      if exists (select 1 from ofertas where pedido_id = new.id) then
+        perform public._notificar(t.user_id, 'expirado', 'O tempo para escolher acabou',
+          'Nenhuma oferta foi escolhida a tempo. Peça de novo para receber ofertas novas.', v_link_cli);
+      else
+        perform public._notificar(t.user_id, 'expirado', 'Nenhuma revenda respondeu',
+          'Não chegaram ofertas para o seu pedido. Tente de novo em alguns minutos.', v_link_cli);
+      end if;
+    end if;
+  end if;
+
+  -- Entregador na porta
+  if old.chegou_em is null and new.chegou_em is not null and new.status = 'em_rota' then
+    perform public._notificar(t.user_id, 'chegou', 'O entregador chegou!',
+      'O gás está na sua porta. Informe o código de entrega ao entregador.', v_link_cli);
+  end if;
+
+  -- Entrega travada por código errado
+  if old.travado_em is null and new.travado_em is not null then
+    perform public._notificar_admins('travado', 'Entrega travada',
+      'Código errado ' || new.tentativas_codigo || ' vezes no pedido de ' || coalesce(v_rev, 'uma revenda')
+        || ' em ' || coalesce(t.bairro, 'bairro não informado') || '. Resolva na visão geral.',
+      '/admin');
+  end if;
+
+  -- Entregador atribuído
+  if new.entregador_membro_id is not null
+     and new.entregador_membro_id is distinct from old.entregador_membro_id
+     and new.status in ('oferta_escolhida','em_rota') then
+    select user_id into v_ent from revenda_membros where id = new.entregador_membro_id and papel = 'entregador';
+    perform public._notificar(v_ent, 'entregador', 'Nova entrega para você',
+      public._botijoes(new.itens, new.quantidade) || ' em ' || coalesce(t.bairro, 'bairro não informado') || '.',
+      '/empresa/entregas');
+  end if;
+
+  return null;
+exception when others then
+  raise warning 'notificação de pedido falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_pedido on public.pedidos;
+create trigger notif_pedido after update on public.pedidos
+  for each row execute function public._notif_pedido();
+
+-- Faturas -> dono (fechada, vencida, paga) e admin (vencida)
+create or replace function public._notif_fatura() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_rev text;
+begin
+  select nome into v_rev from revendas where id = new.revenda_id;
+  if tg_op = 'INSERT' then
+    perform public._notificar_revenda(new.revenda_id, array['dono'], 'fatura', 'Fatura da semana fechada',
+      public._moeda(new.valor_total) || ' · vence em ' || to_char(new.vencimento, 'DD/MM') || '. Pague pelo Pix no Financeiro.',
+      '/empresa/financeiro');
+  elsif new.status is distinct from old.status then
+    if new.status = 'vencida' then
+      perform public._notificar_revenda(new.revenda_id, array['dono'], 'fatura_vencida', 'Fatura vencida',
+        public._moeda(new.valor_total) || ' venceu em ' || to_char(new.vencimento, 'DD/MM')
+          || '. Pague para não ter a revenda bloqueada.',
+        '/empresa/financeiro');
+      perform public._notificar_admins('fatura_vencida', 'Fatura vencida',
+        coalesce(v_rev, 'Revenda') || ' · ' || public._moeda(new.valor_total)
+          || ' · venceu em ' || to_char(new.vencimento, 'DD/MM') || '.',
+        '/admin/faturas');
+    elsif new.status = 'paga' then
+      perform public._notificar_revenda(new.revenda_id, array['dono'], 'fatura_paga', 'Pagamento confirmado',
+        'Recebemos ' || public._moeda(new.valor_total) || '. Obrigado!', '/empresa/financeiro');
+    end if;
+  end if;
+  return null;
+exception when others then
+  raise warning 'notificação de fatura falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_fatura on public.faturas;
+create trigger notif_fatura after insert or update of status on public.faturas
+  for each row execute function public._notif_fatura();
+
+-- Bloqueio financeiro -> dono e admin
+create or replace function public._notif_bloqueio() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.bloqueada_financeiro and not old.bloqueada_financeiro then
+    perform public._notificar_revenda(new.id, array['dono','atendente'], 'bloqueio', 'Revenda bloqueada',
+      'Há pendência financeira: vocês não recebem pedidos novos até o pagamento.', '/empresa/financeiro');
+    perform public._notificar_admins('bloqueio', 'Revenda bloqueada',
+      new.nome || ' foi bloqueada por pendência financeira.', '/admin/revendas');
+  elsif old.bloqueada_financeiro and not new.bloqueada_financeiro then
+    perform public._notificar_revenda(new.id, array['dono','atendente'], 'desbloqueio', 'Revenda liberada',
+      'A pendência foi resolvida: vocês voltam a receber pedidos.', '/empresa');
+  end if;
+  return null;
+exception when others then
+  raise warning 'notificação de bloqueio falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_bloqueio on public.revendas;
+create trigger notif_bloqueio after update of bloqueada_financeiro on public.revendas
+  for each row execute function public._notif_bloqueio();
+
+-- Código OTP aguardando envio manual -> admin
+create or replace function public._notif_otp() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.tipo = 'empresa_negado' then return null; end if; -- tem aviso próprio, com o motivo
+  perform public._notificar_admins('otp', 'Código aguardando envio',
+    'Celular final ' || right(new.telefone, 4) || ' está esperando o código de verificação.', '/admin/otp');
+  return null;
+exception when others then
+  raise warning 'notificação de OTP falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_otp on public.otp_pendentes;
+create trigger notif_otp after insert on public.otp_pendentes
+  for each row execute function public._notif_otp();
+
+-- Ímã bloqueado por trotes -> admin
+create or replace function public._notif_tag() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'bloqueada' and old.status <> 'bloqueada' and new.trotes > old.trotes then
+    perform public._notificar_admins('tag_bloqueada', 'Ímã bloqueado por trotes',
+      'O ímã ' || new.codigo || ' (' || coalesce(new.bairro, 'sem bairro') || ') chegou a '
+        || new.trotes || ' trotes e foi bloqueado.', '/admin/tags');
+  end if;
+  return null;
+exception when others then
+  raise warning 'notificação de ímã falhou: %', sqlerrm;
+  return null;
+end $$;
+
+drop trigger if exists notif_tag on public.tags;
+create trigger notif_tag after update of status on public.tags
+  for each row execute function public._notif_tag();
+
+-- ---------------------------------------------------------------------
+-- RPC: marcar como lidas (todas quando p_ids é nulo)
+-- ---------------------------------------------------------------------
+create or replace function public.marcar_notificacoes_lidas(p_ids uuid[] default null)
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'nao_autenticado'; end if;
+  update notificacoes set lida_em = now()
+   where user_id = auth.uid() and lida_em is null and (p_ids is null or id = any (p_ids));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Limpeza: lidas há mais de 30 dias e qualquer uma com mais de 90 dias
+create or replace function public._limpar_notificacoes()
+returns void language sql security definer set search_path = public as $$
+  delete from notificacoes
+   where (lida_em is not null and lida_em < now() - interval '30 days')
+      or criado_em < now() - interval '90 days';
+$$;
+
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.schedule('butigas-limpar-notificacoes', '15 7 * * *', 'select public._limpar_notificacoes()');
+  end if;
+end $$;
+
+-- Realtime: o sininho recebe as novas na hora
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notificacoes') then
+    alter publication supabase_realtime add table public.notificacoes;
+  end if;
+end $$;
+
+-- Grants: as auxiliares e os gatilhos ficam fechados; só o "marcar como lidas" é público para logados
+revoke execute on function
+  public._moeda(numeric),
+  public._botijoes(jsonb, int),
+  public._notificar(uuid, text, text, text, text),
+  public._notificar_revenda(uuid, text[], text, text, text, text),
+  public._notificar_admins(text, text, text, text),
+  public._notif_pedido_novo(),
+  public._notif_ofertas(),
+  public._notif_pedido(),
+  public._notif_fatura(),
+  public._notif_bloqueio(),
+  public._notif_otp(),
+  public._notif_tag(),
+  public._limpar_notificacoes(),
+  public.marcar_notificacoes_lidas(uuid[])
+  from public, anon, authenticated;
+grant execute on function public.marcar_notificacoes_lidas(uuid[]) to authenticated;
+
+
+-- >>>>> 20261214000800_convite_empresa.sql
+-- =====================================================================
+-- Butigás · 08 · Prospecção manual e confirmação pela própria empresa
+-- 1) O admin cadastra nome, endereço e telefone (achados no Google).
+-- 2) Envia o convite pelo WhatsApp (admin_convidar_prospect).
+-- 3) A empresa entra em /empresa com o telefone e o código recebido no
+--    WhatsApp e, só com isso, vira revenda. CNPJ e registro ANP o admin completa depois.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+
+alter table public.prospects alter column cnpj drop not null;
+alter table public.prospects add column if not exists convidado_em timestamptz;
+-- Revenda confirmada pelo código pode ainda não ter estes dados
+alter table public.revendas alter column cnpj drop not null;
+alter table public.revendas alter column registro_anp drop not null;
+
+-- Só dígitos, sem o 55 (DDD + número), para comparar telefones
+create or replace function public._tel_curto(p text)
+returns text language sql immutable as $$
+  select case when d ~ '^55[0-9]{10,11}$' then substr(d, 3) else d end
+    from (select regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g') as d) x
+$$;
+
+create or replace function public._cnpj_valido(p text)
+returns boolean language plpgsql immutable as $$
+declare
+  pesos int[] := array[6,5,4,3,2,9,8,7,6,5,4,3,2];
+  s int; r int;
+begin
+  if p !~ '^[0-9]{14}$' or p ~ '^([0-9])\1{13}$' then return false; end if;
+  for dv in 0..1 loop
+    s := 0;
+    for i in 1..(12 + dv) loop
+      s := s + substr(p, i, 1)::int * pesos[i + 1 - dv];
+    end loop;
+    r := s % 11;
+    if substr(p, 13 + dv, 1)::int <> (case when r < 2 then 0 else 11 - r end) then return false; end if;
+  end loop;
+  return true;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Admin: cadastrar e convidar
+-- ---------------------------------------------------------------------
+create or replace function public.admin_adicionar_prospect(
+  p_nome text, p_endereco text, p_telefone text, p_municipio text, p_regiao text,
+  p_bairro text default null, p_cep text default null,
+  p_lat double precision default null, p_lng double precision default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_tel text; v_status text; v_id uuid;
+begin
+  perform public._exigir_admin();
+  if coalesce(trim(p_nome), '') = '' or coalesce(trim(p_endereco), '') = ''
+     or coalesce(trim(p_municipio), '') = '' or coalesce(p_regiao, '') not in ('BH','Itabira') then
+    raise exception 'dados_invalidos';
+  end if;
+  v_tel := public._tel_curto(public._normalizar_telefone(p_telefone));
+
+  -- Quem pediu para não ser contatado não volta para a lista
+  select status_prospeccao into v_status from prospects
+   where v_tel in (public._tel_curto(telefone1), public._tel_curto(telefone2))
+   order by (status_prospeccao = 'descartado') desc limit 1;
+  if v_status = 'descartado' then raise exception 'prospect_descartado'; end if;
+  if v_status is not null then raise exception 'prospect_duplicado'; end if;
+  if exists (select 1 from revenda_membros where telefone = '55' || v_tel) then
+    raise exception 'telefone_em_outra_revenda';
+  end if;
+
+  insert into prospects (nome_fantasia, endereco, telefone1, municipio, regiao, bairro, cep, lat, lng, geocodificado_em)
+  values (trim(p_nome), trim(p_endereco), v_tel, trim(p_municipio), p_regiao, nullif(trim(coalesce(p_bairro, '')), ''),
+          nullif(regexp_replace(coalesce(p_cep, ''), '[^0-9]', '', 'g'), ''),
+          p_lat, p_lng, case when p_lat is not null then now() end)
+  returning id into v_id;
+  return json_build_object('ok', true, 'prospect_id', v_id);
+end $$;
+
+-- Libera o telefone para entrar em /empresa (o login só aceita números conhecidos)
+create or replace function public.admin_convidar_prospect(p_prospect_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare pr prospects; v_tel text;
+begin
+  perform public._exigir_admin();
+  select * into pr from prospects where id = p_prospect_id for update;
+  if not found then raise exception 'prospect_inexistente'; end if;
+  if pr.status_prospeccao = 'descartado' then raise exception 'prospect_descartado'; end if;
+  if pr.revenda_id is not null then raise exception 'prospect_ja_convertido'; end if;
+  v_tel := public._normalizar_telefone(coalesce(nullif(pr.telefone1, ''), pr.telefone2));
+  if exists (select 1 from revenda_membros where telefone = v_tel) then raise exception 'telefone_em_outra_revenda'; end if;
+  perform public._garantir_usuario_telefone(v_tel);
+  update prospects set convidado_em = now() where id = pr.id;
+  return json_build_object('ok', true, 'telefone', v_tel);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Empresa: ver o convite e confirmar o cadastro
+-- ---------------------------------------------------------------------
+-- Convite do usuário atual, pelo telefone que ele provou ter (código do WhatsApp)
+create or replace function public._meu_convite()
+returns public.prospects language sql stable security definer set search_path = public as $$
+  select p.*
+    from prospects p
+    join auth.users u on u.id = auth.uid() and u.phone_confirmed_at is not null and coalesce(u.phone, '') <> ''
+   where p.convidado_em is not null and p.revenda_id is null and p.status_prospeccao <> 'descartado'
+     and public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)) = public._tel_curto(u.phone)
+     and not exists (select 1 from revenda_membros m where m.user_id = u.id)
+   order by p.convidado_em desc limit 1
+$$;
+
+create or replace function public.meu_convite()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare pr prospects;
+begin
+  if auth.uid() is null then raise exception 'nao_autenticado'; end if;
+  select * into pr from public._meu_convite();
+  if pr.id is null then return null; end if;
+  return json_build_object('nome', coalesce(pr.nome_fantasia, pr.razao_social), 'endereco', pr.endereco,
+                           'bairro', pr.bairro, 'municipio', pr.municipio,
+                           'cep', pr.cep, 'tem_posicao', pr.lat is not null and pr.lng is not null,
+                           'telefone', coalesce(nullif(pr.telefone1, ''), pr.telefone2));
+end $$;
+
+-- Entrar com o código já confirma a empresa: o app chama esta função logo depois do login.
+-- A posição só é pedida quando a prospecção ainda não tem uma. CNPJ e registro ANP ficam
+-- para o admin completar em Revendas.
+drop function if exists public.confirmar_cadastro_empresa(text, text, text, text, double precision, double precision, text);
+create or replace function public.aceitar_convite(
+  p_lat double precision default null, p_lng double precision default null,
+  p_endereco text default null, p_bairro text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare pr prospects; v_cnpj text; v_rev uuid; v_tel text; v_lat double precision; v_lng double precision; v_nome text;
+begin
+  if auth.uid() is null then raise exception 'nao_autenticado'; end if;
+  select * into pr from public._meu_convite();
+  if pr.id is null then raise exception 'convite_inexistente'; end if;
+  perform 1 from prospects where id = pr.id and revenda_id is null for update;
+  if not found then raise exception 'convite_inexistente'; end if;
+
+  if p_lat is not null and p_lng is not null then v_lat := p_lat; v_lng := p_lng;
+  else v_lat := pr.lat; v_lng := pr.lng; end if;
+  if v_lat is null or v_lng is null or v_lat not between -34 and 6 or v_lng not between -74 and -34 then
+    raise exception 'localizacao_obrigatoria';
+  end if;
+  if coalesce(trim(p_endereco), '') <> '' then
+    pr.endereco := trim(p_endereco); pr.bairro := nullif(trim(coalesce(p_bairro, '')), '');
+  end if;
+  v_nome := coalesce(pr.nome_fantasia, pr.razao_social, 'Revenda');
+  v_cnpj := case when public._cnpj_valido(pr.cnpj) and not exists (select 1 from revendas where cnpj = pr.cnpj) then pr.cnpj end;
+  v_tel := public._normalizar_telefone(coalesce(nullif(pr.telefone1, ''), pr.telefone2));
+
+  insert into revendas (nome, cnpj, registro_anp, telefone_principal, endereco, municipio, regiao,
+                        lat, lng, raio_km, limite_credito, prospect_id)
+  values (v_nome, v_cnpj, nullif(trim(coalesce(pr.registro_anp, '')), ''), v_tel,
+          nullif(concat_ws(' - ', pr.endereco, pr.bairro), ''), pr.municipio, pr.regiao,
+          v_lat, v_lng, 20, cfg_num('limite_credito_padrao', 300), pr.id)
+  returning id into v_rev;
+  perform public._adicionar_membro(v_rev, v_tel, 'dono', null);
+
+  update prospects set status_prospeccao = 'cadastrado', revenda_id = v_rev,
+                       endereco = pr.endereco, bairro = pr.bairro, lat = v_lat, lng = v_lng
+   where id = pr.id;
+
+  perform public._notificar_admins('cadastro', 'Nova revenda confirmada',
+    v_nome || ' (' || pr.municipio || ') entrou com o código e já recebe pedidos.'
+      || case when v_cnpj is null or coalesce(trim(pr.registro_anp), '') = ''
+              then ' Complete o CNPJ e o registro ANP.' else '' end, '/admin/revendas');
+  return json_build_object('ok', true, 'revenda_id', v_rev);
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Send SMS Hook em Postgres: o código pedido no login aparece em /admin/otp
+-- para você enviar pelo WhatsApp. Ligue em Authentication > Hooks >
+-- Send SMS hook > Postgres > public.hook_enviar_sms.
+-- (Para envio automático pela WhatsApp Cloud API, use a Edge Function enviar-otp.)
+-- ---------------------------------------------------------------------
+create or replace function public.hook_enviar_sms(event jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_tel text; v_cod text; r json;
+begin
+  v_tel := coalesce(nullif(event #>> '{sms,phone}', ''), nullif(event #>> '{user,new_phone}', ''), event #>> '{user,phone}');
+  v_cod := event #>> '{sms,otp}';
+  if coalesce(v_tel, '') = '' or coalesce(v_cod, '') = '' then
+    return jsonb_build_object('error', jsonb_build_object('http_code', 400, 'message', 'Telefone ou código ausente'));
+  end if;
+  r := public.registrar_otp(v_tel, v_cod, event #>> '{sms,sms_type}');
+  if not (r ->> 'ok')::boolean then
+    return jsonb_build_object('error', jsonb_build_object('http_code', 429, 'message', 'too many requests'));
+  end if;
+  return '{}'::jsonb;
+end $$;
+
+revoke execute on function
+  public._tel_curto(text), public._cnpj_valido(text), public._meu_convite(), public.meu_convite(),
+  public.admin_adicionar_prospect(text, text, text, text, text, text, text, double precision, double precision),
+  public.admin_convidar_prospect(uuid),
+  public.aceitar_convite(double precision, double precision, text, text),
+  public.hook_enviar_sms(jsonb)
+  from public, anon, authenticated;
+grant execute on function
+  public.meu_convite(),
+  public.admin_adicionar_prospect(text, text, text, text, text, text, text, double precision, double precision),
+  public.admin_convidar_prospect(uuid),
+  public.aceitar_convite(double precision, double precision, text, text)
+  to authenticated;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
+    grant usage on schema public to supabase_auth_admin;
+    grant execute on function public.hook_enviar_sms(jsonb) to supabase_auth_admin;
+  end if;
+end $$;
+
+
+-- >>>>> 20261214000900_codigo_acesso.sql
+-- =====================================================================
+-- Butigás · 09 · Código de acesso da empresa enviado pelo admin
+-- Não depende do provedor Phone nem do hook de SMS: o banco gera o código,
+-- o admin envia pelo WhatsApp e a empresa digita em /empresa/login.
+-- Código de 6 dígitos: o último gerado vale até ser pedido outro e trava em 5 erros seguidos.
+--
+-- Como vira login: ao acertar o código, a conta recebe uma senha aleatória
+-- nova, devolvida uma única vez ao app, que entra com ela na mesma hora.
+-- A senha nunca é mostrada nem guardada, e o e-mail é interno (.invalid).
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
+create table if not exists public.codigos_empresa (
+  telefone   text primary key check (telefone ~ '^55[0-9]{10,11}$'),
+  codigo     text not null check (codigo ~ '^[0-9]{6}$'),
+  tentativas int not null default 0,
+  criado_em  timestamptz not null default now(),
+  expira_em  timestamptz not null default 'infinity'
+);
+-- Antes o código vencia em 24 horas; os que ainda valiam passam a valer até pedirem outro
+alter table public.codigos_empresa alter column expira_em set default 'infinity';
+update public.codigos_empresa set expira_em = 'infinity' where expira_em > now() and expira_em <> 'infinity';
+-- Ninguém lê nem escreve direto: só as funções abaixo
+alter table public.codigos_empresa enable row level security;
+revoke all on public.codigos_empresa from anon, authenticated;
+
+create or replace function public._email_interno(p_telefone text)
+returns text language sql immutable as $$ select p_telefone || '@empresa.butigas.invalid' $$;
+
+-- Celular com e sem o 9 depois do DDD é o mesmo número: "31 9 8888-7777" = "31 8888-7777"
+create or replace function public._chave_tel(p text)
+returns text language sql immutable as $$
+  select regexp_replace(public._tel_curto(p), '^([0-9]{2})9([6-9][0-9]{7})$', '\1\2')
+$$;
+
+-- O número como está cadastrado: igual ao digitado ou, se não houver, o mesmo com ou sem o 9
+create or replace function public._telefone_cadastrado(p_telefone text)
+returns text language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select x.tel from (
+       select m.telefone as tel, 0 as ordem from revenda_membros m
+       union all
+       select '55' || public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)), case when p.status_prospeccao = 'descartado' then 2 else 1 end
+         from prospects p where p.revenda_id is null) x
+      where public._chave_tel(x.tel) = public._chave_tel(p_telefone) and x.tel ~ '^55[0-9]{10,11}$'
+      order by x.tel <> p_telefone, x.ordem limit 1),
+    p_telefone)
+$$;
+
+-- Conta que não pode entrar por código: admin ou conta com e-mail de verdade
+create or replace function public._conta_protegida(p_telefone text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from auth.users u
+                  where u.phone = p_telefone
+                    and (coalesce(u.email, '') not in ('', public._email_interno(p_telefone))
+                         or exists (select 1 from admins a where a.user_id = u.id)))
+$$;
+
+create or replace function public._gerar_codigo_empresa(p_telefone text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare v_cod text; b bytea := extensions.gen_random_bytes(4);
+begin
+  if public._conta_protegida(p_telefone) then raise exception 'telefone_de_outra_conta'; end if;
+  v_cod := lpad(((get_byte(b,0)::bigint * 16777216 + get_byte(b,1) * 65536 + get_byte(b,2) * 256 + get_byte(b,3)) % 1000000)::text, 6, '0');
+  delete from codigos_empresa where expira_em < now();
+  insert into codigos_empresa (telefone, codigo) values (p_telefone, v_cod)
+  on conflict (telefone) do update set codigo = excluded.codigo, tentativas = 0, criado_em = now(), expira_em = excluded.expira_em;
+  -- Pedidos anteriores saem da fila do admin: o código deles não vale mais
+  update otp_pendentes set tipo = 'empresa_trocado' where telefone = p_telefone and tipo in ('empresa', 'empresa_negado');
+  return json_build_object('ok', true, 'telefone', p_telefone, 'codigo', v_cod);
+end $$;
+
+-- O admin envia o código que está valendo; só gera outro se não houver ou se travou
+create or replace function public._codigo_atual_empresa(p_telefone text)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_cod text;
+begin
+  if public._conta_protegida(p_telefone) then raise exception 'telefone_de_outra_conta'; end if;
+  select codigo into v_cod from codigos_empresa where telefone = p_telefone and tentativas < 5 and expira_em > now();
+  if v_cod is null then return public._gerar_codigo_empresa(p_telefone); end if;
+  return json_build_object('ok', true, 'telefone', p_telefone, 'codigo', v_cod);
+end $$;
+
+-- Código para um membro que já pode entrar; senão, diz o motivo
+create or replace function public._codigo_do_membro(m public.revenda_membros)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  if m.id is null then raise exception 'membro_inexistente'; end if;
+  if not m.ativo then raise exception 'membro_desativado'; end if;
+  if not exists (select 1 from revendas where id = m.revenda_id and ativa) then raise exception 'revenda_desativada'; end if;
+  return public._codigo_atual_empresa(m.telefone);
+end $$;
+
+-- Empresa da prospecção (também vale como convite). Se ela já é revenda, o código é o do
+-- membro com este telefone ou, se o telefone mudou, o do dono
+create or replace function public.admin_codigo_prospect(p_prospect_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare v json; pr prospects; m revenda_membros; v_tel text;
+begin
+  perform public._exigir_admin();
+  select * into pr from prospects where id = p_prospect_id;
+  if pr.id is not null and pr.status_prospeccao <> 'descartado' then
+    v_tel := coalesce(nullif(pr.telefone1, ''), pr.telefone2);
+    select * into m from revenda_membros x
+     where (pr.revenda_id is null or x.revenda_id = pr.revenda_id) and public._chave_tel(x.telefone) = public._chave_tel(v_tel)
+     order by x.ativo desc, public._tel_curto(x.telefone) <> public._tel_curto(v_tel) limit 1;
+    if pr.revenda_id is not null and (m.id is null or not m.ativo) then
+      select * into m from revenda_membros x where x.revenda_id = pr.revenda_id and x.papel = 'dono'
+       order by x.ativo desc, x.criado_em limit 1;
+    end if;
+    if m.id is not null or pr.revenda_id is not null then return public._codigo_do_membro(m); end if;
+  end if;
+  v := public.admin_convidar_prospect(p_prospect_id);
+  return public._codigo_atual_empresa(v ->> 'telefone');
+end $$;
+
+-- Membro de revenda já cadastrada (entrou em outro aparelho, saiu da conta...)
+create or replace function public.admin_codigo_membro(p_membro_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros;
+begin
+  perform public._exigir_admin();
+  select * into m from revenda_membros where id = p_membro_id;
+  return public._codigo_do_membro(m);
+end $$;
+
+-- Botão "Receber código" do login (sem login): gera um código novo, que substitui o anterior.
+-- O pedido aparece em /admin/otp e no sininho, e o admin envia pelo WhatsApp. A resposta é
+-- sempre igual, para não revelar quais números estão cadastrados; quando o número não pode
+-- receber código, quem fica sabendo do motivo é o admin, na mesma lista e no sininho.
+create or replace function public.pedir_codigo_empresa(p_telefone text)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_tel text; v_motivo text; v_fone text; v_cod text; m revenda_membros; v_ativa boolean; v_status text;
+begin
+  v_tel := public._telefone_cadastrado(public._normalizar_telefone(p_telefone));
+  select * into m from revenda_membros where telefone = v_tel;
+
+  if public._conta_protegida(v_tel) then
+    v_motivo := 'é o número de uma conta de administrador. Use outro número para a revenda.';
+  elsif m.id is not null then
+    select ativa into v_ativa from revendas where id = m.revenda_id;
+    if not m.ativo then v_motivo := 'é de um membro desativado. Reative em Revendas para liberar o acesso.';
+    elsif not v_ativa then v_motivo := 'é de uma revenda desativada. Reative em Revendas para liberar o acesso.'; end if;
+  else
+    select status_prospeccao into v_status from prospects p
+     where p.revenda_id is null
+       and public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)) = public._tel_curto(v_tel)
+     order by (p.status_prospeccao = 'descartado') limit 1;
+    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre a empresa em Prospecção.';
+    elsif v_status = 'descartado' then v_motivo := 'é de uma empresa descartada na Prospecção.';
+    else
+      -- A própria empresa pediu para entrar: vale como convite, mesmo que ele ainda não tenha sido enviado
+      update prospects p set convidado_em = now()
+       where p.convidado_em is null and p.revenda_id is null and p.status_prospeccao <> 'descartado'
+         and public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)) = public._tel_curto(v_tel);
+    end if;
+  end if;
+
+  -- Todo pedido aparece em Códigos OTP: com o código ou com o motivo de não ter código
+  if v_motivo is null then
+    if (select count(*) from otp_pendentes where telefone = v_tel and criado_em > now() - interval '1 hour' and tipo <> 'empresa_negado')
+       < cfg_num('max_otp_hora_telefone', 5) then
+      update otp_pendentes set tipo = 'empresa_trocado' where telefone = v_tel and tipo = 'empresa_negado';
+      perform public.registrar_otp(v_tel, public._gerar_codigo_empresa(v_tel) ->> 'codigo', 'empresa');
+    else
+      -- Passou do limite por hora: o último código continua valendo e volta para a lista
+      select codigo into v_cod from codigos_empresa where telefone = v_tel and tentativas < 5 and expira_em > now();
+      if v_cod is null then
+        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Prospecção ou por Revendas > lápis > Enviar código.';
+      else
+        update otp_pendentes set tipo = 'empresa', codigo = v_cod, motivo = null, enviado_em = null, enviado_por = null, criado_em = now()
+         where id = (select id from otp_pendentes where telefone = v_tel order by (tipo = 'empresa') desc nulls last, criado_em desc limit 1);
+      end if;
+    end if;
+  end if;
+
+  if v_motivo is not null then
+    v_fone := '(' || substr(v_tel, 3, 2) || ') ' || substr(v_tel, 5);
+    update otp_pendentes set tipo = 'empresa_trocado' where telefone = v_tel and tipo = 'empresa';
+    update otp_pendentes set motivo = v_motivo, enviado_em = null, enviado_por = null, criado_em = now()
+     where id = (select id from otp_pendentes where telefone = v_tel and tipo = 'empresa_negado' order by criado_em desc limit 1);
+    -- Número novo: no máximo 20 por hora, para ninguém encher a lista nem o sininho
+    if not found and (select count(*) from otp_pendentes where tipo = 'empresa_negado' and criado_em > now() - interval '1 hour') < 20 then
+      insert into otp_pendentes (telefone, codigo, tipo, motivo) values (v_tel, '', 'empresa_negado', v_motivo);
+      perform public._notificar_admins('codigo_negado', 'Código pedido e não gerado', v_fone || ' ' || v_motivo, '/admin/otp');
+    end if;
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
+-- Chamada sem login. Retorna json (e não exception) para a tentativa errada ficar gravada.
+create or replace function public.entrar_com_codigo(p_telefone text, p_codigo text)
+returns json language plpgsql security definer set search_path = public, extensions as $$
+declare v_tel text; c codigos_empresa; v_uid uuid; v_senha text; v_email text;
+begin
+  v_tel := public._normalizar_telefone(p_telefone);
+  if not exists (select 1 from codigos_empresa where telefone = v_tel) then v_tel := public._telefone_cadastrado(v_tel); end if;
+  select * into c from codigos_empresa where telefone = v_tel for update;
+  -- Número sem código responde igual a código errado, para não revelar quem está cadastrado
+  if not found then return json_build_object('ok', false, 'erro', 'codigo_incorreto'); end if;
+  if c.tentativas >= 5 or c.expira_em < now() then
+    return json_build_object('ok', false, 'erro', 'codigo_vencido');
+  end if;
+  if regexp_replace(coalesce(p_codigo, ''), '[^0-9]', '', 'g') <> c.codigo then
+    update codigos_empresa set tentativas = tentativas + 1 where telefone = v_tel;
+    return json_build_object('ok', false, 'erro', case when c.tentativas + 1 >= 5 then 'codigo_vencido' else 'codigo_incorreto' end);
+  end if;
+
+  -- O código continua valendo até pedirem outro
+  update codigos_empresa set tentativas = 0 where telefone = v_tel;
+  if public._conta_protegida(v_tel) then raise exception 'telefone_de_outra_conta'; end if;
+  v_uid := public._garantir_usuario_telefone(v_tel);
+  v_email := public._email_interno(v_tel);
+  v_senha := encode(extensions.gen_random_bytes(24), 'hex');
+  update auth.users
+     set email = v_email, email_confirmed_at = coalesce(email_confirmed_at, now()),
+         encrypted_password = extensions.crypt(v_senha, extensions.gen_salt('bf', 10)), updated_at = now()
+   where id = v_uid;
+  insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (v_uid::text, v_uid, jsonb_build_object('sub', v_uid::text, 'email', v_email, 'email_verified', true), 'email', null, now(), now())
+  on conflict (provider_id, provider) do nothing;
+  return json_build_object('ok', true, 'email', v_email, 'senha', v_senha);
+end $$;
+
+revoke execute on function
+  public._chave_tel(text), public._telefone_cadastrado(text), public._codigo_do_membro(public.revenda_membros),
+  public._email_interno(text), public._conta_protegida(text), public._gerar_codigo_empresa(text), public._codigo_atual_empresa(text),
+  public.admin_codigo_prospect(uuid), public.admin_codigo_membro(uuid), public.entrar_com_codigo(text, text),
+  public.pedir_codigo_empresa(text)
+  from public, anon, authenticated;
+grant execute on function public.admin_codigo_prospect(uuid), public.admin_codigo_membro(uuid) to authenticated;
+grant execute on function public.entrar_com_codigo(text, text), public.pedir_codigo_empresa(text) to anon, authenticated;
+
+
+-- >>>>> 20261214001000_solicitacoes.sql
+-- =====================================================================
+-- Butigás · 10 · Tela Solicitações da empresa e raio de entrega
+-- A revenda acompanha os pedidos feitos dentro do raio dela (do aberto ao
+-- entregue) e o dono define esse raio. Só bairro e distância aparecem:
+-- nunca endereço, telefone, nem quem atendeu ou o preço de outra revenda.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create index if not exists pedidos_criado_em_idx on public.pedidos (criado_em desc);
+
+-- Começa em 20 km e vai até 100 km
+create or replace function public.definir_raio(p_raio_km numeric)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros;
+begin
+  m := public._exigir_membro(array['dono']);
+  if p_raio_km is null or p_raio_km < 1 or p_raio_km > 100 then raise exception 'raio_invalido'; end if;
+  update revendas set raio_km = p_raio_km where id = m.revenda_id;
+  return json_build_object('ok', true, 'raio_km', p_raio_km);
+end $$;
+
+-- Devolve tudo até o raio máximo; a tela filtra pelo raio (assim o dono vê o efeito antes de salvar)
+create or replace function public.solicitacoes_revenda(p_dias int default 7)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare m revenda_membros; r revendas; v_max numeric := 100; v json;
+begin
+  m := public._exigir_membro(array['dono','atendente']);
+  select * into r from revendas where id = m.revenda_id;
+
+  select coalesce(json_agg(x order by x.criado_em desc), '[]'::json) into v from (
+    select p.id as pedido_id, p.criado_em, coalesce(p.bairro, t.bairro) as bairro, coalesce(p.municipio, t.municipio) as municipio, p.quantidade, p.itens, round(d.km::numeric, 1) as distancia_km,
+           o.valor as minha_oferta_valor, o.tempo_estimado_min as minha_oferta_tempo,
+           (o.id is not null or coalesce(p.revenda_id = r.id, false)) as participei,
+           case
+             when p.revenda_id = r.id and p.status in ('oferta_escolhida','em_rota') then 'em_entrega'
+             when p.revenda_id = r.id and p.status = 'entregue' then 'entregue'
+             when p.status = 'cancelado' then 'cancelada'
+             when p.status = 'expirado' then 'expirada'
+             when p.status = 'aguardando_ofertas' and o.status = 'pendente' then 'aguardando_cliente'
+             when p.status = 'aguardando_ofertas' and o.id is not null then 'expirada'
+             when p.status = 'aguardando_ofertas' and d.km > p.raio_km then 'busca_perto'
+             when p.status = 'aguardando_ofertas' and p.ofertas_ate > now() then 'aberta'
+             when p.status = 'aguardando_ofertas' then 'encerrada'
+             when o.id is not null then 'nao_escolhida'
+             else 'outra'
+           end as situacao
+      from pedidos p
+      join tags t on t.id = p.tag_id
+      cross join lateral (select public.distancia_km(r.lat, r.lng, coalesce(p.lat, t.lat), coalesce(p.lng, t.lng)) as km) d
+      left join ofertas o on o.pedido_id = p.id and o.revenda_id = r.id
+     where p.criado_em >= ((public._hoje_brt() - (least(greatest(coalesce(p_dias, 7), 1), 90) - 1))::timestamp at time zone 'America/Sao_Paulo')
+       and ((d.km <= greatest(v_max, r.raio_km) and public._vende_tudo(r.tipos_botijao, p.itens)) or o.id is not null or p.revenda_id = r.id)
+     order by p.criado_em desc
+     limit 500
+  ) x;
+  return json_build_object('raio_km', r.raio_km, 'raio_maximo', v_max, 'itens', v);
+end $$;
+
+revoke execute on function public.definir_raio(numeric), public.solicitacoes_revenda(int) from public, anon, authenticated;
+grant execute on function public.definir_raio(numeric), public.solicitacoes_revenda(int) to authenticated;
+
+-- O dono troca o endereço da revenda. A posição no mapa vai junto, porque o raio é medido a partir dela.
+create or replace function public.definir_endereco_revenda(
+  p_endereco text, p_municipio text, p_regiao text, p_lat double precision, p_lng double precision)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros;
+begin
+  m := public._exigir_membro(array['dono']);
+  if coalesce(trim(p_endereco), '') = '' or coalesce(trim(p_municipio), '') = ''
+     or coalesce(p_regiao, '') not in ('BH','Itabira') then
+    raise exception 'dados_invalidos';
+  end if;
+  if p_lat is null or p_lng is null or p_lat not between -34 and 6 or p_lng not between -74 and -34 then
+    raise exception 'localizacao_obrigatoria';
+  end if;
+  update revendas set endereco = trim(p_endereco), municipio = trim(p_municipio), regiao = p_regiao, lat = p_lat, lng = p_lng
+   where id = m.revenda_id;
+  return json_build_object('ok', true);
+end $$;
+revoke execute on function public.definir_endereco_revenda(text, text, text, double precision, double precision) from public, anon, authenticated;
+grant execute on function public.definir_endereco_revenda(text, text, text, double precision, double precision) to authenticated;
+
+
+-- >>>>> 20261214001100_link_entregador.sql
+-- =====================================================================
+-- Butigás · 11 · Link da entrega para o entregador
+-- A revenda manda o link pelo WhatsApp e o entregador avança a entrega sem
+-- login: Saiu para entrega -> Chegou no local -> Confirmar (com o código do
+-- cliente). O token é próprio: não é o do cliente, e o código de entrega
+-- nunca sai por aqui. Terminada a entrega, o link não mostra mais os dados.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+
+-- Pedidos que já estavam em andamento ganham o link
+update public.pedidos set token_entregador = public._token_hex()
+ where token_entregador is null and status in ('oferta_escolhida','em_rota');
+
+create or replace function public._pedido_do_link(p_token text)
+returns uuid language sql stable security definer set search_path = public as $$
+  select id from pedidos where p_token ~ '^[0-9a-f]{32}$' and token_entregador = p_token
+$$;
+
+create or replace function public.entrega_por_link(p_token text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare p pedidos; t tags; v_rev text;
+begin
+  select * into p from pedidos where id = public._pedido_do_link(p_token);
+  if not found then return null; end if;
+  select nome into v_rev from revendas where id = p.revenda_id;
+  if p.status not in ('oferta_escolhida','em_rota') then
+    return json_build_object('status', p.status, 'revenda_nome', v_rev);
+  end if;
+  select * into t from tags where id = p.tag_id;
+  return json_build_object(
+    'status', p.status, 'revenda_nome', v_rev, 'quantidade', p.quantidade, 'itens', p.itens, 'valor', p.valor,
+    'nome_cliente', t.nome_cliente, 'telefone_cliente', t.telefone_cliente,
+    'endereco', t.endereco_completo, 'lat', t.lat, 'lng', t.lng,
+    'prazo_em', p.aceito_em + make_interval(mins => p.tempo_prometido_min),
+    'saiu_em', p.saiu_em, 'chegou_em', p.chegou_em, 'travado', p.travado_em is not null,
+    'servidor_agora', now());
+end $$;
+
+-- p_etapa: 'saiu' ou 'chegou'. Repetir a mesma etapa (toque duplo, sinal ruim) não dá erro.
+create or replace function public.avancar_entrega_link(p_token text, p_etapa text)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  perform public._avancar_entrega(public._pedido_do_link(p_token), p_etapa, null);
+  return public.entrega_por_link(p_token);
+end $$;
+
+create or replace function public.confirmar_entrega_link(p_token text, p_codigo text,
+  p_lat double precision default null, p_lng double precision default null)
+returns json language plpgsql security definer set search_path = public as $$
+begin
+  return public._confirmar_entrega(public._pedido_do_link(p_token), p_codigo, p_lat, p_lng, null);
+end $$;
+
+revoke execute on function
+  public._pedido_do_link(text), public.entrega_por_link(text),
+  public.avancar_entrega_link(text, text), public.confirmar_entrega_link(text, text, double precision, double precision)
+  from public, anon, authenticated;
+grant execute on function
+  public.entrega_por_link(text), public.avancar_entrega_link(text, text),
+  public.confirmar_entrega_link(text, text, double precision, double precision)
+  to anon, authenticated;
+
+
+-- >>>>> 20261214001200_tempo_real.sql
+-- =====================================================================
+-- Butigás · 12 · Telas em tempo real
+-- Cada mudança grava um "sinal" que diz só QUAL assunto mudou e PARA QUEM;
+-- nenhum dado do pedido, do cliente ou da revenda vai aqui. A tela recebe o
+-- sinal pelo Realtime e busca os dados de novo pelas funções de sempre.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create table if not exists public.sinais (
+  id         bigint generated always as identity primary key,
+  assunto    text not null,
+  user_id    uuid,                          -- cliente ou membro interessado
+  revenda_id uuid,                          -- revenda interessada
+  rede       boolean not null default false, -- interessa a todas as revendas (pedido aberto, escolhido ou encerrado)
+  criado_em  timestamptz not null default now()
+);
+
+alter table public.sinais enable row level security;
+drop policy if exists sinais_leitura on public.sinais;
+create policy sinais_leitura on public.sinais for select to authenticated
+  using (user_id = auth.uid()
+         or revenda_id = public._minha_revenda_id()
+         or (rede and public._minha_revenda_id() is not null)
+         or public.is_admin());
+revoke all on public.sinais from anon, authenticated;
+grant select on public.sinais to authenticated;
+
+-- Um sinal igual por transação: importar 1.000 empresas avisa a tela uma vez só
+create or replace function public._sinal(p_assunto text, p_user uuid, p_revenda uuid, p_rede boolean default false)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_chave text := '|' || concat_ws(':', p_assunto, coalesce(p_user::text, '-'), coalesce(p_revenda::text, '-'), p_rede) || '|';
+  v_feitos text := coalesce(current_setting('butigas.sinais', true), '');
+  v_id bigint;
+begin
+  if position(v_chave in v_feitos) > 0 then return; end if;
+  perform set_config('butigas.sinais', right(v_feitos, 8000) || v_chave, true);
+  insert into sinais (assunto, user_id, revenda_id, rede) values (p_assunto, p_user, p_revenda, p_rede) returning id into v_id;
+  if v_id % 200 = 0 then delete from sinais where criado_em < now() - interval '1 hour'; end if;
+end $$;
+
+-- Um erro aqui nunca derruba a operação: vira só um aviso no log
+create or replace function public._sinalizar() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n jsonb; a jsonb; v_user uuid; v_rev uuid;
+begin
+  if tg_op <> 'INSERT' then a := to_jsonb(old); end if;
+  if tg_op <> 'DELETE' then n := to_jsonb(new); else n := a; end if;
+  if tg_op = 'UPDATE' and n = a then return null; end if;
+  v_rev := nullif(case when tg_table_name = 'revendas' then n ->> 'id' else n ->> 'revenda_id' end, '')::uuid;
+
+  if tg_table_name = 'pedidos' then
+    select user_id into v_user from tags where id = (n ->> 'tag_id')::uuid;
+    perform public._sinal('pedidos', v_user, v_rev,
+      tg_op <> 'UPDATE' or (n ->> 'status', n ->> 'raio_km', n ->> 'ofertas_ate') is distinct from (a ->> 'status', a ->> 'raio_km', a ->> 'ofertas_ate'));
+  elsif tg_table_name = 'ofertas' then
+    select t.user_id into v_user from pedidos p join tags t on t.id = p.tag_id where p.id = (n ->> 'pedido_id')::uuid;
+    perform public._sinal('ofertas', v_user, v_rev, true);
+  elsif tg_table_name = 'tags' then
+    perform public._sinal('tags', (n ->> 'user_id')::uuid, null);
+    if a ->> 'user_id' is distinct from n ->> 'user_id' and a ->> 'user_id' is not null then
+      perform public._sinal('tags', (a ->> 'user_id')::uuid, null);
+    end if;
+  elsif tg_table_name in ('revenda_membros', 'acessos') then
+    perform public._sinal(tg_table_name, (n ->> 'user_id')::uuid, v_rev);
+  elsif tg_table_name = 'config' then
+    perform public._sinal('config', null, null, true);
+  else -- revendas, faturas e lancamentos: a revenda; prospects e otp_pendentes: só o admin
+    perform public._sinal(tg_table_name, null, case when tg_table_name in ('revendas', 'faturas', 'lancamentos') then v_rev end);
+  end if;
+  return null;
+exception when others then
+  raise warning 'sinal de tempo real falhou: %', sqlerrm;
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['pedidos', 'ofertas', 'tags', 'revendas', 'revenda_membros', 'acessos', 'faturas', 'lancamentos', 'prospects', 'otp_pendentes', 'config'] loop
+    execute format('drop trigger if exists sinalizar on public.%I', t);
+    execute format('create trigger sinalizar after insert or update or delete on public.%I for each row execute function public._sinalizar()', t);
+  end loop;
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sinais') then
+    alter publication supabase_realtime add table public.sinais;
+  end if;
+end $$;
+
+revoke execute on function public._sinal(text, uuid, uuid, boolean), public._sinalizar() from public, anon, authenticated;

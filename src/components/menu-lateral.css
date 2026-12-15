@@ -1,0 +1,53 @@
+/* Casca com menu lateral: fixo em telas largas, gaveta no celular */
+.casca { min-height: 100vh; --lateral: 240px; --topo-casca: 0px; }
+.casca-lateral {
+  position: fixed; top: 0; bottom: 0; left: 0; width: var(--lateral); z-index: 900;
+  background: #fff; border-right: 1px solid var(--borda);
+  display: flex; flex-direction: column; padding: 0.75rem 0.75rem calc(0.9rem + env(safe-area-inset-bottom)); gap: 1rem; overflow-y: auto;
+}
+.casca-marca { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 0.4rem; }
+.casca-lateral-acoes { margin-left: auto; display: inline-flex; }
+.casca .casca-fechar { display: none; }
+.casca-info { padding: 0.65rem 0.8rem; border-radius: 12px; background: var(--cinza-claro); font-size: 0.85rem; line-height: 1.35; color: var(--texto-suave); overflow-wrap: anywhere; }
+.casca-info strong { display: block; color: var(--texto); font-size: 0.95rem; }
+.casca-nav { display: flex; flex-direction: column; gap: 0.2rem; flex: 1; }
+.casca-nav a {
+  display: flex; align-items: center; gap: 0.7rem; min-height: 44px;
+  padding: 0.55rem 0.8rem; border-radius: 12px; font-weight: 600;
+  color: var(--texto-suave); text-decoration: none; font-size: 0.95rem;
+  transition: background var(--transicao), color var(--transicao);
+}
+.casca-nav a > span:not(.contador) { flex: 1; }
+.casca-nav a:hover { background: var(--cinza-claro); color: var(--texto); }
+.casca-nav a.active { background: var(--chama); color: #fff; box-shadow: 0 4px 12px rgba(16, 79, 162, 0.25); }
+.casca-nav a.active .contador { background: #fff; color: var(--chama); }
+.casca .contador { background: var(--vermelho); color: #fff; border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; font-weight: 800; text-decoration: none; }
+.casca .casca-sair { align-self: stretch; justify-content: flex-start; gap: 0.7rem; color: var(--texto-suave); font-weight: 600; }
+.casca > .casca-conteudo { margin-left: var(--lateral); width: auto; padding-bottom: 2rem; }
+.casca-topo {
+  position: sticky; top: 0; z-index: 500; height: 61px; display: none; align-items: center; gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.9); border-bottom: 1px solid var(--borda); padding: 0.45rem var(--pad-x);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.casca-topo-acoes { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.casca-topo .contador { padding: 0.1rem 0.55rem; }
+.casca-veu { display: none; }
+
+@media (min-width: 900px) {
+  .casca-topo-sempre { --topo-casca: 61px; }
+  .casca-topo-sempre > .casca-topo { display: flex; margin-left: var(--lateral); }
+  .casca .casca-abrir, .casca-topo-marca { display: none; }
+}
+@media (max-width: 899px) {
+  .casca { --topo-casca: 61px; }
+  .casca-topo { display: flex; padding: 0.45rem clamp(0.6rem, 3vw, 1.5rem); }
+  .casca-lateral-acoes { display: none; }
+  .casca-lateral {
+    width: min(280px, 82vw); z-index: 1100; border-radius: 0 22px 22px 0; box-shadow: var(--sombra-alta);
+    transform: translateX(-105%); visibility: hidden; transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0.25s;
+  }
+  .casca .casca-fechar { display: inline-flex; }
+  .menu-aberto .casca-lateral { transform: none; visibility: visible; }
+  .menu-aberto .casca-veu { display: block; position: fixed; inset: 0; z-index: 1050; background: rgba(11, 24, 46, 0.45); backdrop-filter: blur(3px); animation: fundoEntra 0.2s ease-out; }
+  .casca > .casca-conteudo { margin-left: 0; }
+}

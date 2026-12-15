@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarClock, ClipboardList, Cylinder, Flame, Truck, ChartColumn, Users, Wallet } from 'lucide-react';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import MenuLateral from '../../components/MenuLateral.jsx';
+import Sininho from '../../components/Sininho.jsx';
+import { useNotificacoes } from '../../lib/notificacoes.js';
+import { Carregando, Erro } from '../../components/Estados.jsx';
+import { supabase, rpc } from '../../lib/supabase.js';
+import { useAoVivo } from '../../lib/aoVivo.js';
+import { idDoAparelho } from '../../lib/aparelho.js';
+import { telefoneBonito } from '../../lib/formatar.js';
+import ConfirmarCadastro from './ConfirmarCadastro.jsx';
+import './empresa.css';
+
+const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
+const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro'];
+
+export default function EmpresaLayout() {
+  const sb = supabase('empresa');
+  const navegar = useNavigate();
+  const { pathname } = useLocation();
+  const [perfil, setPerfil] = useState(undefined);
+  const [convite, setConvite] = useState(null); // convidada no primeiro acesso: vira revenda sozinha
+  const [erro, setErro] = useState(null);
+  const [semSessao, setSemSessao] = useState(false);
+  const notif = useNotificacoes(sb, Boolean(perfil));
+
+  const registrou = useRef(false);
+
+  const recarregarPerfil = useCallback(async () => {
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { setSemSessao(true); return null; }
+      const p = await rpc(sb, 'meu_perfil_empresa');
+      setConvite(p ? null : await rpc(sb, 'meu_convite').catch(() => null));
+      setPerfil(p); setErro(null);
+      // Uma vez por abertura do app: o perfil também recarrega sozinho a cada mudança
+      if (p && !registrou.current) { registrou.current = true; rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {}); }
+      return p;
+    } catch (e) { setErro(e); return null; }
+  }, [sb]);
+
+  useEffect(() => {
+    recarregarPerfil();
+    // Sessão encerrada (membro desativado) leva para o login
+    const { data } = sb.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') setSemSessao(true); });
+    return () => data.subscription.unsubscribe();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Bloqueio, horários, raio, tipos, papel e entregas pendentes mudam na hora em todas as telas
+  useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'config'], recarregarPerfil, { ativo: perfil !== undefined && !convite && !semSessao });
+
+  async function sair() { await sb.auth.signOut(); navegar('/empresa/login', { replace: true }); }
+
+  if (semSessao) return <Navigate to="/empresa/login" replace />;
+  if (erro && perfil === undefined) return <div className="pagina"><Erro erro={erro} onTentar={recarregarPerfil} /></div>;
+  if (perfil === undefined) return <Carregando />;
+  if (perfil === null && convite) {
+    return <ConfirmarCadastro sb={sb} convite={convite} onConfirmado={recarregarPerfil} onSair={sair} />;
+  }
+  if (perfil === null) {
+    return (
+      <div className="pagina">
+        <div className="aviso aviso-erro">Este número não está ativo em nenhuma revenda. Fale com o dono da revenda ou com o Butigás.</div>
+        <button type="button" className="btn" onClick={sair}>Sair</button>
+      </div>
+    );
+  }
+
+  const dono = perfil.papel === 'dono';
+  const entregador = perfil.papel === 'entregador';
+  if (entregador && ['/empresa', '/empresa/solicitacoes'].includes(pathname)) return <Navigate to="/empresa/entregas" replace />;
+  if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
+
+  return (
+    <MenuLateral rotulo="Menu da revenda" onSair={sair} topoSempre
+      info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
+      topo={<Sininho n={notif} />}
+      itens={[
+        !entregador && { para: '/empresa', Icone: Flame, nome: 'Pedidos', exato: true },
+        !entregador && { para: '/empresa/solicitacoes', Icone: ClipboardList, nome: 'Solicitações' },
+        { para: '/empresa/entregas', Icone: Truck, nome: 'Entregas' },
+        dono && { para: '/empresa/botijoes', Icone: Cylinder, nome: 'Botijões' },
+        dono && { para: '/empresa/horarios', Icone: CalendarClock, nome: 'Horários' },
+        dono && { para: '/empresa/desempenho', Icone: ChartColumn, nome: 'Desempenho' },
+        dono && { para: '/empresa/membros', Icone: Users, nome: 'Membros' },
+        dono && { para: '/empresa/financeiro', Icone: Wallet, nome: 'Financeiro' },
+      ]}>
+        {perfil.revenda.bloqueada_financeiro && (
+          <div className="aviso aviso-erro">
+            Revenda bloqueada por pendência financeira: você não recebe pedidos novos, mas pode concluir as entregas aceitas.
+            {dono ? ' Veja o Financeiro para pagar.' : ' Avise o dono da revenda.'}
+          </div>
+        )}
+        <Outlet context={{ sb, perfil, recarregarPerfil }} />
+    </MenuLateral>
+  );
+}
