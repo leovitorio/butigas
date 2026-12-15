@@ -39,12 +39,12 @@ export default function PedidosAnteriores({ onFala, onRolar }) {
   if (erro && !lista) return <p className="assistente-aviso erro" role="alert">{mensagemErro(erro)}<button type="button" className="btn btn-peq mt" onClick={carregar}>Tentar de novo</button></p>;
   if (!lista) return <p className="fala pensando" aria-label="Jãozinho está procurando"><i /><i /><i /></p>;
   if (!lista.length) {
-    return <p className="fala">Ainda não achei pedidos neste aparelho. Eles ficam guardados no mesmo aparelho e navegador em que você pediu.</p>;
+    return <p className="fala">Ainda não encontrei pedidos neste aparelho. Eles ficam guardadinhos no mesmo aparelho e navegador em que você pediu. Que tal fazer o primeiro agora?</p>;
   }
   const abertos = lista.filter((p) => ABERTOS.includes(p.status)).length;
   return (
     <>
-      <p className="fala">{lista.length === 1 ? 'Achei 1 pedido' : `Achei ${lista.length} pedidos`} neste aparelho{abertos ? `, ${abertos === 1 ? '1 em andamento' : `${abertos} em andamento`}` : ''}:</p>
+      <p className="fala">{lista.length === 1 ? 'Prontinho! Achei 1 pedido' : `Prontinho! Achei ${lista.length} pedidos`} neste aparelho{abertos ? `, ${abertos === 1 ? '1 em andamento' : `${abertos} em andamento`}` : ''}:</p>
       <ul className="assistente-pedidos">
         {lista.map((p) => {
           const [rotulo, cor] = STATUS[p.status] || [p.status, ''];

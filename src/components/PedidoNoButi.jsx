@@ -41,12 +41,12 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
 
   if (erro) {
     return (
-      <div className="assistente-aviso erro" role="alert">{erro.message === 'tag_bloqueada' ? 'Seu cadastro está bloqueado. Fale com o suporte do Butigás.' : mensagemErro(erro)}
+      <div className="assistente-aviso erro" role="alert">{erro.message === 'tag_bloqueada' ? 'Sinto muito, mas o seu cadastro está bloqueado. Fale com o suporte do Butigás, que a gente te ajuda.' : mensagemErro(erro)}
         <button type="button" className="btn btn-peq mt" onClick={carregar}>Tentar de novo</button></div>
     );
   }
   if (!estado) return <p className="fala pensando" aria-label="Jãozinho está preparando"><i /><i /><i /></p>;
-  if (estado.status === 'bloqueada') return <p className="assistente-aviso erro">Seu cadastro está bloqueado. Fale com o suporte do Butigás.</p>;
+  if (estado.status === 'bloqueada') return <p className="assistente-aviso erro">Sinto muito, mas o seu cadastro está bloqueado. Fale com o suporte do Butigás, que a gente te ajuda.</p>;
   if (pedidoId) {
     return (
       <div className="assistente-tela">
@@ -57,7 +57,7 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
   }
   if (soAcompanhar) {
     return (
-      <p className="assistente-aviso">Você não tem pedido em andamento neste aparelho.
+      <p className="assistente-aviso">Por aqui não tem nenhum pedido em andamento neste aparelho. Quer que eu te ajude a pedir agora?
         <span className="linha mt">
           <button type="button" className="btn btn-peq" onClick={() => onFala?.('pedir')}>Pedir gás</button>
           <button type="button" className="btn btn-sec btn-peq" onClick={() => onFala?.('anteriores')}>Pedidos anteriores</button>

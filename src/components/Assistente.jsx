@@ -12,17 +12,17 @@ import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
 const ASSUNTOS = {
-  pedir: { pergunta: 'Quero pedir gás', resposta: 'Vamos lá! Eu fico com você daqui até o gás chegar: escolha o botijão, receba as ofertas e confirme a entrega.', acao: 'pedido', mais: [] },
-  acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Deixa eu ver aqui neste aparelho…', acao: 'acompanhar', mais: [] },
-  finalizar: { pergunta: 'Finalizar conversa com o Jãozinho', resposta: 'Foi um prazer ajudar! Quando precisar de gás, é só me chamar. Até mais!', acao: 'fim', mais: [] },
-  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Vou procurar os pedidos feitos neste aparelho…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'pagar'] },
-  verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Eu confiro! Digite o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
-  cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'É sem custo para entrar: você paga uma pequena comissão só pelo gás que entregar pelo app. Me diga o nome, a cidade e o WhatsApp. A equipe do Butigás cadastra e manda pelo WhatsApp o código para você entrar.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
-  entrar: { pergunta: 'Já tenho cadastro', resposta: 'Entre com o WhatsApp cadastrado e o código que recebeu. Sem código? Lá mesmo, toque em “Receber código”.', ir: ['/empresa/login', 'Entrar como revenda'], mais: ['verificar', 'pedir'] },
-  qual: { pergunta: 'Qual botijão escolher?', resposta: 'O de 13 kg (P13) é o comum na cozinha de casa. O de 8 kg serve para cozinhas pequenas, o de 5 kg para fogareiro e o de 45 kg para comércio e condomínio.', mais: ['pedir', 'pagar'] },
-  pagar: { pergunta: 'Como eu pago?', resposta: 'Direto para a revenda, na hora da entrega. O Butigás não cobra nada de você.', mais: ['pedir', 'demora', 'codigo'] },
-  demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada revenda informa o prazo estimado na oferta. Você compara e escolhe a que for melhor.', mais: ['pedir', 'pagar'] },
-  codigo: { pergunta: 'Para que serve o código?', resposta: 'São 4 números que provam que o gás chegou. Passe ao entregador só quando estiver com o botijão.', mais: ['acompanhar', 'pedir'] },
+  pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: qual botijão você precisa?', acao: 'pedido', mais: [] },
+  acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },
+  finalizar: { pergunta: 'Finalizar conversa com o Jãozinho', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozinho. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
+  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'pagar'] },
+  verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
+  cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome da revenda, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
+  entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como revenda'], mais: ['verificar', 'pedir'] },
+  qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios.', mais: ['pedir', 'pagar'] },
+  pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para a revenda, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
+  demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada revenda mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
+  codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
 const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar'];
 const CHAVE = 'butigas-buti-visto'; // o balão de boas-vindas aparece uma vez por visita
@@ -40,8 +40,10 @@ function conversaGuardada() {
     return { aberto: Boolean(c?.aberto), conversa: (c?.conversa || []).filter((id) => ASSUNTOS[id]) };
   } catch { return { aberto: false, conversa: [] }; }
 }
+// Bom dia, boa tarde ou boa noite, pela hora do aparelho
+const saudacao = () => { const h = new Date().getHours(); return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const telefoneOk = (t) => [10, 11].includes(soDigitos(t).length);
-const erroAmigavel = (e) => (/could not find the function/i.test(String(e?.message)) ? 'Não consegui consultar agora. Tente de novo mais tarde.' : mensagemErro(e));
+const erroAmigavel = (e) => (/could not find the function/i.test(String(e?.message)) ? 'Poxa, não consegui consultar agora. Me desculpe! Pode tentar de novo daqui a pouquinho?' : mensagemErro(e));
 
 // Jãozinho: assistente flutuante da apresentação
 export default function Assistente() {
@@ -106,7 +108,7 @@ export default function Assistente() {
       <>
         {balao && (
           <div className="assistente-balao">
-            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Jãozinho!</strong>Peça seu gás ou cadastre sua revenda comigo.</button>
+            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Jãozinho!</strong>Posso te ajudar a pedir seu gás?</button>
             <button type="button" className="btn-icone" aria-label="Dispensar a mensagem" onClick={dispensar}><X size={16} /></button>
           </div>
         )}
@@ -126,7 +128,7 @@ export default function Assistente() {
           <button type="button" className="btn-icone" aria-label="Fechar o assistente" onClick={fechar}><X size={22} /></button>
         </header>
         <div ref={rolagem} className="assistente-conversa" role="log" aria-live="polite">
-          <p className="fala">Oi! Eu sou o Jãozinho. Com o que posso ajudar?</p>
+          <p className="fala">{saudacao()}! Eu sou o Jãozinho, do Butigás. É um prazer te atender. Como posso ajudar?</p>
           {conversa.map((id, i) => {
             const a = ASSUNTOS[id];
             const ultima = i === conversa.length - 1;
@@ -177,7 +179,7 @@ function Verificar({ onMudou, onCadastrar }) {
   const [ocupado, setOcupado] = useState(false);
   async function conferir(e) {
     e.preventDefault();
-    if (!telefoneOk(tel)) { setRes({ erro: 'Digite o WhatsApp com DDD.' }); onMudou(); return; }
+    if (!telefoneOk(tel)) { setRes({ erro: 'Por favor, me passe o WhatsApp com DDD, assim: (31) 99999-9999.' }); onMudou(); return; }
     setOcupado(true);
     try { setRes(await rpc(supabase('cliente'), 'verificar_revenda', { p_telefone: soDigitos(tel) })); }
     catch (err) { setRes({ erro: erroAmigavel(err) }); } finally { setOcupado(false); onMudou(); }
@@ -188,11 +190,11 @@ function Verificar({ onMudou, onCadastrar }) {
       <button className="btn btn-bloco" disabled={ocupado}><Search size={18} />{ocupado ? 'Conferindo…' : 'Conferir'}</button>
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
       {res?.encontrada && (
-        <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já está no Butigás{res.ativa ? ' e recebendo pedidos.' : ', mas está desativada no momento. Fale com o Butigás.'}
+        <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás{res.ativa ? ' e está recebendo pedidos. Que bom ter vocês com a gente!' : ', mas está desativada no momento. Fale com a nossa equipe, que a gente resolve rapidinho.'}
           {res.ativa && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como revenda<ArrowRight size={17} /></Link>}</p>
       )}
       {res && res.encontrada === false && (
-        <p className="assistente-aviso">Ainda não achei uma revenda com esse número.
+        <p className="assistente-aviso">Ainda não encontrei uma revenda com esse número, mas dá para resolver agora mesmo!
           <button type="button" className="btn btn-peq mt" onClick={onCadastrar}>Quero cadastrar<ArrowRight size={17} /></button></p>
       )}
     </form>
@@ -207,7 +209,7 @@ function Cadastrar({ onMudou }) {
   const [ocupado, setOcupado] = useState(false);
   async function enviar(e) {
     e.preventDefault();
-    const falta = !nome.trim() ? 'Digite o nome da revenda.' : !cidade.trim() ? 'Digite a cidade.' : !telefoneOk(tel) ? 'Digite o WhatsApp com DDD.' : null;
+    const falta = !nome.trim() ? 'Por favor, me conta o nome da revenda.' : !cidade.trim() ? 'Em qual cidade fica a revenda?' : !telefoneOk(tel) ? 'Por favor, me passe o WhatsApp com DDD.' : null;
     if (falta) { setRes({ erro: falta }); onMudou(); return; }
     setOcupado(true);
     try {
@@ -218,9 +220,9 @@ function Cadastrar({ onMudou }) {
   if (res?.ok || res?.ja) {
     return (
       <p className="assistente-aviso ok" role="status">
-        {res.ja ? 'Esse número já é de uma revenda no Butigás. É só entrar com ele.'
-          : `Pronto! Recebemos o pedido de ${nome.trim()}. A equipe do Butigás vai cadastrar e mandar o código de acesso no WhatsApp ${tel}.`}
-        {res.fora && ' Por enquanto atendemos BH e Itabira: avisaremos quando chegarmos à sua cidade.'}
+        {res.ja ? 'Que ótimo, esse número já é de uma revenda do Butigás! É só entrar com ele.'
+          : `Prontinho, muito obrigado! Recebemos o pedido de ${nome.trim()}. Nossa equipe vai fazer o cadastro e mandar o código de acesso no WhatsApp ${tel}. Seja muito bem-vindo!`}
+        {res.fora && ' Por enquanto atendemos BH e Itabira, mas vamos te avisar com carinho quando chegarmos à sua cidade.'}
         {res.ja && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como revenda<ArrowRight size={17} /></Link>}
       </p>
     );
