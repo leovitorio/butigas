@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { useCarregandoNoAssistente, useCarregandoNoLugar } from '../lib/carregando.js';
 
 // Variação animada da logo Butigás: o botijão entra com um leve salto
 // e a chama acende e tremula. Usada na abertura do app e nos carregamentos.
@@ -28,6 +29,9 @@ export default function LogoAnimado({ tamanho = 72, texto = false, className = '
 
 // Modal de carregamento em tela inteira, por cima de tudo
 export function CarregandoTela({ texto = 'Carregando…' }) {
+  const local = useCarregandoNoLugar(); // dentro do Jãozinho: só na janela dele
+  useCarregandoNoAssistente(true, texto);
+  if (local) return null;
   return createPortal(
     <div className="carregando-tela" role="status" aria-live="polite" aria-busy="true">
       <div className="carregando-caixa">

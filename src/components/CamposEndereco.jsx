@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { mascaraCep, soDigitos } from '../lib/formatar.js';
 import { buscarCep } from '../lib/geo.js';
+import { useCarregandoNoAssistente } from '../lib/carregando.js';
 import { lerEndereco, separarNumero, simples } from '../lib/endereco.js';
 
 /**
@@ -17,6 +18,7 @@ export default function CamposEndereco({ valor, onMudar, cidadeFixa, colar, comC
   const [aviso, setAviso] = useState(null);
   const busca = useRef(0); // só a última busca vale
   const numero = useRef(null);
+  useCarregandoNoAssistente(buscando, 'Buscando o CEP…');
 
   const campo = (k) => (e) => { const v = e.target.value; onMudar((x) => ({ ...x, [k]: v })); };
 

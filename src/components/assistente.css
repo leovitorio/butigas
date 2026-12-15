@@ -175,3 +175,11 @@
 /* Finalizar conversa: sempre por último na conversa */
 .assistente-finalizar { display: block; margin: 0.6rem auto 0.2rem; min-height: 40px; padding: 0.35rem 1rem; border: none; border-radius: 99px; background: none; font: inherit; font-size: 0.86rem; font-weight: 700; color: var(--texto-suave); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .assistente-finalizar:hover { color: var(--vermelho); background: var(--vermelho-claro); }
+
+/* Carregamento e modais do Jãozinho ficam só dentro da janela dele */
+/* (no celular a janela já é fixa e serve de moldura) */
+@media (min-width: 600px) and (min-height: 421px) { .assistente-painel { position: relative; } }
+.assistente-carregando { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: rgba(245, 247, 250, 0.82); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); border-radius: inherit; animation: fundoEntra 0.2s ease-out; }
+.assistente-carregando .carregando-caixa { max-width: 100%; padding: 1.2rem 1.6rem; text-align: center; }
+.assistente-painel .modal-fundo { position: absolute; z-index: 30; border-radius: inherit; }
+.assistente-painel .modal { max-height: calc(100% - 1rem); overflow-y: auto; }

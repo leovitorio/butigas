@@ -4,6 +4,7 @@ import { useAoVivo } from '../lib/aoVivo.js';
 import { botijoes } from '../lib/botijoes.js';
 import { dataHora, moeda } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
+import { Carregando } from './Estados.jsx';
 
 const ABERTOS = ['aguardando_ofertas', 'oferta_escolhida', 'em_rota'];
 const STATUS = {
@@ -37,7 +38,7 @@ export default function PedidosAnteriores({ onFala, onRolar }) {
   useEffect(() => { onRolar?.(); }, [lista, erro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (erro && !lista) return <p className="assistente-aviso erro" role="alert">{mensagemErro(erro)}<button type="button" className="btn btn-peq mt" onClick={carregar}>Tentar de novo</button></p>;
-  if (!lista) return <p className="fala pensando" aria-label="Jãozinho está procurando"><i /><i /><i /></p>;
+  if (!lista) return <Carregando texto="Procurando seus pedidos…" />;
   if (!lista.length) {
     return <p className="fala">Ainda não encontrei pedidos neste aparelho. Eles ficam guardadinhos no mesmo aparelho e navegador em que você pediu. Que tal fazer o primeiro agora?</p>;
   }

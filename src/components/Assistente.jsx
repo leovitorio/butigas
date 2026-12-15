@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MessageCircle, RotateCcw, Search, Send, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
@@ -8,6 +8,8 @@ import { supabase, rpc } from '../lib/supabase.js';
 import { mascaraTelefone, soDigitos } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
 import { acharCidade } from '../lib/endereco.js';
+import LogoAnimado from './LogoAnimado.jsx';
+import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.js';
 import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
@@ -65,6 +67,21 @@ export default function Assistente() {
     return () => clearInterval(t);
   }, []);
   const [pensando, setPensando] = useState(false);
+  // Buscas do Jãozinho: o carregamento cobre só a janela dele, e espera tudo assentar para sair
+  const [buscas, setBuscas] = useState([]);
+  const [segurando, setSegurando] = useState(false);
+  const seq = useRef(0);
+  const registrarBusca = useCallback((texto) => {
+    const id = ++seq.current;
+    setBuscas((l) => [...l, { id, texto }]);
+    return () => setBuscas((l) => l.filter((x) => x.id !== id));
+  }, []);
+  useEffect(() => {
+    if (buscas.length) { setSegurando(true); return undefined; }
+    const t = setTimeout(() => setSegurando(false), 300);
+    return () => clearTimeout(t);
+  }, [buscas.length]);
+  const buscando = buscas.length > 0 || segurando;
   const botao = useRef(null);
   const painel = useRef(null);
   const rolagem = useRef(null);
@@ -127,7 +144,8 @@ export default function Assistente() {
           {conversa.length > 0 && <button type="button" className="btn-icone" aria-label="Recomeçar a conversa" onClick={() => { setConversa([]); setPensando(false); painel.current?.focus(); }}><RotateCcw size={19} /></button>}
           <button type="button" className="btn-icone" aria-label="Fechar o assistente" onClick={fechar}><X size={22} /></button>
         </header>
-        <div ref={rolagem} className="assistente-conversa" role="log" aria-live="polite">
+        <CarregandoNoLugar.Provider value={registrarBusca}>
+        <div ref={rolagem} className="assistente-conversa" role="log" aria-live="polite" aria-busy={buscando}>
           <p className="fala">{saudacao()}! Eu sou o Jãozinho, do Butigás. É um prazer te atender. Como posso ajudar?</p>
           {conversa.map((id, i) => {
             const a = ASSUNTOS[id];
@@ -159,6 +177,12 @@ export default function Assistente() {
             <button type="button" className="assistente-finalizar" onClick={() => perguntar('finalizar')}>Finalizar conversa com o Jãozinho</button>
           )}
         </div>
+        </CarregandoNoLugar.Provider>
+        {buscando && (
+          <div className="assistente-carregando" role="status" aria-live="polite">
+            <div className="carregando-caixa"><LogoAnimado tamanho={56} /><span>{buscas.at(-1)?.texto || 'Só um instantinho…'}</span></div>
+          </div>
+        )}
       </section>
       ) : null}
     </div>
@@ -177,6 +201,7 @@ function Verificar({ onMudou, onCadastrar }) {
   const [tel, setTel] = useState('');
   const [res, setRes] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  useCarregandoNoAssistente(ocupado, 'Conferindo a revenda…');
   async function conferir(e) {
     e.preventDefault();
     if (!telefoneOk(tel)) { setRes({ erro: 'Por favor, me passe o WhatsApp com DDD, assim: (31) 99999-9999.' }); onMudou(); return; }
@@ -207,6 +232,7 @@ function Cadastrar({ onMudou }) {
   const [tel, setTel] = useState('');
   const [res, setRes] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  useCarregandoNoAssistente(ocupado, 'Enviando o seu pedido de cadastro…');
   async function enviar(e) {
     e.preventDefault();
     const falta = !nome.trim() ? 'Por favor, me conta o nome da revenda.' : !cidade.trim() ? 'Em qual cidade fica a revenda?' : !telefoneOk(tel) ? 'Por favor, me passe o WhatsApp com DDD.' : null;

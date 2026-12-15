@@ -6,6 +6,7 @@ import Botijao from '../../components/Botijao.jsx';
 import TiposBotijao from '../../components/TiposBotijao.jsx';
 import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { rpc } from '../../lib/supabase.js';
+import { useCarregandoNoAssistente } from '../../lib/carregando.js';
 import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar } from '../../lib/botijoes.js';
 import { mascaraCep, soDigitos } from '../../lib/formatar.js';
 import { acharNoMapa, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
@@ -44,6 +45,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [localizando, setLocalizando] = useState(false);
+  useCarregandoNoAssistente(ocupado || localizando, localizando ? 'Buscando sua localização…' : (loc.state?.etapa || 0) >= RESUMO ? 'Enviando seu pedido…' : 'Conferindo o endereço…');
   const [alcancada, setAlcancada] = useState(() => (loc.state?.itens ? 2 : 0)); // etapa mais adiantada já liberada
   const titulo = useRef(null);
   // Última posição achada, com o endereço a que ela pertence

@@ -3,11 +3,11 @@ import { mensagemErro } from '../lib/erros.js';
 import { useCarregando, useCarregandoNoLugar } from '../lib/carregando.js';
 
 // Avisa o carregamento único do app (CarregandoGlobal) enquanto estiver na tela.
-// Dentro do Jãozinho, mostra os pontinhos na própria conversa.
+// Dentro do Jãozinho, o carregamento aparece só na janela dele.
 export function Carregando({ texto = 'Carregando…' }) {
   const noLugar = useCarregandoNoLugar();
-  useCarregando(!noLugar, texto);
-  if (noLugar) return <p className="fala pensando" aria-label={texto}><i /><i /><i /></p>;
+  useCarregando(true, texto);
+  if (noLugar) return null;
   return <div className="carregando-lugar" aria-hidden="true" />;
 }
 

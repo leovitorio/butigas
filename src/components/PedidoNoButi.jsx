@@ -3,9 +3,9 @@ import { supabase, rpc } from '../lib/supabase.js';
 import { useAoVivo } from '../lib/aoVivo.js';
 import { idDoAparelho } from '../lib/aparelho.js';
 import { mensagemErro } from '../lib/erros.js';
+import { Carregando } from './Estados.jsx';
 import FazerPedido from '../pages/cliente/FazerPedido.jsx';
 import PedidoEmAndamento from '../pages/cliente/PedidoEmAndamento.jsx';
-import { CarregandoNoLugar } from '../lib/carregando.js';
 import '../pages/cliente/cliente.css';
 
 /**
@@ -46,15 +46,13 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
         <button type="button" className="btn btn-peq mt" onClick={carregar}>Tentar de novo</button></div>
     );
   }
-  if (!estado) return <p className="fala pensando" aria-label="Jãozinho está preparando"><i /><i /><i /></p>;
+  if (!estado) return <Carregando texto="Preparando tudo para você…" />;
   if (estado.status === 'bloqueada') return <p className="assistente-aviso erro">Sinto muito, mas o seu cadastro está bloqueado. Fale com o suporte do Butigás, que a gente te ajuda.</p>;
   if (pedidoId) {
     return (
       <div className="assistente-tela">
-        <CarregandoNoLugar.Provider value>
         <PedidoEmAndamento sb={sb} pedidoId={pedidoId} codigo={codigo}
           onNovoPedido={(id) => setPedidoId(id)} onFim={() => { setPedidoId(null); if (soAcompanhar) onFala?.('pedir'); else carregar(); }} />
-        </CarregandoNoLugar.Provider>
       </div>
     );
   }
@@ -70,10 +68,8 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
   }
   return (
     <div className="assistente-tela">
-      <CarregandoNoLugar.Provider value>
       <FazerPedido sb={sb} codigo={codigo} sugestao={estado.sugestao} aoMudarEtapa={onRolar}
         onCriado={(id) => { setPedidoId(id); return carregar(); }} />
-      </CarregandoNoLugar.Provider>
     </div>
   );
 }
