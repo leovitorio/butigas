@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Selecao from '../../components/Selecao.jsx';
-import { FlaskConical, KeyRound, Pencil, Power, PowerOff, Store, Trash2 } from 'lucide-react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { FlaskConical, KeyRound, Pencil, Plus, Power, PowerOff, Store, Trash2 } from 'lucide-react';
+import { useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import Modal from '../../components/Modal.jsx';
 import { CampoTelefone } from '../../components/Campos.jsx';
@@ -9,7 +9,8 @@ import { rpc } from '../../lib/supabase.js';
 import { useAoVivo, useRascunho } from '../../lib/aoVivo.js';
 import { cnpjBonito, moeda, soDigitos, telefoneBonito, telefoneE164 } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { abrirWhatsAppCom, mensagemCodigo } from './prospects-comum.js';
+import { abrirWhatsAppCom, mensagemCodigo } from './mensagens.js';
+import NovaRevenda from './NovaRevenda.jsx';
 import RevendaTeste, { erroRevenda } from './RevendaTeste.jsx';
 
 const PAPEIS = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
@@ -21,6 +22,7 @@ export default function Revendas() {
   const [msg, setMsg] = useState(null);
   const [editando, setEditando] = useState(null);
   const [excluindo, setExcluindo] = useState(null);
+  const [criando, setCriando] = useState(false);
   const [criandoTeste, setCriandoTeste] = useState(false);
 
   async function carregar() {
@@ -57,13 +59,13 @@ export default function Revendas() {
       <div className="linha-entre cabecalho-pagina">
         <h1>Revendas</h1>
         <div className="acoes-linha">
-          <button type="button" className="btn btn-peq" onClick={() => { setMsg(null); setCriandoTeste(true); }}><FlaskConical size={18} />Nova revenda de teste</button>
-          <Link to="/admin/prospeccao" className="btn btn-sec btn-peq">Cadastrar a partir de um prospect</Link>
+          <button type="button" className="btn btn-peq" onClick={() => { setMsg(null); setCriando(true); }}><Plus size={18} />Nova revenda</button>
+          <button type="button" className="btn btn-sec btn-peq" onClick={() => { setMsg(null); setCriandoTeste(true); }}><FlaskConical size={18} />Nova revenda de teste</button>
         </div>
       </div>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       {lista.length === 0 ? (
-        <Vazio icone={Store} titulo="Nenhuma revenda cadastrada">Converta um prospect visitado em revenda na tela de Prospecção ou crie uma revenda de teste.</Vazio>
+        <Vazio icone={Store} titulo="Nenhuma revenda cadastrada">Clique em “Nova revenda” e informe o nome, o endereço e o WhatsApp dela.</Vazio>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
@@ -81,7 +83,7 @@ export default function Revendas() {
                   </td>
                   <td>{Number(r.raio_km)} km<br /><small>{moeda(r.limite_credito)}</small></td>
                   <td>{r.total_entregas} entregas{r.total_entregas >= 10 && <><br /><small>mediana {r.mediana_min} min · {r.pontualidade_pct}% no prazo</small></>}</td>
-                  <td><small>Não faturado {moeda(r.nao_faturado)}<br />Em aberto {moeda(r.em_aberto)}</small></td>
+                  <td><small>Em aberto {moeda(r.nao_faturado)}<br />A receber {moeda(r.em_aberto)}</small></td>
                   <td>
                     {r.membros.map((m) => (
                       <div key={m.id} className={m.ativo ? '' : 'velho'}><small>{PAPEIS[m.papel]}: {telefoneBonito(m.telefone)}{m.nome ? ` (${m.nome})` : ''}</small></div>
@@ -102,9 +104,13 @@ export default function Revendas() {
         </div>
       )}
       {editando && <EditarRevenda sb={sb} revenda={lista.find((x) => x.id === editando.id) || editando} onFechar={() => setEditando(null)} onSalvo={() => { carregar(); }} />}
+      {criando && (
+        <NovaRevenda sb={sb} onFechar={() => setCriando(false)}
+                     onCriada={(nome) => { setCriando(false); setMsg({ tipo: 'ok', texto: `${nome} cadastrada e ativa. Clique no ícone da chave para enviar o código de acesso.` }); carregar(); }} />
+      )}
       {criandoTeste && (
         <RevendaTeste sb={sb} onFechar={() => setCriandoTeste(false)}
-                      onCriada={(nome) => { setCriandoTeste(false); setMsg({ tipo: 'ok', texto: `${nome} criada. Para entrar, clique no lápis e em “Enviar código”.` }); carregar(); }} />
+                      onCriada={(nome) => { setCriandoTeste(false); setMsg({ tipo: 'ok', texto: `${nome} criada. Para entrar, clique no ícone da chave e envie o código.` }); carregar(); }} />
       )}
       {excluindo && (
         <ExcluirRevenda sb={sb} revenda={excluindo} onFechar={() => setExcluindo(null)}

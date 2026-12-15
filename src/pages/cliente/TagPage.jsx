@@ -45,11 +45,11 @@ export default function TagPage() {
   let conteudo;
   if (erro && !estado) conteudo = <Erro erro={erro} onTentar={carregar} />;
   else if (!estado) conteudo = <Carregando />;
-  else if (!estado.existe) conteudo = <Vazio icone={QrCode} titulo="Ímã não encontrado">Confira se o QR code está inteiro e tente de novo.</Vazio>;
-  else if (estado.status === 'bloqueada') conteudo = <Vazio icone={Ban} titulo="Este ímã está bloqueado">Fale com o suporte do Butigás.</Vazio>;
+  else if (!estado.existe) conteudo = <Vazio icone={QrCode} titulo="Endereço não encontrado">Confira o link ou comece um pedido novo em Pedir gás.</Vazio>;
+  else if (estado.status === 'bloqueada') conteudo = <Vazio icone={Ban} titulo="Seu cadastro está bloqueado">Fale com o suporte do Butigás.</Vazio>;
   else if (estado.status === 'livre') conteudo = fazerPedido();
   else if (!estado.minha) conteudo = (
-    <Vazio icone={QrCode} titulo="Este ímã foi ativado em outro aparelho">
+    <Vazio icone={QrCode} titulo="Este endereço foi cadastrado em outro aparelho">
       <p>Para pedir por aqui, informe seu nome e endereço. É só na primeira vez.</p>
       <Link className="btn btn-gigante" to="/pedir"><Flame />Pedir gás neste aparelho</Link>
     </Vazio>

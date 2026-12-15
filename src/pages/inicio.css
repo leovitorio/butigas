@@ -1,0 +1,134 @@
+/* Página de apresentação */
+.inicio { overflow-x: clip; padding-bottom: 0; }
+
+/* Abertura: ocupa a largura toda, colada no cabeçalho */
+.ini-heroi {
+  position: relative; isolation: isolate; overflow: hidden; color: #fff;
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 1.5rem;
+  margin: calc(-1 * var(--pad-y)) calc(-1 * var(--pad-x)) 0;
+  padding: clamp(2rem, 6vw, 5rem) var(--pad-x) clamp(4.2rem, 8vw, 6.5rem);
+  background:
+    radial-gradient(60% 90% at 85% 15%, #3b8cf2 0%, transparent 60%),
+    radial-gradient(70% 90% at 0% 100%, #0a2f63 0%, transparent 65%),
+    linear-gradient(135deg, var(--chama) 0%, var(--chama-escura) 100%);
+}
+/* Malha de pontos bem leve no fundo */
+.ini-heroi::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.4px) 0 0 / 26px 26px;
+  mask-image: linear-gradient(to left, #000, transparent 75%); -webkit-mask-image: linear-gradient(to left, #000, transparent 75%);
+}
+.ini-heroi h1 { font-size: clamp(2.1rem, 1.3rem + 3.6vw, 4.3rem); line-height: 1.06; letter-spacing: -0.045em; max-width: 14ch; margin-bottom: 0.45em; text-wrap: balance; }
+.ini-heroi h1 span { display: block; font-size: 1.28em; }
+.ini-heroi-texto > p { max-width: 46ch; margin: 0; font-size: clamp(1.05rem, 1rem + 0.4vw, 1.3rem); color: rgba(255, 255, 255, 0.88); }
+.ini-vidro.btn-gigante { background: rgba(255, 255, 255, 0.12); color: #fff; border: 1.5px solid rgba(255, 255, 255, 0.45); box-shadow: none; }
+.ini-vidro.btn-gigante:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+@media (min-width: 900px) { .ini-heroi { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+
+/* Ilustração */
+.ini-cena { position: relative; display: grid; place-items: center; height: clamp(320px, 38vw, 500px); width: 100%; max-width: 640px; justify-self: center; }
+.ini-onda { position: absolute; left: 50%; top: 50%; width: 460px; aspect-ratio: 1; margin: -230px 0 0 -230px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.6); opacity: 0; animation: ini-onda 5.4s linear infinite; }
+.ini-onda:nth-child(2) { animation-delay: -1.8s; }
+.ini-onda:nth-child(3) { animation-delay: -3.6s; }
+@keyframes ini-onda { 0% { transform: scale(0.4); opacity: 0.75; } 100% { transform: scale(1.25); opacity: 0; } }
+.ini-disco { display: grid; place-items: center; place-content: center; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff 0%, #dfeafa 100%); box-shadow: 0 30px 70px rgba(4, 20, 48, 0.45), 0 0 0 14px rgba(255, 255, 255, 0.12); }
+.ini-disco .botijao { max-width: none; translate: 0 -20%; animation: ini-boiar 5s ease-in-out infinite; }
+@keyframes ini-boiar { 50% { transform: translateY(-7px); } }
+.ini-ponto { position: absolute; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fff; color: var(--chama); box-shadow: 0 8px 22px rgba(4, 20, 48, 0.35); animation: ini-acende 5.4s ease-in-out infinite; }
+.ini-ponto.a { left: 13%; top: 48%; }
+.ini-ponto.b { right: 20%; top: 8%; animation-delay: 0.8s; }
+.ini-ponto.c { right: 12%; bottom: 10%; animation-delay: 1.6s; }
+@keyframes ini-acende { 0%, 55%, 100% { transform: scale(1); } 25% { transform: scale(1.16); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.2), 0 8px 22px rgba(4, 20, 48, 0.35); } }
+.ini-flutua {
+  position: absolute; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.95rem 0.6rem 0.65rem; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96); color: var(--texto-suave); font-size: 0.8rem; line-height: 1.25; white-space: nowrap;
+  box-shadow: 0 14px 36px rgba(4, 20, 48, 0.32); animation: ini-boiar 6s ease-in-out infinite;
+}
+.ini-flutua b { display: block; color: var(--texto); font-size: 0.92rem; }
+.ini-flutua svg { box-sizing: content-box; padding: 8px; border-radius: 11px; color: var(--chama); background: var(--chama-clara); }
+.ini-flutua.um { left: 0; top: 8%; }
+.ini-flutua.dois { right: 0; top: 42%; animation-delay: -2s; }
+.ini-flutua.tres { left: 4%; bottom: 4%; animation-delay: -4s; }
+.ini-flutua.tres svg { color: var(--verde); background: var(--verde-claro); }
+@media (max-width: 599px) {
+  .ini-disco { width: 200px; height: 200px; } .ini-disco .botijao { height: 215px; }
+  .ini-ponto.a { left: 3%; } .ini-ponto.c { display: none; }
+  .ini-flutua.dois { top: 66%; } .ini-flutua.tres { bottom: -3%; }
+  .ini-flutua { font-size: 0.74rem; padding: 0.45rem 0.7rem 0.45rem 0.5rem; } .ini-flutua b { font-size: 0.84rem; }
+  .ini-flutua svg { padding: 6px; }
+}
+
+/* Faixa de vantagens, por cima do fim da abertura */
+.ini-vantagens {
+  position: relative; z-index: 1; list-style: none; margin: clamp(-3.4rem, -4vw, -2.6rem) 0 0; padding: 0.5rem;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #fff; border-radius: 22px; box-shadow: var(--sombra-alta);
+}
+.ini-vantagens li { display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem; font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
+.ini-vantagens svg { color: var(--chama); }
+@media (min-width: 900px) { .ini-vantagens { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ini-vantagens li { justify-content: center; padding: 1.1rem 0.8rem; font-size: 1.02rem; } }
+@media (max-width: 599px) { .ini-vantagens li { font-size: 0.86rem; padding: 0.7rem 0.5rem; } }
+
+.ini-secao { margin-top: clamp(2.6rem, 6vw, 5rem); }
+.ini-secao > h2 { font-size: clamp(1.55rem, 1.2rem + 1.6vw, 2.5rem); letter-spacing: -0.035em; margin-bottom: 0.25em; text-wrap: balance; }
+.ini-secao > p { margin: 0; font-size: 1.05rem; }
+
+/* Botijões */
+.ini-tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.7rem, 1.6vw, 1.2rem); margin-top: 1.3rem; }
+@media (min-width: 800px) { .ini-tipos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ini-tipo {
+  position: relative; display: flex; flex-direction: column; align-items: center; padding: 2.2rem 0.7rem 1rem; text-align: center; text-decoration: none; color: var(--texto);
+  background: linear-gradient(180deg, var(--chama-clara) 0%, #fff 62%); border: 1px solid var(--borda); border-radius: 24px;
+  transition: transform var(--transicao), box-shadow var(--transicao), border-color var(--transicao);
+}
+.ini-tipo:hover { color: var(--texto); border-color: #b5cbe9; box-shadow: var(--sombra-alta); transform: translateY(-4px); }
+.ini-tipo .botijao { transition: transform var(--transicao); }
+.ini-tipo:hover .botijao { transform: scale(1.05); }
+.ini-tipo strong { margin-top: 0.7rem; font-size: 1.35rem; letter-spacing: -0.02em; }
+.ini-tipo small { min-height: 2.6em; margin-bottom: 0.6rem; line-height: 1.3; }
+.ini-tipo-ir { display: inline-flex; align-items: center; gap: 0.35rem; margin-top: auto; padding: 0.4rem 1rem; border-radius: 99px; font-weight: 800; font-size: 0.92rem; color: var(--chama); background: var(--chama-clara); transition: background var(--transicao), color var(--transicao); }
+.ini-tipo:hover .ini-tipo-ir { color: #fff; background: var(--chama); }
+.ini-tipo-comum { position: absolute; top: 0.8rem; padding: 0.15rem 0.7rem; border-radius: 99px; font-size: 0.76rem; font-weight: 800; color: #fff; background: var(--chama); }
+
+/* Passos em sequência, ligados por uma linha */
+.ini-passos { list-style: none; margin: 1.4rem 0 0; padding: 0; }
+.ini-passos li { position: relative; display: flex; align-items: flex-start; gap: clamp(0.9rem, 2vw, 1.6rem); padding-bottom: 1.8rem; }
+.ini-passos li:not(:last-child)::before { content: ''; position: absolute; left: 27px; top: 56px; bottom: 0; width: 2px; background: linear-gradient(var(--chama-media), #c9daf1); }
+.ini-passos li:last-child { padding-bottom: 0; }
+.ini-passo-icone { position: relative; display: grid; place-items: center; flex: 0 0 56px; height: 56px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, var(--chama-media), var(--chama-escura)); box-shadow: 0 10px 24px rgba(16, 79, 162, 0.3); }
+.ini-passos h3 { margin: 0.25rem 0 0.15rem; font-size: clamp(1.12rem, 1rem + 0.5vw, 1.4rem); }
+.ini-passos p { margin: 0; color: var(--texto-suave); max-width: 62ch; }
+
+/* Dúvidas */
+.ini-duvidas { margin-top: 1.1rem; background: #fff; border: 1px solid var(--borda); border-radius: 24px; overflow: hidden; }
+.ini-duvida + .ini-duvida { border-top: 1px solid var(--borda); }
+.ini-duvida h3 { margin: 0; }
+.ini-duvida button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 64px; padding: 0.8rem clamp(1rem, 2.5vw, 1.6rem); border: none; background: none; font: inherit; font-weight: 700; font-size: 1.05rem; text-align: left; color: var(--texto); cursor: pointer; }
+.ini-duvida button:hover { background: var(--fundo); }
+.ini-duvida button:focus-visible { outline-offset: -4px; }
+.ini-duvida button svg { color: var(--chama); transition: transform var(--transicao); }
+.ini-duvida.aberta button svg { transform: rotate(180deg); }
+.ini-resposta { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms ease; }
+.ini-duvida.aberta .ini-resposta { grid-template-rows: 1fr; }
+.ini-resposta p { overflow: hidden; margin: 0; padding: 0 clamp(1rem, 2.5vw, 1.6rem); color: var(--texto-suave); max-width: 75ch; }
+.ini-duvida.aberta .ini-resposta p { padding-bottom: 1.1rem; }
+
+/* Chamada para revendas */
+.ini-revenda {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 1.2rem; margin-top: clamp(2.6rem, 6vw, 5rem); padding: clamp(1.5rem, 4vw, 3rem); color: #fff; border-radius: 28px;
+  background: radial-gradient(80% 160% at 100% 0%, #2a78db 0%, transparent 60%), var(--chama-escura);
+}
+.ini-revenda > div { flex: 1 1 260px; }
+.ini-revenda h2 { margin: 0 0 0.2rem; font-size: clamp(1.4rem, 1.1rem + 1.3vw, 2.1rem); }
+.ini-revenda p { margin: 0; color: rgba(255, 255, 255, 0.85); }
+.ini-revenda-icone { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: rgba(255, 255, 255, 0.14); }
+@media (max-width: 599px) { .ini-revenda .btn.btn-gigante { width: 100%; padding: 0 0.8rem; font-size: 1.08rem; } }
+.ini-rodape { padding: 1.8rem 0; text-align: center; font-size: 0.9rem; color: var(--texto-suave); }
+
+/* As seções surgem ao rolar, onde o navegador permite; nos outros, já aparecem prontas */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .ini-tipo, .ini-passos li, .ini-revenda { animation: ini-surge linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+    @keyframes ini-surge { from { opacity: 0; translate: 0 36px; } }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .ini-onda, .ini-disco .botijao, .ini-flutua, .ini-ponto { animation: none; } .ini-onda { opacity: 0.25; } }

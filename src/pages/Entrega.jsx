@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, CircleCheck, Map, MapPinCheck, Phone, SearchX, Truck } from 'lucide-react';
+import { Ban, ChevronLeft, CircleCheck, Map, MapPinCheck, Phone, SearchX, Truck } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import Marca from '../components/Marca.jsx';
 import FormCodigoEntrega from '../components/FormCodigoEntrega.jsx';
@@ -23,9 +23,11 @@ export default function Entrega() {
   const [erroAcao, setErroAcao] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [gps, setGps] = useState(null);
+  const [direto, setDireto] = useState(false); // vai ao código sem marcar as etapas
   const agora = useRelogio(d?.servidor_agora);
   const aberta = ABERTA.includes(d?.status);
   const chegou = Boolean(d?.chegou_em);
+  const pedeCodigo = chegou || direto;
 
   const carregar = useCallback(async () => {
     try { setD(await rpc(sb, 'entrega_por_link', { p_token: token })); setErro(null); } catch (e) { setErro(e); }
@@ -33,8 +35,8 @@ export default function Entrega() {
   useIntervalo(carregar, visivel && (d === undefined || aberta) ? 4000 : null, true);
   // Na porta do cliente, já busca a localização que acompanha a confirmação
   useEffect(() => {
-    if (aberta && chegou) minhaLocalizacao({ timeout: 15000 }).then(setGps).catch(() => setGps(false));
-  }, [aberta, chegou]);
+    if (aberta && pedeCodigo) minhaLocalizacao({ timeout: 15000 }).then(setGps).catch(() => setGps(false));
+  }, [aberta, pedeCodigo]);
 
   async function avancar(etapa) {
     setOcupado(true); setErroAcao(null);
@@ -73,9 +75,16 @@ export default function Entrega() {
             })}
           </ol>
           {erroAcao && <Erro erro={erroAcao} />}
-          {etapa === 1 && <button type="button" className="btn btn-bloco btn-gigante" disabled={ocupado} onClick={() => avancar('saiu')}><Truck />{ocupado ? 'Salvando…' : 'Saiu para entrega'}</button>}
-          {etapa === 2 && <button type="button" className="btn btn-bloco btn-gigante" disabled={ocupado} onClick={() => avancar('chegou')}><MapPinCheck />{ocupado ? 'Salvando…' : 'Chegou no local'}</button>}
-          {etapa === 3 && <FormCodigoEntrega travado={d.travado} gps={gps} confirmar={confirmar} onEntregue={carregar} />}
+          {!pedeCodigo && etapa === 1 && <button type="button" className="btn btn-bloco btn-gigante" disabled={ocupado} onClick={() => avancar('saiu')}><Truck />{ocupado ? 'Salvando…' : 'Saiu para entrega'}</button>}
+          {!pedeCodigo && etapa === 2 && <button type="button" className="btn btn-bloco btn-gigante" disabled={ocupado} onClick={() => avancar('chegou')}><MapPinCheck />{ocupado ? 'Salvando…' : 'Chegou no local'}</button>}
+          {!pedeCodigo && (
+            <>
+              <button type="button" className="btn btn-ok btn-bloco btn-gigante mt" disabled={ocupado} onClick={() => { setErroAcao(null); setDireto(true); }}><CircleCheck />Confirmar entrega</button>
+              <small className="suave centro mt" style={{ display: 'block' }}>Já está com o cliente? Confirme direto com o código. Ele não recebe os avisos das etapas que você pular.</small>
+            </>
+          )}
+          {pedeCodigo && <FormCodigoEntrega travado={d.travado} gps={gps} confirmar={confirmar} onEntregue={carregar} />}
+          {direto && !chegou && <button type="button" className="btn btn-texto btn-bloco mt" onClick={() => setDireto(false)}><ChevronLeft size={18} />Voltar às etapas</button>}
         </div>
         {erro && <Aviso tipo="alerta">Sem conexão. Tentando de novo…</Aviso>}
       </div>

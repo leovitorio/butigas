@@ -148,8 +148,8 @@ begin
      where p.revenda_id is null
        and public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)) = public._tel_curto(v_tel)
      order by (p.status_prospeccao = 'descartado') limit 1;
-    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre a empresa em Prospecção.';
-    elsif v_status = 'descartado' then v_motivo := 'é de uma empresa descartada na Prospecção.';
+    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre a empresa em Revendas > Nova revenda.';
+    elsif v_status = 'descartado' then v_motivo := 'é de uma empresa descartada: pediu para não ser contatada.';
     else
       -- A própria empresa pediu para entrar: vale como convite, mesmo que ele ainda não tenha sido enviado
       update prospects p set convidado_em = now()
@@ -168,7 +168,7 @@ begin
       -- Passou do limite por hora: o último código continua valendo e volta para a lista
       select codigo into v_cod from codigos_empresa where telefone = v_tel and tentativas < 5 and expira_em > now();
       if v_cod is null then
-        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Prospecção ou por Revendas > lápis > Enviar código.';
+        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Revendas.';
       else
         update otp_pendentes set tipo = 'empresa', codigo = v_cod, motivo = null, enviado_em = null, enviado_por = null, criado_em = now()
          where id = (select id from otp_pendentes where telefone = v_tel order by (tipo = 'empresa') desc nulls last, criado_em desc limit 1);

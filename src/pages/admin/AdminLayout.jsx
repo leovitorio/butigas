@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { KeyRound, LayoutDashboard, MapPinned, QrCode, ReceiptText, Store } from 'lucide-react';
+import { CircleDollarSign, KeyRound, LayoutDashboard, ReceiptText, Store } from 'lucide-react';
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
@@ -60,11 +60,10 @@ export default function AdminLayout() {
       topoLateral={<Sininho n={notif} semAviso />}
       itens={[
         { para: '/admin', Icone: LayoutDashboard, nome: 'Visão geral', exato: true },
-        { para: '/admin/prospeccao', Icone: MapPinned, nome: 'Prospecção' },
         { para: '/admin/revendas', Icone: Store, nome: 'Revendas' },
-        { para: '/admin/tags', Icone: QrCode, nome: 'Tags' },
         { para: '/admin/otp', Icone: KeyRound, nome: 'Códigos OTP', contador: otps },
         { para: '/admin/faturas', Icone: ReceiptText, nome: 'Faturas' },
+        { para: '/admin/valores', Icone: CircleDollarSign, nome: 'Valores por entrega' },
       ]}>
       <Outlet context={{ sb }} />
     </MenuLateral>

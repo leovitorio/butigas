@@ -9,7 +9,7 @@ import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, ruaENumero, separarNumero } from '../../lib/endereco.js';
 
 // Primeiro acesso da empresa convidada: entrar com o código já confirma, sem formulário.
-// Só aparece tela se o endereço da prospecção não for achado no mapa ou se algo falhar.
+// Só aparece tela se o endereço cadastrado não for achado no mapa ou se algo falhar.
 export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair }) {
   const [endereco, setEndereco] = useState({
     ...ENDERECO_VAZIO, ...separarNumero(convite.endereco), cep: mascaraCep(convite.cep || ''), bairro: convite.bairro || '', municipio: convite.municipio,

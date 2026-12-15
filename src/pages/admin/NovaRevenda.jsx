@@ -5,13 +5,13 @@ import { Aviso } from '../../components/Estados.jsx';
 import { CampoTelefone } from '../../components/Campos.jsx';
 import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { rpc } from '../../lib/supabase.js';
-import { soDigitos, telefoneE164 } from '../../lib/formatar.js';
+import { telefoneE164 } from '../../lib/formatar.js';
+import { acharNoMapa } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, acharCidade, ruaENumero } from '../../lib/endereco.js';
-import { geocodificarProspect } from './prospects-comum.js';
 import { erroRevenda } from './RevendaTeste.jsx';
 
-// Cadastro manual: nome, endereço e telefone achados no Google
-export default function NovaEmpresa({ sb, onFechar, onSalva }) {
+// Cadastro manual: nome, endereço e WhatsApp. A revenda já nasce ativa.
+export default function NovaRevenda({ sb, onFechar, onCriada }) {
   const [nome, setNome] = useState('');
   const [endereco, setEndereco] = useState(ENDERECO_VAZIO);
   const [telefone, setTelefone] = useState('');
@@ -21,38 +21,37 @@ export default function NovaEmpresa({ sb, onFechar, onSalva }) {
   async function salvar(e) {
     e.preventDefault(); setErro(null);
     const tel = telefoneE164(telefone);
-    if (!nome.trim()) { setErro('Informe o nome da empresa.'); return; }
+    if (!nome.trim()) { setErro('Informe o nome da revenda.'); return; }
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua.'); return; }
     if (!endereco.municipio.trim()) { setErro('Informe a cidade.'); return; }
     const cidade = acharCidade(endereco.municipio);
     if (!cidade) { setErro(`${endereco.municipio.trim()} não está nas regiões atendidas (BH ou Itabira).`); return; }
-    if (!tel) { setErro('Informe o telefone com DDD.'); return; }
-    const lido = {
-      ...cidade, endereco: ruaENumero(endereco), bairro: endereco.bairro.trim() || null,
-      cep: soDigitos(endereco.cep).length === 8 ? soDigitos(endereco.cep) : null,
-    };
+    if (!tel) { setErro('Informe o WhatsApp com DDD.'); return; }
+    const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
     setOcupado(true);
     try {
-      const pos = await geocodificarProspect(lido).catch(() => null); // sem posição, salva do mesmo jeito
-      await rpc(sb, 'admin_adicionar_prospect', {
-        p_nome: nome.trim(), p_endereco: lido.endereco, p_telefone: tel, p_municipio: lido.municipio, p_regiao: lido.regiao,
-        p_bairro: lido.bairro, p_cep: lido.cep, p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null,
+      const pos = await acharNoMapa({ rua, bairro, municipio: cidade.municipio });
+      if (!pos) { setErro('Não achei esse endereço no mapa. Confira a rua e o bairro: é dele que sai a distância até os pedidos.'); return; }
+      await rpc(sb, 'admin_criar_revenda', {
+        p_nome: nome.trim(), p_telefone: tel, p_endereco: [rua, bairro].filter(Boolean).join(' - '),
+        p_municipio: cidade.municipio, p_regiao: cidade.regiao, p_lat: pos.lat, p_lng: pos.lng,
       });
-      onSalva({ nome: nome.trim(), regiao: lido.regiao });
+      onCriada(nome.trim());
     } catch (err) { setErro(erroRevenda(err)); } finally { setOcupado(false); }
   }
 
   return (
-    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Nova empresa" largo>
+    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Nova revenda" largo>
       <form noValidate onSubmit={salvar}>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <label className="campo"><span>Nome</span>
-          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome como está no Google" autoFocus />
+          <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome que o cliente vai ver" autoFocus />
         </label>
         <CamposEndereco valor={endereco} onMudar={setEndereco} colar />
-        <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="Telefone (WhatsApp)" ajuda="É neste número que a empresa recebe o convite e o código de acesso." />
+        <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="WhatsApp" ajuda="É com este número que a revenda recebe o código e entra no app." />
+        <p className="suave">Ela começa ativa, com raio de 20 km. CNPJ e registro ANP podem ser preenchidos depois, no lápis.</p>
         <div className="linha">
-          <button className="btn" disabled={ocupado}><Plus size={18} />{ocupado ? 'Salvando…' : 'Salvar empresa'}</button>
+          <button className="btn" disabled={ocupado}><Plus size={18} />{ocupado ? 'Salvando…' : 'Cadastrar revenda'}</button>
           <button type="button" className="btn btn-sec" onClick={onFechar} disabled={ocupado}>Cancelar</button>
         </div>
       </form>

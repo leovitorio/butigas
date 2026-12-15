@@ -309,9 +309,9 @@ create or replace function public._notif_tag() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.status = 'bloqueada' and old.status <> 'bloqueada' and new.trotes > old.trotes then
-    perform public._notificar_admins('tag_bloqueada', 'Ímã bloqueado por trotes',
-      'O ímã ' || new.codigo || ' (' || coalesce(new.bairro, 'sem bairro') || ') chegou a '
-        || new.trotes || ' trotes e foi bloqueado.', '/admin/tags');
+    perform public._notificar_admins('tag_bloqueada', 'Cliente bloqueado por trotes',
+      coalesce(nullif(new.nome_cliente, ''), 'Um cliente') || ' (' || coalesce(new.bairro, 'sem bairro') || ') chegou a '
+        || new.trotes || ' trotes e foi bloqueado.', '/admin');
   end if;
   return null;
 exception when others then

@@ -8,6 +8,7 @@ import { useAoVivo } from '../../lib/aoVivo.js';
 import { useIntervalo, useVisivel } from '../../lib/hooks.js';
 import { hora, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
+import Bloqueados from './Bloqueados.jsx';
 
 const ROTULO = { aguardando_ofertas: 'Aguardando ofertas', oferta_escolhida: 'Oferta escolhida', em_rota: 'Em rota' };
 const ACOES = {
@@ -29,7 +30,7 @@ export default function Visao() {
     try { setDados(await rpc(sb, 'admin_visao_geral')); setErro(null); } catch (e) { setErro(e); }
   }
   useIntervalo(carregar, visivel ? 15000 : null, true);
-  useAoVivo(sb, ['pedidos', 'ofertas', 'revendas', 'tags', 'otp_pendentes'], carregar);
+  useAoVivo(sb, ['pedidos', 'ofertas', 'revendas', 'otp_pendentes'], carregar);
 
   async function executar() {
     setOcupado(true);
@@ -55,7 +56,6 @@ export default function Visao() {
         <div className="indicador"><div className="n">{dados.em_andamento.length}</div><div className="r">Em andamento agora</div></div>
         <div className="indicador"><div className="n">{dados.revendas_ativas}</div><div className="r">Revendas ativas</div></div>
         <div className="indicador"><div className="n">{dados.revendas_bloqueadas}</div><div className="r"><Link to="/admin/faturas">Bloqueadas (financeiro)</Link></div></div>
-        <div className="indicador"><div className="n">{dados.tags_ativas}</div><div className="r">Tags ativas ({dados.tags_livres} livres)</div></div>
         <div className="indicador"><div className="n">{dados.otp_pendentes}</div><div className="r"><Link to="/admin/otp">Códigos OTP a enviar</Link></div></div>
       </div>
 
@@ -98,6 +98,8 @@ export default function Visao() {
           </table>
         </div>
       )}
+
+      <Bloqueados sb={sb} onMsg={setMsg} />
 
       <Confirmacao aberto={Boolean(acao)} titulo={acao && ACOES[acao.tipo].titulo} perigo={acao?.tipo === 'cancelar'}
         ocupado={ocupado} onSim={executar} onNao={() => setAcao(null)}>

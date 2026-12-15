@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import MenuSite from '../../components/MenuSite.jsx';
 import { Carregando, Erro } from '../../components/Estados.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
@@ -11,6 +11,7 @@ import './cliente.css';
 export default function PedirSite() {
   const sb = supabase('cliente');
   const navegar = useNavigate();
+  const tipo = useLocation().state?.tipo; // botijão tocado na apresentação
   const [erro, setErro] = useState(null);
   const indo = useRef(false);
 
@@ -25,9 +26,9 @@ export default function PedirSite() {
         if (error) throw error;
       }
       const r = await rpc(sb, 'pedir_pelo_site');
-      navegar(`/t/${r.codigo}`, { replace: true });
+      navegar(`/t/${r.codigo}`, { replace: true, state: { tipo } });
     } catch (e) { setErro(e); indo.current = false; }
-  }, [sb, navegar]);
+  }, [sb, navegar, tipo]);
 
   useEffect(() => { ir(); }, [ir]);
 

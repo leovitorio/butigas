@@ -29,7 +29,7 @@ const lugar = (e) => [e.cep, e.logradouro, e.numero, e.bairro, e.municipio].map(
 export default function FazerPedido({ sb, codigo, sugestao, onCriado }) {
   const navegar = useNavigate();
   const loc = useLocation();
-  const [qtds, setQtds] = useState({ P13: 1 }); // quantidade por tipo; só os tipos escolhidos
+  const [qtds, setQtds] = useState(() => ({ [TIPOS_BOTIJAO.some((t) => t.id === loc.state?.tipo) ? loc.state.tipo : 'P13']: 1 })); // quantidade por tipo; só os tipos escolhidos
   const [nome, setNome] = useState(sugestao?.nome || '');
   const [end, setEnd] = useState(() => enderecoDe(sugestao));
   const [local, setLocal] = useState(null);

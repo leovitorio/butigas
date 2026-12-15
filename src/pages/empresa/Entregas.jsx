@@ -137,7 +137,7 @@ export default function Entregas() {
 
       <Confirmacao aberto={Boolean(trote)} titulo="Informar trote?" textoSim="Sim, foi trote" perigo ocupado={ocupado}
         onSim={confirmarTrote} onNao={() => setTrote(null)}>
-        Use só quando ninguém no endereço fez o pedido. O pedido é cancelado sem prejudicar sua revenda e o ímã do cliente recebe uma advertência (3 trotes bloqueiam o ímã).
+        Use só quando ninguém no endereço fez o pedido. O pedido é cancelado sem prejudicar sua revenda e o cliente recebe uma advertência (3 trotes bloqueiam o cliente).
       </Confirmacao>
     </div>
   );

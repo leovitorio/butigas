@@ -21,9 +21,6 @@
 .abas button { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0.4rem 1rem; border-radius: 11px; border: none; background: transparent; color: var(--texto-suave); font: inherit; font-weight: 700; font-size: 0.93rem; cursor: pointer; transition: all var(--transicao); }
 .abas button:hover { color: var(--texto); }
 .abas button.ativo { background: #fff; color: var(--chama); box-shadow: 0 1px 3px rgba(20, 32, 51, 0.12); }
-.mapa-prospects { height: clamp(320px, 68vh, 1000px); border-radius: var(--raio); overflow: hidden; border: 1px solid var(--borda); }
-.legenda { display: flex; gap: 0.8rem; flex-wrap: wrap; font-size: 0.85rem; margin: 0.5rem 0; }
-.legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: middle; border: 1px solid #0003; }
 .acoes-linha { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .acoes-linha .btn { min-height: 34px; padding: 0.2rem 0.55rem; font-size: 0.85rem; border-radius: 8px; }
 .tabela .selecao.mini { min-height: 34px; padding: 0.15rem 0.4rem; font-size: 0.85rem; width: auto; }
@@ -51,3 +48,13 @@
 }
 .acoes-icones .btn-icone:focus-visible::after { opacity: 1; }
 @media (hover: hover) { .acoes-icones .btn-icone:hover::after { opacity: 1; } }
+
+/* Valores por entrega */
+.valores { display: grid; gap: 0.7rem; margin: 1rem 0; }
+.valor-tipo { display: flex; align-items: center; gap: 0.9rem; padding: 0.7rem 0.9rem; border: 1px solid var(--borda); border-radius: var(--raio-p); cursor: text; }
+.valor-tipo:focus-within { border-color: var(--chama); }
+.valor-tipo > svg { flex: 0 0 auto; }
+.valor-nome { flex: 1; min-width: 0; }
+.valor-nome small { display: block; }
+.valor-campo { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
+.valor-campo input { width: 6.2rem; text-align: right; font-weight: 700; }

@@ -5,8 +5,9 @@ import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
 import { dataCurta, moeda } from '../../lib/formatar.js';
+import { contar } from '../../lib/botijoes.js';
 
-const SELO = { aberta: ['Aberta', 'selo-alerta'], vencida: ['Vencida', 'selo-erro'], paga: ['Paga', 'selo-ok'] };
+const SELO = { aberta: ['A pagar', 'selo-alerta'], vencida: ['Vencida', 'selo-erro'], paga: ['Paga', 'selo-ok'] };
 
 export default function Financeiro() {
   const { sb } = useOutletContext();
@@ -31,9 +32,9 @@ export default function Financeiro() {
       <h1>Financeiro</h1>
       {d.bloqueada_financeiro && <Aviso tipo="erro">Sua revenda está bloqueada: não recebe pedidos novos até o pagamento ser confirmado.</Aviso>}
       <div className="comparacao">
-        <div className="metrica"><div className="n">{moeda(d.semana_valor)}</div><div className="r">Esta semana · {d.semana_botijoes} botijões × {moeda(d.comissao_por_botijao)}</div></div>
-        <div className="metrica"><div className="n">{moeda(d.nao_faturado)}</div><div className="r">Ainda não faturado</div></div>
-        <div className="metrica"><div className="n">{moeda(d.em_aberto)}</div><div className="r">Faturas em aberto</div></div>
+        <div className="metrica"><div className="n">{moeda(d.semana_valor)}</div><div className="r">Esta semana · {contar(d.semana_botijoes)}</div></div>
+        <div className="metrica"><div className="n">{moeda(d.nao_faturado)}</div><div className="r">Fatura em aberto</div></div>
+        <div className="metrica"><div className="n">{moeda(d.em_aberto)}</div><div className="r">Faturas a pagar</div></div>
         <div className="metrica">
           <div className="n">{moeda(d.limite_credito)}</div><div className="r">Limite de crédito · usado {moeda(devedor)}</div>
           <div className={`barra mt ${uso >= 90 ? 'barra-alerta' : ''}`}><div style={{ width: `${uso}%` }} /></div>
@@ -42,6 +43,9 @@ export default function Financeiro() {
       <div className="colunas">
         <div className="cartao">
           <h2>Como pagar</h2>
+          {d.comissoes && (
+            <p>Comissão por botijão entregue: {Object.entries(d.comissoes).map(([t, v]) => `${t} ${moeda(v)}`).join(' · ')}.</p>
+          )}
           <p>A fatura fecha toda segunda-feira e vence em 3 dias. Depois de {d.carencia_dias} dias de atraso, os pedidos novos são pausados.</p>
           {d.chave_pix ? (
             <>

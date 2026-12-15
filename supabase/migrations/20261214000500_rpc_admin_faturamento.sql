@@ -86,6 +86,7 @@ begin
     'limite_credito', r.limite_credito,
     'bloqueada_financeiro', r.bloqueada_financeiro,
     'comissao_por_botijao', cfg_num('comissao_por_botijao', 2.00),
+    'comissoes', public._comissoes(),
     'carencia_dias', cfg_num('carencia_dias', 2),
     'chave_pix', cfg_txt('chave_pix'),
     'nome_recebedor_pix', cfg_txt('nome_recebedor_pix', 'Butigás'),

@@ -1,7 +1,7 @@
 # Butigás
 
-Marketplace de gás de cozinha (GLP) por ímã de geladeira com QR code.
-O cliente lê o QR, pede, recebe até 3 ofertas das revendas da região e escolhe.
+Marketplace de gás de cozinha (GLP).
+O cliente pede pelo site, recebe até 3 ofertas das revendas da região e escolhe.
 O entregador confirma a entrega com o código de 4 dígitos que o cliente informa na porta.
 O Butigás cobra uma comissão fixa por botijão, faturada toda semana.
 
@@ -156,7 +156,8 @@ Ficam na tabela `config` e podem ser alteradas no SQL Editor ou pelo Table Edito
 
 | chave | padrão |
 |---|---|
-| comissao_por_botijao | 2.00 |
+| comissao_por_botijao (tipo sem valor próprio) | 2.00 |
+| comissao_p5, _p8, _p13, _p45 | pela tela **Valores por entrega** |
 | limite_credito_padrao | 300 |
 | janela_ofertas_min | 3 |
 | escolha_ofertas_min | 10 |
@@ -190,29 +191,25 @@ Rotas principais:
 ## 2.1 Revenda de teste
 
 1. No painel, **Revendas > Nova revenda de teste**, com um número seu como WhatsApp do dono.
-2. Na linha dela, clique no lápis e em **Enviar código**. Entre em `/empresa/login` com o número e o código.
+2. Na linha dela, clique no ícone da chave. Entre em `/empresa/login` com o número e o código.
 3. Ao terminar, clique na lixeira em **Ações**: a revenda de teste sai com os pedidos e cobranças dela.
    Revendas reais só podem ser excluídas se nunca tiveram pedido nem cobrança; nos outros casos, desative.
 
 O login da revenda não usa o provedor Phone nem o hook de SMS (só o provedor Email ligado). O **cliente** também não: ele informa só nome e endereço.
 
-## 3. Prospecção manual
+## 3. Cadastro manual de revendas
 
-1. Em **Prospecção > Nova empresa**, cadastre o nome, o endereço e o telefone achados no Google. O CEP (lupa) preenche rua, bairro e cidade; o número é manual e, em branco, fica "S/N".
-2. Na linha da empresa, clique no ícone do WhatsApp: o app libera o número e abre a conversa com o convite pronto.
-   O link do convite usa `VITE_SITE_URL`.
-3. Clique no ícone da chave (em Prospecção ou em Revendas, também para quem já é revenda) para enviar o código de validação (6 dígitos, vale até pedirem outro, trava em 5 erros seguidos).
-   Não depende do provedor Phone nem do hook: o banco gera o código e a empresa digita em `/empresa/login`.
-   O botão **Receber código** do login gera um código novo e põe o pedido em **Códigos OTP**, com a mensagem pronta para enviar.
-   Se o número não puder receber código (não cadastrado, desativado, descartado), o motivo aparece na mesma lista e no seu sininho.
-   Para quem já é revenda, use **Revendas > lápis > Enviar código**.
-4. Ao entrar com o código, ela já fica confirmada: vira revenda ativa (raio de 20 km) sem preencher nada, e você é avisado no sininho.
-   O endereço só é pedido se não for achado no mapa. CNPJ e registro ANP aparecem como "Dados pendentes": complete em **Revendas > lápis**.
+1. Em **Revendas > Nova revenda**, informe o nome, o endereço e o WhatsApp. O CEP (lupa) preenche rua, bairro e cidade; o número é manual e, em branco, fica "S/N".
+   Ela já nasce ativa, com raio de 20 km. CNPJ e registro ANP aparecem como "Dados pendentes": complete no lápis.
+2. Clique no ícone da chave para enviar o código de acesso pelo WhatsApp (6 dígitos, vale até pedirem outro, trava em 5 erros seguidos).
+   O link da mensagem usa `VITE_SITE_URL`. O banco gera o código e a empresa digita em `/empresa/login`.
+3. O botão **Receber código** do login gera um código novo e põe o pedido em **Códigos OTP**, com a mensagem pronta para enviar.
+   Se o número não puder receber código (não cadastrado, desativado, descartado), o motivo aparece na mesma lista e no sininho.
 
-Quem estiver como "descartado" não pode ser cadastrado nem convidado de novo.
-A busca automática (ANP + Receita) saiu da tela; o código continua em `src/pages/admin/BuscaAnp.jsx`.
+A tela de Prospecção foi retirada. A tabela `prospects` continua no banco: guarda quem pediu para não ser contatado
+("descartado"), que não pode ser cadastrado.
 
-## 3.1 Importar as revendas da Receita Federal (script)
+## 3.1 Importar as revendas da Receita Federal (script opcional, hoje sem tela no painel)
 
 1. Baixe os dados abertos do CNPJ. O conjunto "Cadastro Nacional da Pessoa Jurídica - CNPJ" está no portal dados.gov.br,
    que aponta para a pasta mensal da Receita (hoje em `arquivos.receitafederal.gov.br`).
@@ -273,7 +270,7 @@ Se não detectar, use `--coluna-cnpj` e `--coluna-registro`.
 npm run test:db
 ```
 
-Sobe um Postgres 17 embutido (sem Docker), aplica um shim do ambiente Supabase, as migrations e os dados fictícios de `supabase/tests/dados_teste.sql`, e roda 109 verificações.
+Sobe um Postgres 17 embutido (sem Docker), aplica um shim do ambiente Supabase, as migrations e os dados fictícios de `supabase/tests/dados_teste.sql`, e roda mais de 300 verificações.
 Esses dados existem só no banco temporário do teste.
 Entre elas:
 
@@ -317,7 +314,8 @@ Entre elas:
 - O pedido é feito em etapas, no site e no ímã: **botijão** (P5, P8, P13 e P45, um ou mais tipos), **quantidade** de cada tipo (até 20 no total), **nome**, **endereço**
   (já vem o do último pedido) e **resumo**. Dá para voltar e alterar; só o **Confirmar pedido** do resumo envia
   (`fazer_pedido`). Os tipos ficam em `src/lib/botijoes.js` e em `_conferir_itens`, no banco.
-  A comissão é a mesma para todos os tipos.
+  A comissão de cada tipo é definida em **Valores por entrega** (`/admin/valores`) e vale para as entregas confirmadas dali em diante.
+- A tela de tags (ímãs) saiu do painel. As funções e a tabela `tags` continuam no banco, porque guardam o endereço dos pedidos do site.
 - A busca começa pelas revendas **abertas** a até 5 km. Se nenhuma ofertar em 45 s, ela passa para 10 km,
   depois 15 e 20 km, e cada anel novo ganha pelo menos 1 minuto. As revendas do anel novo recebem o aviso no
   sininho. Os raios e o tempo de cada passo estão em `config`: `raios_busca_km` e `passo_raio_seg`.
@@ -342,7 +340,7 @@ O sino no topo mostra os avisos de cada pessoa e recebe os novos na hora, pelo R
 - **cliente:** oferta nova, saiu para entrega, entregue, cancelado e pedido expirado;
 - **revenda:** pedido novo perto, oferta aceita ou não escolhida, cancelamento, entrega atribuída ao
   entregador, fatura fechada, vencida e paga, bloqueio e desbloqueio;
-- **admin:** código OTP para enviar, entrega travada, ímã bloqueado por trotes, fatura vencida e revenda bloqueada.
+- **admin:** código OTP para enviar, entrega travada, cliente bloqueado por trotes, fatura vencida e revenda bloqueada.
 
 Os avisos são criados por gatilhos no banco (`supabase/migrations/20261214000700_notificacoes.sql`).
 Cada pessoa só lê os próprios. Os lidos há mais de 30 dias e qualquer aviso com mais de 90 dias são apagados.

@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
-import { mensagemCodigo } from './prospects-comum.js';
+import { mensagemCodigo } from './mensagens.js';
 import { useRelogio } from '../../lib/hooks.js';
 import { haQuanto, telefoneBonito, urlWhatsApp } from '../../lib/formatar.js';
 
@@ -81,8 +81,7 @@ export default function Otp() {
                 <small className="suave">Pediu {haQuanto(o.criado_em, agora)}</small>
               </div>
               <div className="linha">
-                <Link className="btn" to="/admin/prospeccao">Prospecção</Link>
-                <Link className="btn btn-sec" to="/admin/revendas">Revendas</Link>
+                <Link className="btn" to="/admin/revendas">Revendas</Link>
                 {!o.enviado_em && <button type="button" className="btn btn-sec" onClick={() => marcar(o)}>Dispensar</button>}
               </div>
             </div>

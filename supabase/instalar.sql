@@ -415,6 +415,17 @@ returns numeric language sql stable security definer set search_path = public as
   select coalesce((select nullif(valor, '')::numeric from config where chave = p_chave), p_padrao)
 $$;
 
+-- Comissão (R$) por botijão entregue: a do tipo ou, sem valor próprio, a geral
+create or replace function public._comissao_do_tipo(p_tipo text)
+returns numeric language sql stable security definer set search_path = public as $$
+  select cfg_num('comissao_' || lower(p_tipo), cfg_num('comissao_por_botijao', 2.00))
+$$;
+
+create or replace function public._comissoes()
+returns json language sql stable security definer set search_path = public as $$
+  select json_object_agg(t, public._comissao_do_tipo(t)) from unnest(array['P5','P8','P13','P45']) t
+$$;
+
 create or replace function public.cfg_txt(p_chave text, p_padrao text default '')
 returns text language sql stable security definer set search_path = public as $$
   select coalesce((select valor from config where chave = p_chave), p_padrao)
@@ -1683,7 +1694,9 @@ declare p pedidos;
 begin
   select * into p from pedidos where id = p_pedido_id;
   insert into lancamentos (revenda_id, pedido_id, quantidade, valor)
-  values (p.revenda_id, p.id, p.quantidade, p.quantidade * cfg_num('comissao_por_botijao', 2.00))
+  values (p.revenda_id, p.id, p.quantidade, case
+    when p.itens is null then p.quantidade * public._comissao_do_tipo('P13')  -- pedido antigo, sem tipo
+    else (select sum((i ->> 'quantidade')::int * public._comissao_do_tipo(i ->> 'tipo')) from jsonb_array_elements(p.itens) i) end)
   on conflict (pedido_id) do nothing;
   perform public._recalcular_bloqueio(p.revenda_id);
 end $$;
@@ -2088,6 +2101,7 @@ begin
     'limite_credito', r.limite_credito,
     'bloqueada_financeiro', r.bloqueada_financeiro,
     'comissao_por_botijao', cfg_num('comissao_por_botijao', 2.00),
+    'comissoes', public._comissoes(),
     'carencia_dias', cfg_num('carencia_dias', 2),
     'chave_pix', cfg_txt('chave_pix'),
     'nome_recebedor_pix', cfg_txt('nome_recebedor_pix', 'Butigás'),
@@ -2972,9 +2986,9 @@ create or replace function public._notif_tag() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.status = 'bloqueada' and old.status <> 'bloqueada' and new.trotes > old.trotes then
-    perform public._notificar_admins('tag_bloqueada', 'Ímã bloqueado por trotes',
-      'O ímã ' || new.codigo || ' (' || coalesce(new.bairro, 'sem bairro') || ') chegou a '
-        || new.trotes || ' trotes e foi bloqueado.', '/admin/tags');
+    perform public._notificar_admins('tag_bloqueada', 'Cliente bloqueado por trotes',
+      coalesce(nullif(new.nome_cliente, ''), 'Um cliente') || ' (' || coalesce(new.bairro, 'sem bairro') || ') chegou a '
+        || new.trotes || ' trotes e foi bloqueado.', '/admin');
   end if;
   return null;
 exception when others then
@@ -3408,8 +3422,8 @@ begin
      where p.revenda_id is null
        and public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)) = public._tel_curto(v_tel)
      order by (p.status_prospeccao = 'descartado') limit 1;
-    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre a empresa em Prospecção.';
-    elsif v_status = 'descartado' then v_motivo := 'é de uma empresa descartada na Prospecção.';
+    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre a empresa em Revendas > Nova revenda.';
+    elsif v_status = 'descartado' then v_motivo := 'é de uma empresa descartada: pediu para não ser contatada.';
     else
       -- A própria empresa pediu para entrar: vale como convite, mesmo que ele ainda não tenha sido enviado
       update prospects p set convidado_em = now()
@@ -3428,7 +3442,7 @@ begin
       -- Passou do limite por hora: o último código continua valendo e volta para a lista
       select codigo into v_cod from codigos_empresa where telefone = v_tel and tentativas < 5 and expira_em > now();
       if v_cod is null then
-        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Prospecção ou por Revendas > lápis > Enviar código.';
+        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Revendas.';
       else
         update otp_pendentes set tipo = 'empresa', codigo = v_cod, motivo = null, enviado_em = null, enviado_por = null, criado_em = now()
          where id = (select id from otp_pendentes where telefone = v_tel order by (tipo = 'empresa') desc nulls last, criado_em desc limit 1);
@@ -3732,3 +3746,116 @@ begin
 end $$;
 
 revoke execute on function public._sinal(text, uuid, uuid, boolean), public._sinalizar() from public, anon, authenticated;
+
+
+-- >>>>> 20261215001300_valores_faturas.sql
+-- =====================================================================
+-- Butigás · 13 · Valores por entrega e faturas em construção
+-- O admin define a comissão de cada tipo de botijão. O valor é fixado no
+-- lançamento, quando a entrega é confirmada: mudar depois não altera o que
+-- já foi entregue. As chaves ficam em config: comissao_p5, _p8, _p13, _p45;
+-- tipo sem valor próprio usa comissao_por_botijao.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create or replace function public.admin_valores_entrega()
+returns json language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._exigir_admin();
+  return public._comissoes();
+end $$;
+
+-- p_valores: {"P5": 2.00, "P13": 2.50, ...}. Só muda os tipos enviados.
+create or replace function public.admin_definir_valores_entrega(p_valores jsonb)
+returns json language plpgsql security definer set search_path = public as $$
+declare v record;
+begin
+  perform public._exigir_admin();
+  if jsonb_typeof(p_valores) is distinct from 'object' or p_valores = '{}'::jsonb then raise exception 'valor_invalido'; end if;
+  for v in select key, value from jsonb_each_text(p_valores) loop
+    if v.key not in ('P5','P8','P13','P45') then raise exception 'tipo_invalido'; end if;
+    if coalesce(v.value, '') !~ '^[0-9]{1,3}([.][0-9]{1,2})?$' then raise exception 'valor_invalido'; end if;
+    insert into config (chave, valor, descricao)
+    values ('comissao_' || lower(v.key), v.value, 'Comissão (R$) por botijão ' || v.key || ' entregue')
+    on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()
+      where config.valor is distinct from excluded.valor;
+  end loop;
+  return public._comissoes();
+end $$;
+
+-- Entregas ainda sem fatura, somadas por revenda. fechada = false: semana atual, ainda somando;
+-- fechada = true: semana que já terminou e espera o fechamento de segunda-feira.
+create or replace function public.admin_faturas_em_construcao()
+returns table (revenda_id uuid, revenda_nome text, fechada boolean, periodo_inicio date, periodo_fim date,
+               entregas int, botijoes int, valor_total numeric, ultima_entrega timestamptz,
+               fecha_em date, bloqueada_financeiro boolean)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare v_seg date := date_trunc('week', now() at time zone 'America/Sao_Paulo')::date; -- segunda desta semana
+begin
+  perform public._exigir_admin();
+  return query
+    select r.id, r.nome, x.antes,
+           case when x.antes then min(x.semana) else v_seg end,
+           case when x.antes then v_seg - 1 else v_seg + 6 end,
+           count(*)::int, sum(x.quantidade)::int, sum(x.valor), max(x.criado_em),
+           case when x.antes then v_seg else v_seg + 7 end, r.bloqueada_financeiro
+      from (select l.revenda_id, l.quantidade, l.valor, l.criado_em,
+                   date_trunc('week', l.criado_em at time zone 'America/Sao_Paulo')::date as semana,
+                   (l.criado_em at time zone 'America/Sao_Paulo')::date < v_seg as antes
+              from lancamentos l where l.fatura_id is null) x
+      join revendas r on r.id = x.revenda_id
+     group by r.id, r.nome, r.bloqueada_financeiro, x.antes
+     order by x.antes desc, sum(x.valor) desc, r.nome;
+end $$;
+
+revoke execute on function public.admin_valores_entrega(), public.admin_definir_valores_entrega(jsonb),
+  public.admin_faturas_em_construcao() from public, anon, authenticated;
+grant execute on function public.admin_valores_entrega(), public.admin_definir_valores_entrega(jsonb),
+  public.admin_faturas_em_construcao() to authenticated;
+
+
+-- >>>>> 20261215001400_cadastro_manual.sql
+-- =====================================================================
+-- Butigás · 14 · Cadastro manual de revendas
+-- O admin cadastra a revenda (nome, endereço e WhatsApp) e ela já fica ativa.
+-- Depois é só enviar o código de acesso. CNPJ e registro ANP ficam pendentes.
+-- Quem pediu para não ser contatado (prospects 'descartado') não é cadastrado.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create or replace function public.admin_criar_revenda(
+  p_nome text, p_telefone text, p_endereco text, p_municipio text, p_regiao text,
+  p_lat double precision, p_lng double precision)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_tel text; v_rev uuid;
+begin
+  perform public._exigir_admin();
+  if coalesce(trim(p_nome), '') = '' or coalesce(trim(p_endereco), '') = '' or coalesce(trim(p_municipio), '') = ''
+     or coalesce(p_regiao, '') not in ('BH','Itabira') then
+    raise exception 'dados_invalidos';
+  end if;
+  if p_lat is null or p_lng is null or p_lat not between -34 and 6 or p_lng not between -74 and -34 then
+    raise exception 'localizacao_obrigatoria';
+  end if;
+  v_tel := public._normalizar_telefone(p_telefone);
+  if exists (select 1 from prospects p where p.status_prospeccao = 'descartado'
+              and public._chave_tel(v_tel) in (public._chave_tel(p.telefone1), public._chave_tel(p.telefone2))) then
+    raise exception 'prospect_descartado';
+  end if;
+  if exists (select 1 from revenda_membros m where public._chave_tel(m.telefone) = public._chave_tel(v_tel)) then
+    raise exception 'telefone_em_outra_revenda';
+  end if;
+
+  insert into revendas (nome, telefone_principal, endereco, municipio, regiao, lat, lng, raio_km, limite_credito)
+  values (trim(p_nome), v_tel, trim(p_endereco), trim(p_municipio), p_regiao, p_lat, p_lng, 20, cfg_num('limite_credito_padrao', 300))
+  returning id into v_rev;
+  perform public._adicionar_membro(v_rev, v_tel, 'dono', null);
+
+  -- Cadastro antigo com o mesmo número: passa a ser esta revenda
+  update prospects p set status_prospeccao = 'cadastrado', revenda_id = v_rev
+   where p.revenda_id is null
+     and public._chave_tel(v_tel) in (public._chave_tel(p.telefone1), public._chave_tel(p.telefone2));
+  return json_build_object('ok', true, 'revenda_id', v_rev);
+end $$;
+
+revoke execute on function public.admin_criar_revenda(text, text, text, text, text, double precision, double precision) from public, anon, authenticated;
+grant execute on function public.admin_criar_revenda(text, text, text, text, text, double precision, double precision) to authenticated;

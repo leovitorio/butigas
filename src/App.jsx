@@ -24,9 +24,8 @@ const EmpresaFinanceiro = lazy(() => import('./pages/empresa/Financeiro.jsx'));
 const AdminLogin = lazy(() => import('./pages/admin/Login.jsx'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout.jsx'));
 const AdminVisao = lazy(() => import('./pages/admin/Visao.jsx'));
-const AdminProspeccao = lazy(() => import('./pages/admin/Prospeccao.jsx'));
 const AdminRevendas = lazy(() => import('./pages/admin/Revendas.jsx'));
-const AdminTags = lazy(() => import('./pages/admin/Tags.jsx'));
+const AdminValores = lazy(() => import('./pages/admin/Valores.jsx'));
 const AdminOtp = lazy(() => import('./pages/admin/Otp.jsx'));
 const AdminFaturas = lazy(() => import('./pages/admin/Faturas.jsx'));
 
@@ -66,9 +65,10 @@ export default function App() {
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminVisao />} />
-          <Route path="prospeccao" element={<AdminProspeccao />} />
+          <Route path="prospeccao" element={<Navigate to="/admin/revendas" replace />} />
           <Route path="revendas" element={<AdminRevendas />} />
-          <Route path="tags" element={<AdminTags />} />
+          <Route path="valores" element={<AdminValores />} />
+          <Route path="tags" element={<Navigate to="/admin" replace />} /> {/* avisos antigos do sininho */}
           <Route path="otp" element={<AdminOtp />} />
           <Route path="faturas" element={<AdminFaturas />} />
         </Route>

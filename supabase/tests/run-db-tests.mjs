@@ -1003,6 +1003,13 @@ async function main() {
     const fim = await link('entrega_por_link', tk);
     esperar('depois de entregue o link não mostra mais os dados', fim.status === 'entregue' && !fim.endereco && !('nome_cliente' in fim), fim);
 
+    const pd = await criarPedido(cl); await ofertar(dono1, pd); const acd = await aceitar(cl, await ofertaDe(pd, R1));
+    const tkd = (await q1(`select token_entregador t from pedidos where id = $1`, [pd])).t;
+    const avisos = async () => (await como(su, cl.uid, `select tipo from notificacoes where tipo in ('em_rota','chegou','entregue')`)).length;
+    const antes = await avisos();
+    const dir = await link('confirmar_entrega_link', tkd, acd.codigo_entrega);
+    esperar('confirma direto com o código, sem as etapas, e o cliente só recebe o aviso de entregue', dir.ok && (await avisos()) === antes + 1, dir);
+
     const pm = await criarPedido(cl); await ofertar(dono1, pm); await aceitar(cl, await ofertaDe(pm, R1));
     const tokenDe = async () => (await q1(`select token_entregador t from pedidos where id = $1`, [pm])).t;
     const mem = (await su.query(`select id from revenda_membros where revenda_id = $1 and ativo`, [R1])).rows;
@@ -1059,6 +1066,59 @@ async function main() {
     await esperarErro('anon não faz pedido', () => como(su, null, `select fazer_pedido('X','[]','a','','a','1','','b','c',-19,-43)`, [], { role: 'anon' }), 'permission denied');
     await esperarErro('a regra interna do endereço fica fechada', () => um(su, cli, `select _salvar_endereco('X','a','','a','1','','b','c',-19,-43)`), 'permission denied');
     await limparPendentes();
+  }
+
+  {
+    console.log('\n18a. Valores por entrega e faturas em construção');
+    await limparPendentes();
+    const salvar = (u, v) => um(su, u, `select admin_definir_valores_entrega($1) as r`, [JSON.stringify(v)]).then((x) => x.r);
+    esperar('sem valor próprio, todo tipo usa o valor geral', Object.values((await um(su, admin, `select admin_valores_entrega() as r`)).r).every((v) => Number(v) === 2));
+    const sv = await salvar(admin, { P13: 2.5, P45: 7 });
+    esperar('o admin define o valor por tipo', Number(sv.P13) === 2.5 && Number(sv.P45) === 7 && Number(sv.P5) === 2, sv);
+    for (const ruim of [{ P13: -1 }, { P13: 'x' }, { P13: 1000 }, {}]) await esperarErro('valor ruim é recusado ' + JSON.stringify(ruim), () => salvar(admin, ruim), 'valor_invalido');
+    await esperarErro('tipo desconhecido é recusado', () => salvar(admin, { P99: 1 }), 'tipo_invalido');
+    await esperarErro('revenda não muda os valores', () => salvar(dono1, { P13: 0 }), 'sem_permissao');
+    await esperarErro('revenda não vê as faturas em construção das outras', () => como(su, dono1, `select * from admin_faturas_em_construcao()`), 'sem_permissao');
+    await esperarErro('anon não chama a tela de valores', () => como(su, null, `select admin_valores_entrega()`, [], { role: 'anon' }), 'permission denied');
+    const constr = async () => (await como(su, admin, `select * from admin_faturas_em_construcao()`)).filter((x) => x.revenda_id === R1);
+    const soma = (l) => l.filter((x) => !x.fechada).reduce((s, x) => s + Number(x.valor_total), 0);
+    const c0 = soma(await constr());
+    const cv = await clienteComTag();
+    const pv = (await um(su, cv.uid, `select criar_pedido($1,$2) as r`, [cv.codigo, JSON.stringify([{ tipo: 'P13', quantidade: 2 }, { tipo: 'P45', quantidade: 1 }])])).r.pedido_id;
+    await ofertar(dono1, pv); const av = await aceitar(cv, await ofertaDe(pv, R1));
+    await um(su, dono1, `select confirmar_entrega($1,$2)`, [pv, av.codigo_entrega]);
+    esperar('a comissão soma o valor de cada tipo (2 × 2,50 + 7,00)', Number((await q1(`select valor from lancamentos where pedido_id = $1`, [pv])).valor) === 12);
+    const c1 = await constr();
+    esperar('a entrega entra na fatura em construção', Math.abs(soma(c1) - c0 - 12) < 0.001, c1);
+    await salvar(admin, { P13: 9 });
+    esperar('mudar o valor não altera o que já foi entregue', soma(await constr()) === soma(c1));
+    await su.query(`update lancamentos set criado_em = now() - interval '8 days' where pedido_id = $1`, [pv]);
+    const c2 = await constr();
+    esperar('semana passada aparece como encerrada, esperando fechar', c2.some((x) => x.fechada && Number(x.valor_total) >= 12), c2);
+    await um(su, admin, `select admin_fechar_semana()`);
+    esperar('depois de fechar, vira fatura e sai da lista', !(await constr()).some((x) => x.fechada));
+    await su.query(`delete from config where chave in ('comissao_p5','comissao_p8','comissao_p13','comissao_p45')`);
+  }
+
+  {
+    console.log('\n18b. Cadastro manual de revenda');
+    const criar = (u, tel, o = {}) => um(su, u, `select admin_criar_revenda($1,$2,'Rua M, 10 - Centro','Betim',$3,$4,-44.19) as r`, [o.nome ?? 'Gás Manual', tel, o.regiao ?? 'BH', o.lat === undefined ? -19.96 : o.lat]).then((x) => x.r);
+    const id = (await criar(admin, '(31) 96666-0001')).revenda_id;
+    const rv = await q1(`select r.*, m.papel, m.telefone tel from revendas r join revenda_membros m on m.revenda_id = r.id where r.id = $1`, [id]);
+    esperar('nasce ativa, real, com raio de 20 km e o dono', rv.ativa && !rv.teste && Number(rv.raio_km) === 20 && rv.cnpj === null && rv.papel === 'dono' && rv.tel === '5531966660001', rv);
+    const mb = await q1(`select id from revenda_membros where revenda_id = $1`, [id]);
+    const cod = (await um(su, admin, `select admin_codigo_membro($1) as r`, [mb.id])).r;
+    esperar('o admin já consegue enviar o código dela', /^[0-9]{6}$/.test(cod.codigo) && cod.telefone === '5531966660001', cod);
+    await esperarErro('número repetido é recusado, com ou sem o 9', () => criar(admin, '3166660001'), 'telefone_em_outra_revenda');
+    await esperarErro('sem posição no mapa não cadastra', () => criar(admin, '31966660002', { lat: null }), 'localizacao_obrigatoria');
+    await esperarErro('sem nome não cadastra', () => criar(admin, '31966660002', { nome: ' ' }), 'dados_invalidos');
+    await esperarErro('revenda não cadastra revenda', () => criar(dono1, '31966660002'), 'sem_permissao');
+    await su.query(`insert into prospects (nome_fantasia, telefone1, municipio, regiao, status_prospeccao) values ('Não quer','31966660003','Betim','BH','descartado'), ('Antiga','31966660004','Betim','BH','nao_visitado')`);
+    await esperarErro('quem pediu para não ser contatado não é cadastrado', () => criar(admin, '31966660003'), 'prospect_descartado');
+    const id4 = (await criar(admin, '31966660004')).revenda_id;
+    esperar('o cadastro antigo com o mesmo número passa a ser a revenda', (await q1(`select revenda_id r from prospects where telefone1='31966660004'`)).r === id4);
+    for (const x of [id, id4]) await um(su, admin, `select admin_excluir_revenda($1)`, [x]);
+    await su.query(`delete from prospects where telefone1 in ('31966660003','31966660004')`);
   }
 
   {

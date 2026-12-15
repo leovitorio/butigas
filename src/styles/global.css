@@ -398,14 +398,6 @@ table.tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-s
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Mapa (Leaflet) com controles no estilo do app */
-.leaflet-container { font-family: var(--fonte); }
-.leaflet-bar { border: none !important; box-shadow: var(--sombra-alta) !important; border-radius: 12px !important; overflow: hidden; }
-.leaflet-bar a { width: 36px !important; height: 36px !important; line-height: 36px !important; color: var(--texto) !important; border-bottom-color: var(--borda) !important; }
-.leaflet-bar a:hover { background: var(--chama-clara) !important; color: var(--chama) !important; }
-.leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--sombra-alta); }
-.leaflet-popup-content { font-size: 0.92rem; line-height: 1.45; }
-
 @media (max-width: 420px) {
   body { font-size: 15.5px; }
   .codigo-entrega { font-size: 2.6rem; letter-spacing: 0.45rem; }
@@ -415,33 +407,6 @@ table.tabela { width: 100%; border-collapse: separate; border-spacing: 0; font-s
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* Página inicial */
-.inicio-heroi {
-  position: relative; overflow: hidden; color: #fff; border-radius: 28px;
-  padding: clamp(1.6rem, 5vw, 3.5rem) clamp(1.3rem, 5vw, 3.5rem);
-  background: radial-gradient(120% 140% at 100% 0%, #2a78db 0%, var(--chama) 45%, var(--chama-escura) 100%);
-  box-shadow: 0 20px 50px rgba(16, 79, 162, 0.28);
-}
-.inicio-heroi::after {
-  content: ''; position: absolute; right: -60px; bottom: -80px; width: 280px; height: 280px; border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08); pointer-events: none;
-}
-.inicio-heroi h1 { font-size: clamp(1.8rem, 1.2rem + 3vw, 3.2rem); max-width: 18ch; letter-spacing: -0.04em; margin-bottom: 0.4em; }
-.inicio-heroi p { max-width: 52ch; font-size: 1.08rem; color: rgba(255, 255, 255, 0.85); margin: 0; }
-.inicio-passos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; margin: clamp(0.9rem, 2vw, 1.5rem) 0; }
-.inicio-passos .cartao + .cartao { margin-top: 0; }
-.inicio-passo { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; align-items: center; }
-.inicio-passo .inicio-passo-icone { grid-row: span 2; }
-.inicio-passo h3 { margin: 0; }
-.inicio-passo p { margin: 0; font-size: 0.94rem; }
-.inicio-passo-icone {
-  display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; flex-shrink: 0;
-  border-radius: 14px; background: var(--chama-clara); color: var(--chama);
-}
-.inicio-revenda { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-.inicio-revenda > div { flex: 1; min-width: 200px; }
-.inicio-revenda h2 { margin-bottom: 0.2rem; }
-.inicio-revenda p { margin: 0; }
 label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; font-weight: 600; font-size: 0.95rem; min-height: 44px; }
 .inicio-admin { color: var(--texto-suave); font-weight: 600; }
 
@@ -536,7 +501,6 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .inicio-acoes { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem 1.4rem; margin-top: 1.6rem; }
 .inicio-pedir.btn-gigante { background: #fff; color: var(--chama); padding: 0 2rem; box-shadow: 0 10px 30px rgba(4, 20, 48, 0.28); }
 .inicio-pedir.btn-gigante:hover { background: var(--chama-clara); color: var(--chama-escura); }
-.inicio-ima { display: inline-flex; align-items: center; gap: 0.45rem; color: rgba(255, 255, 255, 0.85); font-size: 0.95rem; font-weight: 600; }
 @media (max-width: 599px) { .inicio-acoes .btn-gigante { width: 100%; } }
 
 /* Anéis da busca por raio (5, 10, 15, 20 km) */
