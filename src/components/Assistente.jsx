@@ -174,7 +174,10 @@ export default function Assistente() {
           )}
           {/* No fim de toda conversa: encerrar com o Jãozinho. No meio do pedido, ele continua no servidor. */}
           {conversa.length > 0 && !pensando && atual !== 'finalizar' && (
-            <button type="button" className="assistente-finalizar" onClick={() => perguntar('finalizar')}>Finalizar conversa com o Jãozinho</button>
+            <div className="assistente-fim">
+              <button type="button" className="assistente-finalizar reiniciar" onClick={() => { setConversa([]); setPensando(false); painel.current?.focus(); }}>Reiniciar conversa</button>
+              <button type="button" className="assistente-finalizar" onClick={() => perguntar('finalizar')}>Finalizar conversa com o Jãozinho</button>
+            </div>
           )}
         </div>
         </CarregandoNoLugar.Provider>
