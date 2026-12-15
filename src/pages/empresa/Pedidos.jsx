@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Cylinder, Flame, MapPin } from 'lucide-react';
+import { Cylinder, Flame, MapPin, Plus } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
@@ -19,7 +19,11 @@ const MOTIVO = {
   limite_pendentes: 'Você tem 5 entregas pendentes. Conclua uma para voltar a ofertar.',
   ofertas_esgotadas: 'Já recebeu 3 ofertas.',
 };
-const TEMPOS = [20, 30, 45, 60];
+// De 5 em 5 minutos: até 1 hora à vista; o + mostra até 2 horas
+const TEMPO_MAX = 120;
+const temposAte = (max) => Array.from({ length: max / 5 }, (_, i) => (i + 1) * 5);
+// O último tempo usado pode ser quebrado (do campo antigo): vai para o múltiplo de 5 acima
+const tempoInicial = () => Math.min(TEMPO_MAX, Math.max(5, Math.ceil((Number(lerLocal('butigas-tempo-padrao', 30)) || 30) / 5) * 5));
 
 export default function Pedidos() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();
@@ -111,7 +115,8 @@ function CartaoPedido({ sb, p, restante, onEnviado }) {
   const precos = itens.map((i) => lerLocal(`butigas-preco-${i.tipo}`, i.tipo === 'P13' ? lerLocal('butigas-preco-unitario', 120) : null));
   const [valor, setValor] = useState(precos.every(Boolean)
     ? precos.reduce((soma, preco, n) => soma + preco * itens[n].quantidade, 0).toFixed(2).replace('.', ',') : '');
-  const [tempo, setTempo] = useState(lerLocal('butigas-tempo-padrao', 30));
+  const [tempo, setTempo] = useState(tempoInicial);
+  const [maisTempos, setMaisTempos] = useState(tempo > 60);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState(null);
 
@@ -121,10 +126,10 @@ function CartaoPedido({ sb, p, restante, onEnviado }) {
     if (!v || v <= 0) { setErro('Informe o valor total.'); return; }
     setOcupado(true);
     try {
-      await rpc(sb, 'enviar_oferta', { p_pedido_id: p.pedido_id, p_valor: v, p_tempo_min: Number(tempo) });
+      await rpc(sb, 'enviar_oferta', { p_pedido_id: p.pedido_id, p_valor: v, p_tempo_min: tempo });
       // Com vários tipos, o total não diz o preço de cada um
       if (itens.length === 1) gravarLocal(`butigas-preco-${itens[0].tipo}`, v / itens[0].quantidade);
-      gravarLocal('butigas-tempo-padrao', Number(tempo));
+      gravarLocal('butigas-tempo-padrao', tempo);
       onEnviado();
     } catch (err) { setErro(mensagemErro(err)); } finally { setOcupado(false); }
   }
@@ -153,11 +158,14 @@ function CartaoPedido({ sb, p, restante, onEnviado }) {
           <label className="campo"><span>Valor total (R$)</span>
             <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d,.]/g, ''))} />
           </label>
-          <label className="campo"><span>Chega em (min)</span>
-            <input type="number" inputMode="numeric" min="5" max="240" value={tempo} onChange={(e) => setTempo(e.target.value)} />
-          </label>
-          <div className="chips" style={{ gridColumn: '1 / -1' }}>
-            {TEMPOS.map((t) => <button type="button" key={t} className={Number(tempo) === t ? 'ativo' : ''} onClick={() => setTempo(t)}>{t} min</button>)}
+          <div className="campo tempo-entrega" role="group" aria-label="Tempo estimado de entrega">
+            <span>Tempo estimado de entrega</span>
+            <div className="tempos">
+              {temposAte(maisTempos ? TEMPO_MAX : 60).map((t) => (
+                <button type="button" key={t} className={tempo === t ? 'ativo' : ''} aria-pressed={tempo === t} onClick={() => setTempo(t)}>{t}<small>min</small></button>
+              ))}
+              {!maisTempos && <button type="button" className="tempos-mais" aria-label="Mais de 60 minutos" onClick={() => setMaisTempos(true)}><Plus size={18} /></button>}
+            </div>
           </div>
           {erro && <div className="aviso aviso-erro" style={{ gridColumn: '1 / -1', margin: 0 }}>{erro}</div>}
           <button className="btn" disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar oferta'}</button>

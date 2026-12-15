@@ -589,3 +589,18 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .horario-faixa { display: flex; align-items: center; gap: 0.45rem; }
 .horario-faixa .selecao { width: 6.6rem; min-height: 46px; padding-top: 0.3rem; padding-bottom: 0.3rem; font-size: 0.95rem; }
 @media (max-width: 374px) { .horario-faixa .selecao { justify-content: center; } .horario-faixa .selecao-seta { display: none; } }
+
+/* Tempo estimado da oferta, de 5 em 5 minutos */
+.oferta-form .tempo-entrega { grid-column: 1 / -1; margin: 0; }
+.tempos { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 0.45rem; }
+.tempos button {
+  display: flex; align-items: baseline; justify-content: center; gap: 0.2rem; min-height: 46px; padding: 0.6rem 0.2rem;
+  font: inherit; font-weight: 700; color: var(--texto); background: var(--superficie); cursor: pointer;
+  border: 1.5px solid var(--borda); border-radius: var(--raio-p); transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.tempos button small { display: inline; margin: 0; font-size: 0.75rem; font-weight: 600; opacity: 0.75; }
+.tempos button:hover { border-color: var(--chama); }
+.tempos button.ativo { background: var(--chama); border-color: var(--chama); color: #fff; }
+.tempos button.ativo small { color: inherit; opacity: 0.9; }
+.oferta-form > .campo { grid-column: 1 / -1; margin: 0; }
+.tempos .tempos-mais { align-items: center; color: var(--chama); }
