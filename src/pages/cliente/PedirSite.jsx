@@ -11,7 +11,7 @@ import './cliente.css';
 export default function PedirSite() {
   const sb = supabase('cliente');
   const navegar = useNavigate();
-  const tipo = useLocation().state?.tipo; // botijão tocado na apresentação
+  const escolha = useLocation().state; // botijão escolhido na apresentação ou no assistente
   const [erro, setErro] = useState(null);
   const indo = useRef(false);
 
@@ -26,9 +26,9 @@ export default function PedirSite() {
         if (error) throw error;
       }
       const r = await rpc(sb, 'pedir_pelo_site');
-      navegar(`/t/${r.codigo}`, { replace: true, state: { tipo } });
+      navegar(`/t/${r.codigo}`, { replace: true, state: escolha });
     } catch (e) { setErro(e); indo.current = false; }
-  }, [sb, navegar, tipo]);
+  }, [sb, navegar, escolha]);
 
   useEffect(() => { ir(); }, [ir]);
 

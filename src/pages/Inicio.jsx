@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
+import Assistente from '../components/Assistente.jsx';
 import { TIPOS_BOTIJAO } from '../lib/botijoes.js';
 import './inicio.css';
 
@@ -32,10 +33,14 @@ const DUVIDAS = [
 
 export default function Inicio() {
   return (
+    <>
     <div className="pagina inicio">
       <header className="cabecalho">
         <Marca />
-        <Link to="/admin/login" className="btn btn-texto btn-peq inicio-admin"><LockKeyhole size={16} />Administração</Link>
+        <nav className="ini-topo-links" aria-label="Acessos">
+          <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Revendas</Link>
+          <Link to="/admin/login" className="btn btn-texto btn-peq inicio-admin" aria-label="Administração"><LockKeyhole size={16} /><span className="ini-topo-texto">Administração</span></Link>
+        </nav>
       </header>
 
       <section className="ini-heroi">
@@ -98,6 +103,8 @@ export default function Inicio() {
 
       <footer className="ini-rodape">Butigás · Gás de cozinha da revenda mais perto</footer>
     </div>
+    <Assistente />
+    </>
   );
 }
 

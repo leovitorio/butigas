@@ -1,0 +1,65 @@
+/* Buti: assistente flutuante da apresentação */
+.assistente { position: fixed; z-index: 70; right: max(clamp(0.8rem, 2vw, 1.6rem), env(safe-area-inset-right)); bottom: max(clamp(0.8rem, 2vw, 1.6rem), env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 0.7rem; max-width: calc(100vw - 1.6rem); }
+.buti { display: block; overflow: visible; }
+.buti-olhos { transform-box: fill-box; transform-origin: center; animation: buti-pisca 4.6s infinite; }
+.buti-chama { transform-box: fill-box; transform-origin: 50% 100%; animation: buti-tremula 1.6s ease-in-out infinite; }
+.buti-braco { transform-origin: 420px 300px; }
+.buti-acena .buti-braco { animation: buti-tchau 0.75s ease-in-out infinite alternate; }
+@keyframes buti-pisca { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
+@keyframes buti-tremula { 50% { transform: scale(0.94, 1.07); } }
+@keyframes buti-tchau { from { transform: rotate(-12deg); } to { transform: rotate(16deg); } }
+
+.assistente-botao { display: grid; place-items: center; flex: 0 0 auto; width: 92px; height: 92px; padding: 0; border: 3px solid #fff; border-radius: 50%; cursor: pointer; background: linear-gradient(160deg, #fff, #cfe0f7); box-shadow: 0 12px 34px rgba(4, 20, 48, 0.34); transition: transform var(--transicao); animation: buti-entra 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.assistente-botao:hover { transform: scale(1.06); }
+.assistente-botao:focus-visible { border-radius: 50%; outline: 4px solid var(--chama-media); }
+@keyframes buti-entra { from { opacity: 0; transform: translateY(30px) scale(0.6); } }
+@media (max-width: 599px) { .assistente-botao { width: 74px; height: 74px; } .assistente-botao .buti { width: 59px; height: auto; } }
+
+.assistente-balao { display: flex; align-items: flex-start; margin-bottom: 1.4rem; background: #fff; border-radius: 18px 18px 4px 18px; box-shadow: var(--sombra-alta); animation: aparecer 0.3s ease-out; }
+.assistente-ola { padding: 0.75rem 0 0.75rem 1rem; border: none; background: none; font: inherit; font-size: 0.94rem; line-height: 1.35; text-align: left; color: var(--texto-suave); cursor: pointer; }
+.assistente-ola strong { display: block; color: var(--texto); }
+
+.assistente-painel { display: flex; flex-direction: column; width: min(390px, calc(100vw - 1.6rem)); height: min(580px, calc(100dvh - 5.5rem)); overflow: hidden; background: #fff; border-radius: 26px; box-shadow: 0 24px 70px rgba(4, 20, 48, 0.36); animation: aparecer 0.25s ease-out; }
+.assistente-painel:focus-visible { outline: none; border-radius: 26px; }
+.assistente-painel > header { display: flex; align-items: center; gap: 0.3rem; padding: 0.7rem 0.6rem 0.7rem 0.9rem; color: #fff; background: linear-gradient(135deg, var(--chama-media), var(--chama-escura)); }
+.assistente-painel > header > div { flex: 1; min-width: 0; padding-left: 0.5rem; }
+.assistente-painel header strong { display: block; font-size: 1.15rem; line-height: 1.2; }
+.assistente-painel header small { color: rgba(255, 255, 255, 0.85); }
+.assistente-painel header .btn-icone { color: #fff; background: none; }
+.assistente-painel header .btn-icone:hover { background: rgba(255, 255, 255, 0.16); }
+.assistente-rosto { display: grid; place-items: center; flex: 0 0 64px; height: 64px; border-radius: 50%; background: #fff; }
+.assistente-conversa { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem; background: var(--fundo); }
+.assistente-troca { display: flex; flex-direction: column; align-items: flex-start; }
+.fala { width: fit-content; max-width: 88%; margin: 0 0 0.6rem; padding: 0.65rem 0.95rem; border-radius: 4px 18px 18px 18px; background: #fff; border: 1px solid var(--borda); font-size: 0.97rem; animation: aparecer 0.25s ease-out; }
+.fala.minha { align-self: flex-end; margin-top: 0.5rem; border-radius: 18px 18px 4px 18px; border-color: var(--chama); background: var(--chama); color: #fff; }
+.fala.pensando { display: flex; gap: 5px; padding: 1rem; }
+.fala.pensando i { width: 8px; height: 8px; border-radius: 50%; background: var(--chama-media); animation: buti-ponto 0.9s infinite alternate; }
+.fala.pensando i:nth-child(2) { animation-delay: 0.2s; } .fala.pensando i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes buti-ponto { from { opacity: 0.25; } to { opacity: 1; transform: translateY(-3px); } }
+.assistente-opcoes { display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.8rem; border-top: 1px solid var(--borda); }
+.assistente-opcoes button { min-height: 42px; padding: 0.4rem 0.9rem; border: 1.5px solid #bcd0ec; border-radius: 99px; background: #fff; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--chama); cursor: pointer; transition: background var(--transicao); }
+.assistente-opcoes button:hover { background: var(--chama-clara); }
+.assistente-opcoes button:disabled { opacity: 0.5; cursor: default; }
+
+/* Ações dentro da conversa */
+.assistente-caixa { display: grid; gap: 0.6rem; width: 100%; margin: 0 0 0.6rem; padding: 0.8rem; background: #fff; border: 1px solid var(--borda); border-radius: 18px; animation: aparecer 0.25s ease-out; }
+.assistente-caixa .btn, .assistente-aviso .btn { min-height: 44px; }
+.assistente-tipos { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.assistente-tipos li { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.4rem 0.3rem 0.5rem; border: 1.5px solid var(--borda); border-radius: 14px; transition: border-color var(--transicao), background var(--transicao); }
+.assistente-tipos li.ativo { border-color: var(--chama); background: var(--chama-clara); }
+.assistente-tipos li .botijao { flex: 0 0 auto; width: 34px; }
+.assistente-tipos li > span { flex: 1; min-width: 0; font-size: 0.85rem; color: var(--texto-suave); line-height: 1.2; }
+.assistente-tipos b { display: block; font-size: 0.98rem; color: var(--texto); }
+.assistente-qtd { display: flex; align-items: center; gap: 0.15rem; }
+.assistente-qtd button { display: grid; place-items: center; width: 36px; height: 36px; border: none; border-radius: 10px; background: var(--chama-clara); color: var(--chama); cursor: pointer; }
+.assistente-tipos li.ativo .assistente-qtd button { background: #fff; }
+.assistente-qtd button:disabled { opacity: 0.35; cursor: default; }
+.assistente-qtd output { min-width: 1.7rem; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.assistente-campo { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 700; }
+.assistente-campo input { min-height: 46px; padding: 0.5rem 0.8rem; border: 1.5px solid var(--borda); border-radius: 12px; font: inherit; font-size: 1rem; font-weight: 500; color: var(--texto); background: #fff; }
+.assistente-campo input:focus { border-color: var(--chama); outline: 3px solid var(--chama-anel); outline-offset: 0; }
+.assistente-aviso { display: grid; justify-items: start; margin: 0 0 0.6rem; padding: 0.7rem 0.9rem; border-radius: 14px; font-size: 0.93rem; background: var(--cinza-claro); animation: aparecer 0.25s ease-out; }
+.assistente-caixa .assistente-aviso { margin: 0; }
+.assistente-aviso.ok { background: var(--verde-claro); }
+.assistente-aviso.erro { background: var(--vermelho-claro); color: #8a1c1c; }
+.assistente-aviso .mt { margin-top: 0.6rem; }

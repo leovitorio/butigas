@@ -1117,6 +1117,20 @@ async function main() {
     await esperarErro('quem pediu para não ser contatado não é cadastrado', () => criar(admin, '31966660003'), 'prospect_descartado');
     const id4 = (await criar(admin, '31966660004')).revenda_id;
     esperar('o cadastro antigo com o mesmo número passa a ser a revenda', (await q1(`select revenda_id r from prospects where telefone1='31966660004'`)).r === id4);
+    const ver = async (tel) => (await como(su, null, `select verificar_revenda($1) as r`, [tel], { role: 'anon' }))[0].r;
+    const vv = await ver('3166660001');
+    esperar('visitante confere a revenda pelo WhatsApp (sem o 9 também)', vv.encontrada && vv.nome === 'Gás Manual' && vv.ativa && Object.keys(vv).length === 4, vv);
+    esperar('número desconhecido não é achado', (await ver('31955550000')).encontrada === false);
+    const pedir = async (tel, nome = 'Gás do Zé') => (await como(su, null, `select solicitar_cadastro_revenda($1,$2,'Itabira') as r`, [nome, tel], { role: 'anon' }))[0].r;
+    const n0 = (await q1(`select count(*)::int n from notificacoes where tipo='cadastro_revenda'`)).n;
+    esperar('visitante pede cadastro e o admin é avisado', (await pedir('31955550001')).ok && (await q1(`select count(*)::int n from notificacoes n join admins a on a.user_id = n.user_id where tipo='cadastro_revenda' and corpo like '%Gás do Zé%Itabira%(31) 955550001%'`)).n >= 1);
+    await pedir('31955550001');
+    esperar('o mesmo número no mesmo dia avisa uma vez só', (await q1(`select count(*)::int n from notificacoes where tipo='cadastro_revenda'`)).n - n0 === (await q1(`select count(*)::int n from admins`)).n);
+    esperar('quem já é revenda é avisado para entrar', (await pedir('31966660001')).ja_cadastrada === true);
+    await esperarErro('pedido sem nome é recusado', () => pedir('31955550002', ' '), 'dados_invalidos');
+    await esperarErro('telefone ruim é recusado', () => pedir('123'), 'telefone_invalido');
+    await esperarErro('anon não lê notificações', () => como(su, null, 'select * from notificacoes', [], { role: 'anon' }), 'permission denied');
+    await su.query(`delete from notificacoes where tipo='cadastro_revenda'`);
     for (const x of [id, id4]) await um(su, admin, `select admin_excluir_revenda($1)`, [x]);
     await su.query(`delete from prospects where telefone1 in ('31966660003','31966660004')`);
   }

@@ -15,6 +15,14 @@ const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição se
 const ETAPAS = ['Botijão', 'Quantidade', 'Nome', 'Endereço', 'Resumo'];
 const RESUMO = 4;
 
+// Botijões já escolhidos fora daqui: { tipo } pela apresentação ou { itens: { P13: 2 } } pelo assistente
+function itensIniciais(e) {
+  const validos = Object.entries(e?.itens || {})
+    .filter(([id, n]) => TIPOS_BOTIJAO.some((t) => t.id === id) && Number.isInteger(n) && n > 0 && n <= MAX_BOTIJOES);
+  if (validos.length) return Object.fromEntries(validos);
+  return { [TIPOS_BOTIJAO.some((t) => t.id === e?.tipo) ? e.tipo : 'P13']: 1 };
+}
+
 const enderecoDe = (s) => (s?.logradouro ? {
   cep: mascaraCep(s.cep || ''), logradouro: s.logradouro, numero: s.numero || '', complemento: s.complemento || '',
   bairro: s.bairro || '', municipio: s.municipio || '',
@@ -29,14 +37,14 @@ const lugar = (e) => [e.cep, e.logradouro, e.numero, e.bairro, e.municipio].map(
 export default function FazerPedido({ sb, codigo, sugestao, onCriado }) {
   const navegar = useNavigate();
   const loc = useLocation();
-  const [qtds, setQtds] = useState(() => ({ [TIPOS_BOTIJAO.some((t) => t.id === loc.state?.tipo) ? loc.state.tipo : 'P13']: 1 })); // quantidade por tipo; só os tipos escolhidos
+  const [qtds, setQtds] = useState(() => itensIniciais(loc.state)); // quantidade por tipo; só os tipos escolhidos
   const [nome, setNome] = useState(sugestao?.nome || '');
   const [end, setEnd] = useState(() => enderecoDe(sugestao));
   const [local, setLocal] = useState(null);
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [localizando, setLocalizando] = useState(false);
-  const [alcancada, setAlcancada] = useState(0); // etapa mais adiantada já liberada
+  const [alcancada, setAlcancada] = useState(() => (loc.state?.itens ? 2 : 0)); // etapa mais adiantada já liberada
   const titulo = useRef(null);
   // Última posição achada, com o endereço a que ela pertence
   const posicao = useRef(sugestao?.lat != null ? { lugar: lugar(enderecoDe(sugestao)), lat: sugestao.lat, lng: sugestao.lng } : null);
