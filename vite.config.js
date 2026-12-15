@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: process.env.BASE_SITE || '/', // '/butigas/' no GitHub Pages (scripts/publicar.mjs)
   plugins: [react()],
   server: {
     port: 5173,

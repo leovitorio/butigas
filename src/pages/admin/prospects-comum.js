@@ -1,5 +1,6 @@
 import { soDigitos, urlWhatsApp } from '../../lib/formatar.js';
 import { geocodificar, esperar } from '../../lib/geo.js';
+import { SITE_ABERTO } from '../../lib/site.js';
 
 export const STATUS = [
   { valor: 'nao_visitado', rotulo: 'Não visitado', cor: '#868e96' },
@@ -35,7 +36,7 @@ export const eCelular = (t) => {
 
 // Endereço público do app nos convites: o do .env, ou o próprio site quando publicado
 const ehLocal = /^(localhost|127\.|192\.168\.|10\.)/.test(window.location.hostname);
-export const SITE = (import.meta.env.VITE_SITE_URL || (ehLocal ? 'https://butigas.com.br' : window.location.origin)).replace(/\/$/, '');
+export const SITE = (import.meta.env.VITE_SITE_URL || (ehLocal ? 'https://butigas.com.br' : SITE_ABERTO)).replace(/\/$/, '');
 
 export function mensagemConvite(p) {
   const origem = p.cnpj ? 'nos dados públicos do CNPJ' : 'no Google';

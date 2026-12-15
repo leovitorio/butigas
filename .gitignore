@@ -9,3 +9,4 @@ supabase/.temp/
 supabase/.branches/
 .claude/settings.local.json
 *.log
+dist-site/

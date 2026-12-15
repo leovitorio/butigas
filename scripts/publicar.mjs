@@ -1,4 +1,6 @@
-// Publica o projeto no GitHub: confere segredos, testa o build, faz o commit e o push.
+// Publica o projeto no GitHub: confere segredos, faz o build, o commit e o push.
+//   branch main      código-fonte
+//   branch gh-pages  site pronto, que o GitHub Pages mostra
 //   npm run publicar                     mensagem automática
 //   npm run publicar -- "minha mensagem"
 //   node scripts/publicar.mjs --auto     usado pelo hook do Claude Code (nunca abre janela de login)
@@ -10,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
+const SITE = 'https://leovitorio.github.io/butigas'; // com domínio próprio, troque aqui
+const pastaSite = path.join(raiz, 'dist-site');
 const auto = args.includes('--auto');
 const mensagem = args.filter((a) => a !== '--auto').join(' ').trim();
 
@@ -23,8 +27,9 @@ function terminar(texto, ok = true) {
   process.exit(ok ? 0 : 1);
 }
 
-function git(...a) {
-  const env = { ...process.env };
+function git(...a) { return gitCom({}, ...a); }
+function gitCom(extra, ...a) {
+  const env = { ...process.env, ...extra };
   if (auto) Object.assign(env, { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' });
   const r = spawnSync('git', ['-c', 'core.safecrlf=false', ...a], {
     cwd: raiz, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 90_000,
@@ -77,6 +82,48 @@ function enviar() {
   terminar(`Publicação: o commit ficou salvo aqui, mas o envio falhou. Rode "npm run publicar".\n${r.erro.split('\n').slice(-3).join('\n')}`, false);
 }
 
+// No site só podem ir os valores VITE_ (a chave anon é pública por natureza, protegida pelo RLS)
+function segredosNoSite() {
+  const locais = segredosLocais().filter((s) => !s.nome.startsWith('VITE_'));
+  const achados = [];
+  for (const arq of fs.readdirSync(pastaSite, { recursive: true })) {
+    const caminho = path.join(pastaSite, arq);
+    if (!fs.statSync(caminho).isFile()) continue;
+    const texto = fs.readFileSync(caminho, 'utf8');
+    for (const { nome, valor } of locais) if (texto.includes(valor)) achados.push(`${arq} (${nome})`);
+    for (const [n, re] of PADROES.slice(1)) if (re.test(texto)) achados.push(`${arq} (${n})`);
+    for (const [, corpo] of texto.matchAll(/eyJ[\w-]{15,}\.([\w-]{15,})\.[\w-]{10,}/g)) {
+      if (Buffer.from(corpo, 'base64url').toString().includes('service_role')) achados.push(`${arq} (service_role)`);
+    }
+  }
+  return achados;
+}
+
+// Envia o site pronto para a branch gh-pages sem mexer na pasta nem na branch main
+function publicarSite(titulo) {
+  const falhou = (r) => terminar(`O código foi publicado, mas o site não.\n${r.erro.split('\n').slice(-3).join('\n')}`, false);
+  // O GitHub Pages abre o 404.html nos endereços internos (/pedir, /t/CODIGO): é o próprio app
+  fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, '404.html'));
+  fs.writeFileSync(path.join(pastaSite, '.nojekyll'), '');
+  fs.rmSync(path.join(pastaSite, '_redirects'), { force: true });
+
+  const indice = path.join(raiz, '.git', 'indice-site');
+  fs.rmSync(indice, { force: true });
+  const env = { GIT_INDEX_FILE: indice, GIT_WORK_TREE: pastaSite, GIT_DIR: path.join(raiz, '.git') };
+  let r = gitCom(env, '-C', pastaSite, '-c', 'core.autocrlf=false', 'add', '-A', '-f', '.');
+  if (!r.ok) falhou(r);
+  const arvore = gitCom(env, 'write-tree');
+  if (!arvore.ok) falhou(arvore);
+
+  git('fetch', 'origin', '+refs/heads/gh-pages:refs/remotes/origin/gh-pages');
+  const pai = git('rev-parse', '--verify', '-q', 'refs/remotes/origin/gh-pages');
+  if (pai.ok && git('rev-parse', `${pai.saida}^{tree}`).saida === arvore.saida) return;
+  const commit = git('commit-tree', arvore.saida, ...(pai.ok ? ['-p', pai.saida] : []), '-m', `Site: ${titulo}`);
+  if (!commit.ok) falhou(commit);
+  r = git('push', 'origin', `${commit.saida}:refs/heads/gh-pages`);
+  if (!r.ok) falhou(r);
+}
+
 if (git('branch', '--show-current').saida !== 'main') terminar('Publicação: a pasta não está na branch main, nada foi enviado.', false);
 
 const add = git('add', '-A');
@@ -99,12 +146,18 @@ if (achados.length) {
   terminar(`Publicação BLOQUEADA: há senha ou chave nestes arquivos, nada foi enviado:\n- ${achados.join('\n- ')}`, false);
 }
 
-const build = spawnSync(process.execPath, [path.join(raiz, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error'], {
-  cwd: raiz, encoding: 'utf8', timeout: 120_000,
+const build = spawnSync(process.execPath, [path.join(raiz, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error', '--outDir', pastaSite, '--emptyOutDir'], {
+  cwd: raiz, env: { ...process.env, BASE_SITE: `${new URL(SITE).pathname.replace(/\/$/, '')}/`, VITE_SITE_URL: SITE }, encoding: 'utf8', timeout: 120_000,
 });
 if (build.status !== 0) {
   git('reset');
   terminar(`Publicação: o build falhou, nada foi enviado.\n${(build.stderr || build.stdout || '').trim().slice(0, 600)}`, false);
+}
+
+const noSite = segredosNoSite();
+if (noSite.length) {
+  git('reset');
+  terminar(`Publicação BLOQUEADA: segredo dentro do site pronto, nada foi enviado:\n- ${noSite.join('\n- ')}`, false);
 }
 
 const nomes = [...new Set(mudados.map((a) => path.basename(a)))];
@@ -113,4 +166,5 @@ const commit = git('commit', '-m', titulo, ...(auto ? ['-m', 'Co-Authored-By: Cl
 if (!commit.ok) terminar(`Publicação: o commit falhou.\n${commit.erro || commit.saida}`, false);
 
 enviar();
+publicarSite(titulo);
 terminar(`Publicado no GitHub: ${titulo}`);

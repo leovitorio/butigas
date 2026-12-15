@@ -10,6 +10,7 @@ import { useIntervalo, useRelogio, useVisivel } from '../../lib/hooks.js';
 import { botijoes } from '../../lib/botijoes.js';
 import { hora, mmss, moeda, telefoneBonito, urlWhatsApp } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
+import { SITE_ABERTO } from '../../lib/site.js';
 
 const STATUS = {
   oferta_escolhida: ['Aceito: separar o gás', 'selo-chama'],
@@ -20,7 +21,7 @@ const STATUS = {
 
 // O entregador avança a entrega pelo link, sem login
 const mensagemEntregador = (p) => `Entrega Butigás: ${botijoes(p)} em ${p.bairro}, até ${hora(p.prazo_em)}.\n\n`
-  + `Abra o link para ver o endereço e marcar quando sair, chegar e entregar:\n${window.location.origin}/e/${p.token_entregador}`;
+  + `Abra o link para ver o endereço e marcar quando sair, chegar e entregar:\n${SITE_ABERTO}/e/${p.token_entregador}`;
 
 export default function Entregas() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();

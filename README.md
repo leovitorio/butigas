@@ -349,6 +349,8 @@ Cada pessoa só lê os próprios. Os lidos há mais de 30 dias e qualquer aviso 
 
 ## Publicar no GitHub
 
-`npm run publicar` (ou `npm run publicar -- "mensagem"`) confere se não há senha nos arquivos, testa o build, faz o commit e envia para a branch `main`.
+`npm run publicar` (ou `npm run publicar -- "mensagem"`) confere se não há senha nos arquivos, faz o build, o commit e envia o código para a branch `main`.
+O site pronto vai para a branch `gh-pages`, que o GitHub Pages mostra em https://leovitorio.github.io/butigas/ (**Settings > Pages > Branch: gh-pages**).
+Para usar domínio próprio, troque `SITE` em `scripts/publicar.mjs` antes de imprimir os ímãs: o QR code leva o endereço do site.
 Se algo falhar, nada é enviado; nunca usa `--force`. Os arquivos `.env` ficam só no computador.
 O banco não é atualizado por aqui: para isso, use `npm run sql:aplicar`.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import LogoAnimado from './LogoAnimado.jsx';
+import { BASE } from '../lib/site.js';
 
 const FIXA_MS = 7000;    // tempo com a logo parada
 const ANIMADA_MS = 2600; // tempo da animação (entrada + chama tremulando)
@@ -23,7 +24,7 @@ export default function Marca() {
       <span className="marca-icone" aria-hidden="true">
         {animando
           ? <LogoAnimado key={ciclo} tamanho={36} className="marca-animada" />
-          : <img src="/icons/icon.svg" alt="" width="36" height="36" />}
+          : <img src={`${BASE}icons/icon.svg`} alt="" width="36" height="36" />}
       </span>
       Butigás
     </Link>

@@ -9,6 +9,7 @@ import { useIntervalo, useRelogio, useVisivel } from '../../lib/hooks.js';
 import { botijoes } from '../../lib/botijoes.js';
 import { hora, mmss, moeda, urlWhatsApp } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
+import { SITE_ABERTO } from '../../lib/site.js';
 
 // Acompanha o pedido do cliente: ofertas ao vivo, pedido confirmado e fim
 export default function PedidoEmAndamento({ sb, pedidoId, codigo, onNovoPedido, onFim }) {
@@ -162,7 +163,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
 
 // Abre o WhatsApp com a mensagem pronta; a pessoa escolhe para quem mandar
 export function Compartilhar({ token }) {
-  const texto = `Pedi gás pelo Butigás! Neste link você acompanha a entrega e vê o código para informar ao entregador: ${window.location.origin}/p/${token}`;
+  const texto = `Pedi gás pelo Butigás! Neste link você acompanha a entrega e vê o código para informar ao entregador: ${SITE_ABERTO}/p/${token}`;
   return (
     <a className="btn btn-ok btn-bloco" href={urlWhatsApp('', texto)} target="_blank" rel="noreferrer">
       <MessageCircle />Enviar pelo WhatsApp a quem está em casa
