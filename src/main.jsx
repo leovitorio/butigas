@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/plus-jakarta-sans';
 import App from './App.jsx';
+import CarregandoGlobal from './components/CarregandoGlobal.jsx';
 import { BASE } from './lib/site.js';
 import './styles/global.css';
 
@@ -10,6 +11,7 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter basename={BASE}>
       <App />
+      <CarregandoGlobal />
     </BrowserRouter>
   </StrictMode>,
 );

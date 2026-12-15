@@ -1,10 +1,14 @@
 import { CircleAlert, CircleCheck, Inbox, Info, RotateCw, TriangleAlert } from 'lucide-react';
 import { mensagemErro } from '../lib/erros.js';
-import { CarregandoTela } from './LogoAnimado.jsx';
+import { useCarregando, useCarregandoNoLugar } from '../lib/carregando.js';
 
+// Avisa o carregamento único do app (CarregandoGlobal) enquanto estiver na tela.
+// Dentro do Jãozinho, mostra os pontinhos na própria conversa.
 export function Carregando({ texto = 'Carregando…' }) {
-  // Logo animada num modal de tela inteira
-  return <CarregandoTela texto={texto} />;
+  const noLugar = useCarregandoNoLugar();
+  useCarregando(!noLugar, texto);
+  if (noLugar) return <p className="fala pensando" aria-label={texto}><i /><i /><i /></p>;
+  return <div className="carregando-lugar" aria-hidden="true" />;
 }
 
 export function Vazio({ icone: Icone = Inbox, titulo, children }) {

@@ -103,7 +103,7 @@ export default function Faturas() {
       <Modal aberto={Boolean(pagando)} onFechar={() => setPagando(null)} titulo="Marcar fatura como paga">
         {pagando && <p>{pagando.revenda_nome} · {moeda(pagando.valor_total)} · vence {dataCurta(pagando.vencimento)}</p>}
         <label className="campo"><span>ID da cobrança no gateway (opcional)</span>
-          <input value={gateway} onChange={(e) => setGateway(e.target.value)} placeholder="Ex.: id do Pix no Asaas ou Mercado Pago" />
+          <input value={gateway} onChange={(e) => setGateway(e.target.value)} placeholder="Ex.: id do pagamento no Mercado Pago" />
         </label>
         <div className="pilha">
           <button type="button" className="btn btn-ok btn-bloco" disabled={ocupado} onClick={confirmarPagamento}>{ocupado ? 'Salvando…' : 'Confirmar pagamento'}</button>

@@ -74,8 +74,8 @@
       <div class="ab-bordao"><span style="--i:0">Ó</span><span style="--i:1">o</span><span class="ab-gas">gás!</span></div>
     </div>
     <script>
-      // Abertura: espera as animações de entrada terminarem (logo, nome, frase e reflexo),
-      // deixa a chama tremular mais um pouco e some com fade. Independe do app carregar.
+      // Abertura: espera as animações de entrada terminarem (logo, nome, frase e reflexo)
+      // e a primeira tela do app ficar pronta, com os dados (evento butigas-pronto), e some com fade.
       (function () {
         var ab = document.getElementById('abertura');
         if (!ab) return;
@@ -83,10 +83,13 @@
         var anims = ab.getAnimations ? ab.getAnimations({ subtree: true }) : [];
         var finitas = anims.filter(function (a) { return isFinite(a.effect.getComputedTiming().endTime); })
           .map(function (a) { return a.finished.catch(function () {}); });
-        var limite = new Promise(function (ok) { setTimeout(ok, 6000); }); // nunca prende a tela
-        Promise.race([Promise.all(finitas), limite])
-          .then(function () { return new Promise(function (ok) { setTimeout(ok, 700); }); })
-          .then(sair);
+        var animou = Promise.race([Promise.all(finitas), new Promise(function (ok) { setTimeout(ok, 6000); })])
+          .then(function () { return new Promise(function (ok) { setTimeout(ok, 500); }); });
+        var pronto = new Promise(function (ok) {
+          if (window.butigasPronto) ok(); else window.addEventListener('butigas-pronto', ok, { once: true });
+        });
+        var limite = new Promise(function (ok) { setTimeout(ok, 15000); }); // sem internet, nunca prende a tela
+        Promise.race([Promise.all([animou, pronto]), limite]).then(sair);
       })();
     </script>
     <div id="root"></div>

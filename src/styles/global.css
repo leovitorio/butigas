@@ -568,3 +568,7 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .tempos button.ativo small { color: inherit; opacity: 0.9; }
 .oferta-form > .campo { grid-column: 1 / -1; margin: 0; }
 .tempos .tempos-mais { align-items: center; color: var(--chama); }
+
+/* Carregamento único: fundo cheio, para a tela só aparecer pronta */
+.carregando-global { background: var(--fundo); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.carregando-lugar { min-height: 50vh; }

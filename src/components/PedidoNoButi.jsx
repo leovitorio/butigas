@@ -5,6 +5,7 @@ import { idDoAparelho } from '../lib/aparelho.js';
 import { mensagemErro } from '../lib/erros.js';
 import FazerPedido from '../pages/cliente/FazerPedido.jsx';
 import PedidoEmAndamento from '../pages/cliente/PedidoEmAndamento.jsx';
+import { CarregandoNoLugar } from '../lib/carregando.js';
 import '../pages/cliente/cliente.css';
 
 /**
@@ -50,8 +51,10 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
   if (pedidoId) {
     return (
       <div className="assistente-tela">
+        <CarregandoNoLugar.Provider value>
         <PedidoEmAndamento sb={sb} pedidoId={pedidoId} codigo={codigo}
           onNovoPedido={(id) => setPedidoId(id)} onFim={() => { setPedidoId(null); if (soAcompanhar) onFala?.('pedir'); else carregar(); }} />
+        </CarregandoNoLugar.Provider>
       </div>
     );
   }
@@ -67,8 +70,10 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
   }
   return (
     <div className="assistente-tela">
+      <CarregandoNoLugar.Provider value>
       <FazerPedido sb={sb} codigo={codigo} sugestao={estado.sugestao} aoMudarEtapa={onRolar}
         onCriado={(id) => { setPedidoId(id); return carregar(); }} />
+      </CarregandoNoLugar.Provider>
     </div>
   );
 }

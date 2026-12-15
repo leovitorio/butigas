@@ -54,7 +54,7 @@ export default function Financeiro() {
               <button type="button" className="btn btn-sec btn-bloco mt" onClick={copiarPix}>{copiado ? <><Check />Copiado</> : <><Copy />Copiar chave Pix</>}</button>
             </>
           ) : <p className="suave">A chave Pix será informada pelo Butigás.</p>}
-          <p className="suave mt">Depois de pagar, envie o comprovante ao Butigás pelo WhatsApp.</p>
+          <p className="suave mt">O pagamento é pelo Mercado Pago e a confirmação é na hora: não precisa enviar comprovante.</p>
         </div>
         <div className="cartao">
           <h2>Faturas</h2>
