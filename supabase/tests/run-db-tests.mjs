@@ -731,6 +731,13 @@ async function main() {
     const det = (await um(su, anon, `select pedido_do_cliente($1) as r`, [pNome])).r;
     esperar('o dono consulta de novo o código de entrega', /^[0-9]{4}$/.test(det.codigo_entrega || ''), det);
     await esperarErro('outro cliente não consulta o pedido', () => um(su, outro, `select pedido_do_cliente($1)`, [pNome]), 'pedido_inexistente');
+    // Meus pedidos com um pedido que passou do prazo de ofertas: a lista encerra o pedido e responde
+    await su.query('begin');
+    await su.query(`update pedidos set status = 'aguardando_ofertas', ofertas_ate = now() - interval '20 minutes', revenda_id = null where id = $1`, [pNome]);
+    let mp = null;
+    try { mp = (await um(su, anon, `select meus_pedidos(20) as r`, [], { manterAberta: true })).r; } catch (e) { mp = e.message; }
+    await su.query('rollback');
+    esperar('Meus pedidos funciona com pedido vencido e o encerra', mp?.total === 1 && mp.itens[0].status === 'expirado', mp?.itens?.[0]?.status || mp);
     await limparPendentes();
     const s4 = (await um(su, outro, `select pedir_pelo_site() as r`)).r;
     // Aparelho com endereço bloqueado por trotes não ativa outro

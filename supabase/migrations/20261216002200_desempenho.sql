@@ -91,8 +91,9 @@ create policy sinais_leitura on public.sinais for select to authenticated
          or (select public.is_admin()));
 
 -- Lista de "Meus pedidos" e do Jãozin: os pedidos deste aparelho, mais novos primeiro, já com os detalhes
+-- Não é "stable": ao montar cada pedido, o que já passou do prazo é encerrado (grava no banco)
 create or replace function public.meus_pedidos(p_limite int default 50)
-returns json language plpgsql stable security definer set search_path = public as $$
+returns json language plpgsql security definer set search_path = public as $$
 declare v json;
 begin
   if auth.uid() is null then return json_build_object('total', 0, 'itens', '[]'::json); end if;
