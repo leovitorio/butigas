@@ -74,7 +74,7 @@ const PRIVACIDADE = [
       <li><strong>Durante a entrega</strong>: a revenda escolhida vê o seu nome e o endereço. Assim que o pedido termina, ela deixa de ver.</li>
       <li><strong>90 dias depois da entrega</strong> (ou 30 dias depois de um pedido cancelado ou sem resposta): apagamos do pedido a localização, o código de entrega e os links de acompanhamento. Fica só o que não identifica você: bairro, cidade, botijões, valor e datas, que usamos nas faturas das revendas e na pontualidade.</li>
       <li><strong>12 meses sem pedir</strong>: apagamos o nome e o endereço guardados para sugerir no próximo pedido.</li>
-      <li><strong>Quando você quiser</strong>: o botão <strong>Excluir meus dados</strong>, em “Meus pedidos” (ou pedindo ao assistente Jãozin), apaga tudo isso na hora. Só espere terminar um pedido em andamento.</li>
+      <li><strong>Quando você quiser</strong>: o botão <strong>Excluir meus dados</strong>, em “Meus pedidos” (ou pedindo ao assistente Jãozin), apaga tudo isso na hora. Um pedido em andamento, com o endereço dele, fica até a entrega terminar.</li>
       <li>Registros financeiros das revendas (comissões e faturas): 5 anos, por obrigação fiscal. Eles não têm dados de quem pediu.</li>
       <li>Notificações: apagadas 30 dias depois de lidas, ou em 90 dias. Registros de códigos de acesso: apagados em 2 dias.</li>
       <li>Endereços bloqueados por trotes ficam guardados enquanto o bloqueio valer.</li>

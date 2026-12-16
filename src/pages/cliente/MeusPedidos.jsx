@@ -41,7 +41,11 @@ export default function MeusPedidos() {
 
   async function apagar() {
     setOcupado(true); setMsg(null);
-    try { await excluirMeusDados(sb); setLista([]); setMsg({ tipo: 'ok', texto: 'Pronto: apagamos o seu nome, o endereço e os dados dos seus pedidos. Quando quiser, é só pedir de novo.' }); }
+    try {
+      const r = await excluirMeusDados(sb);
+      if (r?.parcial) { await carregar(); setMsg({ tipo: 'ok', texto: 'Pronto: apagamos os dados dos pedidos já fechados. O pedido em andamento fica até a entrega terminar; depois, toque de novo para apagar o resto.' }); }
+      else { setLista([]); setMsg({ tipo: 'ok', texto: 'Pronto: apagamos o seu nome, o endereço e os dados dos seus pedidos. Quando quiser, é só pedir de novo.' }); }
+    }
     catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); setExcluir(false); }
   }
 
@@ -102,7 +106,7 @@ export default function MeusPedidos() {
         </div>
       )}
       <Confirmacao aberto={excluir} titulo="Excluir os seus dados?" textoSim="Sim, excluir meus dados" perigo ocupado={ocupado} onSim={apagar} onNao={() => setExcluir(false)}>
-        Vamos apagar o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Os pedidos somem desta tela e não dá para desfazer.
+        Vamos apagar o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Não dá para desfazer. Se houver um pedido em andamento, ele e o endereço ficam até a entrega terminar.
       </Confirmacao>
     </MenuSite>
   );

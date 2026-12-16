@@ -4035,22 +4035,25 @@ begin
   return json_build_object('pedidos_entregues', v_ent, 'pedidos_encerrados', v_canc, 'enderecos', v_tags);
 end $$;
 
--- "Excluir meus dados": o cliente apaga na hora o que identifica ele, em todos os pedidos deste aparelho
+-- "Excluir meus dados": o cliente apaga na hora o que identifica ele, em todos os pedidos deste aparelho.
+-- Com pedido em andamento, apaga só os pedidos já fechados: o endereço e a conta ficam até a entrega
+-- terminar (o depósito precisa deles). Depois, é só tocar de novo para apagar o resto.
 create or replace function public.excluir_meus_dados()
 returns json language plpgsql security definer set search_path = public as $$
 declare v_uid uuid := auth.uid(); v_tags uuid[]; v_ped int; v_conta boolean := false;
 begin
   if v_uid is null then raise exception 'nao_autenticado'; end if;
   if exists (select 1 from revenda_membros where user_id = v_uid) or exists (select 1 from admins where user_id = v_uid) then
-    raise exception 'sem_permissao'; -- conta de revenda ou de admin não se apaga por aqui
+    raise exception 'sem_permissao'; -- conta de depósito ou de admin não se apaga por aqui
   end if;
   select array_agg(id) into v_tags from tags where user_id = v_uid or criada_por = v_uid;
+  v_ped := public._anonimizar_pedidos(array(select id from pedidos where tag_id = any(coalesce(v_tags, '{}'))));
+
   if exists (select 1 from pedidos where tag_id = any(coalesce(v_tags, '{}'))
               and status in ('aguardando_ofertas', 'oferta_escolhida', 'em_rota')) then
-    raise exception 'pedido_em_andamento';
+    return json_build_object('ok', true, 'pedidos', v_ped, 'parcial', true);
   end if;
 
-  v_ped := public._anonimizar_pedidos(array(select id from pedidos where tag_id = any(coalesce(v_tags, '{}'))));
   -- Endereço apagado; o que não está bloqueado volta a ficar livre, como um ímã novo
   update tags set nome_cliente = null, telefone_cliente = null, endereco_completo = null, cep = null,
                   logradouro = null, numero = null, complemento = null, bairro = null, municipio = null,
@@ -4068,7 +4071,7 @@ begin
   exception when others then
     raise warning 'conta anônima não apagada: %', sqlerrm;
   end;
-  return json_build_object('ok', true, 'pedidos', v_ped, 'enderecos', coalesce(array_length(v_tags, 1), 0), 'conta_apagada', v_conta);
+  return json_build_object('ok', true, 'pedidos', v_ped, 'parcial', false, 'enderecos', coalesce(array_length(v_tags, 1), 0), 'conta_apagada', v_conta);
 end $$;
 
 revoke execute on function public._anonimizar_pedidos(uuid[]), public._apagar_endereco_tag(uuid),

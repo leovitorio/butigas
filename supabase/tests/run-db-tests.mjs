@@ -1126,7 +1126,8 @@ async function main() {
     await su.query(`update auth.users set is_anonymous = true where id = $1`, [cl.uid]);
     const pe = await criarPedido(cl);
     await ofertar(dono1, pe); const ac = await aceitar(cl, await ofertaDe(pe, R1));
-    await esperarErro('com pedido em andamento, não apaga', () => um(su, cl.uid, `select excluir_meus_dados()`), 'pedido_em_andamento');
+    const parc = (await um(su, cl.uid, `select excluir_meus_dados() as r`)).r;
+    esperar('com pedido em andamento, apaga só os fechados e mantém o endereço e a conta', parc.parcial === true && (await q1(`select endereco_completo from tags where codigo=$1`, [cl.codigo])).endereco_completo !== null && (await q1(`select count(*)::int n from auth.users where id=$1`, [cl.uid])).n === 1, parc);
     await um(su, dono1, `select confirmar_entrega($1,$2,-19.93,-43.93)`, [pe, ac.codigo_entrega]);
     const lim = async () => (await q1(`select _limpar_dados_antigos() as r`)).r;
     await lim();

@@ -22,7 +22,7 @@ const ASSUNTOS = {
   finalizar: { pergunta: 'Finalizar conversa com o Jãozin', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozin. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
   anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'excluir'] },
   instalar: { pergunta: 'Instalar o app', resposta: 'Ótima ideia! Com o Butigás na tela de início, você pede gás com um toque, sem procurar o site, e os avisos do pedido chegam com o nome e a logo do Butigás.', acao: 'instalar', mais: ['pedir', 'acompanhar'] },
-  excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, espere a entrega primeiro.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
+  excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, ele fica guardado até a entrega terminar.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
   verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome do depósito, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
@@ -311,11 +311,15 @@ function ExcluirDados({ onMudou }) {
     try {
       const sb = supabase('cliente');
       const { data: { session } } = await sb.auth.getSession();
-      if (session) await excluirMeusDados(sb);
-      setRes({ ok: true });
+      const r = session ? await excluirMeusDados(sb) : null;
+      setRes({ ok: true, parcial: r?.parcial });
     } catch (e) { setRes({ erro: erroAmigavel(e) }); } finally { setOcupado(false); onMudou(); }
   }
-  if (res?.ok) return <p className="assistente-aviso ok" role="status">Prontinho! Apaguei o seu nome, o endereço e os dados dos seus pedidos neste aparelho. Quando precisar de gás, estou aqui.</p>;
+  if (res?.ok) {
+    return <p className="assistente-aviso ok" role="status">{res.parcial
+      ? 'Prontinho! Apaguei os dados dos pedidos já fechados. O pedido em andamento e o seu endereço ficam até a entrega terminar; depois, é só me pedir de novo para apagar o resto.'
+      : 'Prontinho! Apaguei o seu nome, o endereço e os dados dos seus pedidos neste aparelho. Quando precisar de gás, estou aqui.'}</p>;
+  }
   return (
     <div className="assistente-caixa">
       <button type="button" className="btn btn-bloco btn-perigo" disabled={ocupado} onClick={apagar}>Sim, apagar meus dados</button>
