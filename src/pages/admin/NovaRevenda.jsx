@@ -21,7 +21,7 @@ export default function NovaRevenda({ sb, onFechar, onCriada }) {
   async function salvar(e) {
     e.preventDefault(); setErro(null);
     const tel = telefoneE164(telefone);
-    if (!nome.trim()) { setErro('Informe o nome da revenda.'); return; }
+    if (!nome.trim()) { setErro('Informe o nome do depósito.'); return; }
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua.'); return; }
     if (!endereco.municipio.trim()) { setErro('Informe a cidade.'); return; }
     const cidade = acharCidade(endereco.municipio);
@@ -41,17 +41,17 @@ export default function NovaRevenda({ sb, onFechar, onCriada }) {
   }
 
   return (
-    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Nova revenda" largo>
+    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Novo depósito" largo>
       <form noValidate onSubmit={salvar}>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <label className="campo"><span>Nome</span>
           <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome que o cliente vai ver" autoFocus />
         </label>
         <CamposEndereco valor={endereco} onMudar={setEndereco} colar />
-        <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="WhatsApp" ajuda="É com este número que a revenda recebe o código e entra no app." />
-        <p className="suave">Ela começa ativa, com raio de 20 km. CNPJ e registro ANP podem ser preenchidos depois, no lápis.</p>
+        <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="WhatsApp" ajuda="É com este número que o depósito recebe o código e entra no app." />
+        <p className="suave">Ele começa ativo, com raio de 20 km. CNPJ e registro ANP podem ser preenchidos depois, no lápis.</p>
         <div className="linha">
-          <button className="btn" disabled={ocupado}><Plus size={18} />{ocupado ? 'Salvando…' : 'Cadastrar revenda'}</button>
+          <button className="btn" disabled={ocupado}><Plus size={18} />{ocupado ? 'Salvando…' : 'Cadastrar depósito'}</button>
           <button type="button" className="btn btn-sec" onClick={onFechar} disabled={ocupado}>Cancelar</button>
         </div>
       </form>

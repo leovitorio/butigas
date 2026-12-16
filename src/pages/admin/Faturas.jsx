@@ -42,7 +42,7 @@ export default function Faturas() {
     setOcupado(true);
     try {
       const r = await rpc(sb, 'admin_marcar_fatura_paga', { p_fatura_id: pagando.id, p_gateway_id: gateway.trim() || null });
-      setMsg({ tipo: 'ok', texto: r.bloqueada_financeiro ? 'Fatura paga, mas a revenda continua bloqueada (há outra pendência ou o limite está estourado).' : 'Fatura paga. Revenda desbloqueada.' });
+      setMsg({ tipo: 'ok', texto: r.bloqueada_financeiro ? 'Fatura paga, mas o depósito continua bloqueado (há outra pendência ou o limite está estourado).' : 'Fatura paga. Depósito desbloqueado.' });
       setPagando(null); setGateway(''); carregar();
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); }
   }
@@ -51,7 +51,7 @@ export default function Faturas() {
     setOcupado(true);
     try {
       const r = await rpc(sb, 'admin_fechar_semana');
-      setMsg({ tipo: 'ok', texto: `${r.faturas} fatura(s) criada(s) ou atualizada(s). ${r.bloqueadas} revenda(s) bloqueada(s).` });
+      setMsg({ tipo: 'ok', texto: `${r.faturas} fatura(s) criada(s) ou atualizada(s). ${r.bloqueadas} depósito(s) bloqueado(s).` });
       setFechar(false); carregar();
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); setFechar(false); } finally { setOcupado(false); }
   }
@@ -69,7 +69,7 @@ export default function Faturas() {
         <div className="indicador"><div className="n">{moeda(totalConstr)}</div><div className="r">Em aberto</div></div>
         <div className="indicador"><div className="n">{moeda(totalAberto)}</div><div className="r">A receber</div></div>
         <div className="indicador"><div className="n">{moeda(totalVencido)}</div><div className="r">Vencido</div></div>
-        <div className="indicador"><div className="n">{new Set(lista.filter((f) => f.bloqueada_financeiro).map((f) => f.revenda_id)).size}</div><div className="r">Revendas bloqueadas</div></div>
+        <div className="indicador"><div className="n">{new Set(lista.filter((f) => f.bloqueada_financeiro).map((f) => f.revenda_id)).size}</div><div className="r">Depósitos bloqueados</div></div>
       </div>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       <div className="abas">
@@ -80,11 +80,11 @@ export default function Faturas() {
       {status === 'construcao' ? <EmConstrucao lista={construindo} erro={erroConstr} onTentar={carregar} /> : filtradas.length === 0 ? <Vazio icone={ReceiptText} titulo="Nenhuma fatura aqui" /> : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Revenda</th><th>Período</th><th>Valor</th><th>Vencimento</th><th>Status</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Depósito</th><th>Período</th><th>Valor</th><th>Vencimento</th><th>Status</th><th>Ações</th></tr></thead>
             <tbody>
               {filtradas.map((f) => (
                 <tr key={f.id}>
-                  <td>{f.revenda_nome}{f.bloqueada_financeiro && <><br /><span className="selo selo-erro">Revenda bloqueada</span></>}</td>
+                  <td>{f.revenda_nome}{f.bloqueada_financeiro && <><br /><span className="selo selo-erro">Depósito bloqueado</span></>}</td>
                   <td>{dataCurta(f.periodo_inicio)} a {dataCurta(f.periodo_fim)}</td>
                   <td><strong>{moeda(f.valor_total)}</strong></td>
                   <td>{dataCurta(f.vencimento)}</td>
@@ -120,15 +120,15 @@ export default function Faturas() {
 // Entregas que ainda não viraram fatura: atualiza sozinha a cada entrega confirmada
 function EmConstrucao({ lista, erro, onTentar }) {
   if (erro) return <Erro erro={erro} onTentar={onTentar} />;
-  if (!lista.length) return <Vazio icone={ReceiptText} titulo="Nenhuma fatura em aberto">Cada entrega confirmada começa ou aumenta a fatura da semana da revenda.</Vazio>;
+  if (!lista.length) return <Vazio icone={ReceiptText} titulo="Nenhuma fatura em aberto">Cada entrega confirmada começa ou aumenta a fatura da semana do depósito.</Vazio>;
   return (
     <div className="tabela-rolagem">
       <table className="tabela">
-        <thead><tr><th>Revenda</th><th>Período</th><th>Entregas</th><th>Valor até agora</th><th>Última entrega</th><th>Status</th></tr></thead>
+        <thead><tr><th>Depósito</th><th>Período</th><th>Entregas</th><th>Valor até agora</th><th>Última entrega</th><th>Status</th></tr></thead>
         <tbody>
           {lista.map((f) => (
             <tr key={f.revenda_id + f.fechada}>
-              <td>{f.revenda_nome}{f.bloqueada_financeiro && <><br /><span className="selo selo-erro">Revenda bloqueada</span></>}</td>
+              <td>{f.revenda_nome}{f.bloqueada_financeiro && <><br /><span className="selo selo-erro">Depósito bloqueado</span></>}</td>
               <td>{dataCurta(f.periodo_inicio)} a {dataCurta(f.periodo_fim)}</td>
               <td>{f.entregas}<br /><small className="suave">{contar(f.botijoes)}</small></td>
               <td><strong>{moeda(f.valor_total)}</strong></td>

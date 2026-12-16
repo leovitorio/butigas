@@ -60,7 +60,7 @@ export default function AdminLayout() {
       topoLateral={<Sininho n={notif} semAviso />}
       itens={[
         { para: '/admin', Icone: LayoutDashboard, nome: 'Visão geral', exato: true },
-        { para: '/admin/revendas', Icone: Store, nome: 'Revendas' },
+        { para: '/admin/revendas', Icone: Store, nome: 'Depósitos' },
         { para: '/admin/otp', Icone: KeyRound, nome: 'Códigos OTP', contador: otps },
         { para: '/admin/faturas', Icone: ReceiptText, nome: 'Faturas' },
         { para: '/admin/valores', Icone: Percent, nome: 'Comissão' },

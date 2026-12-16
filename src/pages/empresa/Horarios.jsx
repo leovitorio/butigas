@@ -41,7 +41,7 @@ export default function Horarios() {
     try {
       await rpc(sb, 'definir_horarios', { p_horarios: porDia ? dias : null });
       await recarregarPerfil();
-      setMsg({ tipo: 'ok', texto: porDia ? 'Horários salvos. Já estão valendo.' : 'Salvo. A revenda atende a qualquer hora, todos os dias.' });
+      setMsg({ tipo: 'ok', texto: porDia ? 'Horários salvos. Já estão valendo.' : 'Salvo. O depósito atende a qualquer hora, todos os dias.' });
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); }
   }
 
@@ -50,16 +50,16 @@ export default function Horarios() {
       <h1>Horários de atendimento</h1>
       <Atendimento perfil={perfil} />
       <div className="cartao">
-        <div className="modo-horario mb" role="radiogroup" aria-label="Como a revenda atende">
-          {[[true, CalendarDays, 'Por dia da semana'], [false, SemFim, 'Sempre aberta']].map(([valor, Icone, nome]) => (
+        <div className="modo-horario mb" role="radiogroup" aria-label="Como o depósito atende">
+          {[[true, CalendarDays, 'Por dia da semana'], [false, SemFim, 'Sempre aberto']].map(([valor, Icone, nome]) => (
             <button key={nome} type="button" role="radio" aria-checked={porDia === valor} className={porDia === valor ? 'ativo' : ''}
               onClick={() => { setPorDia(valor); setMsg(null); }}><Icone size={20} />{nome}</button>
           ))}
         </div>
         {porDia ? (
           <>
-            {!salvo && <Aviso>Você ainda não salvou horários: por enquanto a revenda atende a qualquer hora. Ajuste os dias abaixo e salve.</Aviso>}
-            <p className="suave">Fora destes horários a revenda não recebe pedidos novos. Horário de Brasília.</p>
+            {!salvo && <Aviso>Você ainda não salvou horários: por enquanto o depósito atende a qualquer hora. Ajuste os dias abaixo e salve.</Aviso>}
+            <p className="suave">Fora destes horários o depósito não recebe pedidos novos. Horário de Brasília.</p>
             <div className="horarios">
               {SEMANA.map((i) => {
                 const d = dias[i];
@@ -97,10 +97,10 @@ export default function Horarios() {
               })}
             </div>
             <p className="suave mt" style={{ fontSize: '0.88rem' }}>Fecha depois da meia-noite? 18:00 às 02:00 vale até as 2h do dia seguinte. Atende o dia todo? Ligue o 24h daquele dia.</p>
-            {dias.every((d) => !d.aberto) && <Aviso tipo="alerta">Com todos os dias fechados, a revenda não recebe nenhum pedido.</Aviso>}
+            {dias.every((d) => !d.aberto) && <Aviso tipo="alerta">Com todos os dias fechados, o depósito não recebe nenhum pedido.</Aviso>}
           </>
         ) : (
-          <p className="suave">A revenda recebe pedidos a qualquer hora, todos os dias. Para fechar em algum dia ou horário, use “Por dia da semana”.</p>
+          <p className="suave">O depósito recebe pedidos a qualquer hora, todos os dias. Para fechar em algum dia ou horário, use “Por dia da semana”.</p>
         )}
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
         <button type="button" className="btn btn-bloco btn-gigante" disabled={ocupado || !mudou} onClick={salvar}>

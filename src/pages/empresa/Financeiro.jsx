@@ -31,7 +31,7 @@ export default function Financeiro() {
   return (
     <div className="pilha">
       <h1>Financeiro</h1>
-      {d.bloqueada_financeiro && <Aviso tipo="erro">Sua revenda está bloqueada: não recebe pedidos novos até o pagamento ser confirmado.</Aviso>}
+      {d.bloqueada_financeiro && <Aviso tipo="erro">Seu depósito está bloqueado: não recebe pedidos novos até o pagamento ser confirmado.</Aviso>}
       <div className="comparacao">
         <div className="metrica"><div className="n">{moeda(d.semana_valor)}</div><div className="r">Esta semana · {contar(d.semana_botijoes)}</div></div>
         <div className="metrica"><div className="n">{moeda(d.nao_faturado)}</div><div className="r">Fatura em aberto</div></div>

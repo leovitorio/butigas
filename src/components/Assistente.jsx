@@ -21,12 +21,12 @@ const ASSUNTOS = {
   finalizar: { pergunta: 'Finalizar conversa com o Jãozin', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozin. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
   anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'excluir'] },
   excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, espere a entrega primeiro.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
-  verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
-  cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome da revenda, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
-  entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como revenda'], mais: ['verificar', 'pedir'] },
+  verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
+  cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome do depósito, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
+  entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
   qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios.', mais: ['pedir', 'pagar'] },
-  pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para a revenda, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
-  demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada revenda mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
+  pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para o depósito, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
+  demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada depósito mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
 const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar', 'excluir'];
@@ -196,7 +196,7 @@ export default function Assistente() {
   );
 }
 
-function CampoWhats({ valor, onMudar, rotulo = 'WhatsApp da revenda' }) {
+function CampoWhats({ valor, onMudar, rotulo = 'WhatsApp do depósito' }) {
   return (
     <label className="assistente-campo"><span>{rotulo}</span>
       <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(31) 99999-9999" value={valor} onChange={(e) => onMudar(mascaraTelefone(e.target.value))} />
@@ -208,7 +208,7 @@ function Verificar({ onMudou, onCadastrar }) {
   const [tel, setTel] = useState('');
   const [res, setRes] = useState(null);
   const [ocupado, setOcupado] = useState(false);
-  useCarregandoNoAssistente(ocupado, 'Conferindo a revenda…');
+  useCarregandoNoAssistente(ocupado, 'Conferindo o depósito…');
   async function conferir(e) {
     e.preventDefault();
     if (!telefoneOk(tel)) { setRes({ erro: 'Por favor, me passe o WhatsApp com DDD, assim: (31) 99999-9999.' }); onMudou(); return; }
@@ -223,10 +223,10 @@ function Verificar({ onMudou, onCadastrar }) {
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
       {res?.encontrada && (
         <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás{res.ativa ? ' e está recebendo pedidos. Que bom ter vocês com a gente!' : ', mas está desativada no momento. Fale com a nossa equipe, que a gente resolve rapidinho.'}
-          {res.ativa && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como revenda<ArrowRight size={17} /></Link>}</p>
+          {res.ativa && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como depósito<ArrowRight size={17} /></Link>}</p>
       )}
       {res && res.encontrada === false && (
-        <p className="assistente-aviso">Ainda não encontrei uma revenda com esse número, mas dá para resolver agora mesmo!
+        <p className="assistente-aviso">Ainda não encontrei um depósito com esse número, mas dá para resolver agora mesmo!
           <button type="button" className="btn btn-peq mt" onClick={onCadastrar}>Quero cadastrar<ArrowRight size={17} /></button></p>
       )}
     </form>
@@ -242,7 +242,7 @@ function Cadastrar({ onMudou }) {
   useCarregandoNoAssistente(ocupado, 'Enviando o seu pedido de cadastro…');
   async function enviar(e) {
     e.preventDefault();
-    const falta = !nome.trim() ? 'Por favor, me conta o nome da revenda.' : !cidade.trim() ? 'Em qual cidade fica a revenda?' : !telefoneOk(tel) ? 'Por favor, me passe o WhatsApp com DDD.' : null;
+    const falta = !nome.trim() ? 'Por favor, me conta o nome do depósito.' : !cidade.trim() ? 'Em qual cidade fica o depósito?' : !telefoneOk(tel) ? 'Por favor, me passe o WhatsApp com DDD.' : null;
     if (falta) { setRes({ erro: falta }); onMudou(); return; }
     setOcupado(true);
     try {
@@ -253,16 +253,16 @@ function Cadastrar({ onMudou }) {
   if (res?.ok || res?.ja) {
     return (
       <p className="assistente-aviso ok" role="status">
-        {res.ja ? 'Que ótimo, esse número já é de uma revenda do Butigás! É só entrar com ele.'
+        {res.ja ? 'Que ótimo, esse número já é de um depósito do Butigás! É só entrar com ele.'
           : `Prontinho, muito obrigado! Recebemos o pedido de ${nome.trim()}. Nossa equipe vai fazer o cadastro e mandar o código de acesso no WhatsApp ${tel}. Seja muito bem-vindo!`}
         {res.fora && ' Por enquanto atendemos BH e Itabira, mas vamos te avisar com carinho quando chegarmos à sua cidade.'}
-        {res.ja && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como revenda<ArrowRight size={17} /></Link>}
+        {res.ja && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como depósito<ArrowRight size={17} /></Link>}
       </p>
     );
   }
   return (
     <form noValidate className="assistente-caixa" onSubmit={enviar}>
-      <label className="assistente-campo"><span>Nome da revenda</span><input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
+      <label className="assistente-campo"><span>Nome do depósito</span><input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
       <label className="assistente-campo"><span>Cidade</span><input value={cidade} maxLength={80} placeholder="Ex.: Belo Horizonte" onChange={(e) => setCidade(e.target.value)} /></label>
       <CampoWhats valor={tel} onMudar={setTel} />
       <button className="btn btn-bloco" disabled={ocupado}><Send size={18} />{ocupado ? 'Enviando…' : 'Pedir cadastro'}</button>

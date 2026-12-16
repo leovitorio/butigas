@@ -11,7 +11,7 @@ export default function MenuSite({ topo, children }) {
       { para: '/', Icone: House, nome: 'Início', exato: true },
       { para: '/pedir', Icone: Flame, nome: 'Pedir gás', ativo: pathname === '/pedir' || pathname.startsWith('/t/') },
       { para: '/meus-pedidos', Icone: ClipboardList, nome: 'Meus pedidos' },
-      { para: '/empresa/login', Icone: Store, nome: 'Sou revenda' },
+      { para: '/empresa/login', Icone: Store, nome: 'Sou depósito de gás' },
     ]}>
       {children}
       <RodapeLegal />

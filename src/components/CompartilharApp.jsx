@@ -9,7 +9,7 @@ const SITE = (import.meta.env.VITE_SITE_URL || (ehLocal ? 'https://leovitorio.gi
 const TEXTO = [
   '*Olha essa novidade que eu encontrei!*',
   '',
-  'Com o *Butigás* você acha as revendas de gás de cozinha *mais perto de você*. Elas mandam o preço e o prazo de entrega, e você escolhe a melhor.',
+  'Com o *Butigás* você acha os depósitos de gás de cozinha *mais perto de você*. Eles mandam o preço e o prazo de entrega, e você escolhe a melhor.',
   '',
   '• Sem baixar app',
   '• Sem cadastro',

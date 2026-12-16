@@ -12,7 +12,7 @@ import { mensagemErro } from '../../lib/erros.js';
 
 const SITUACAO = {
   aberta: ['Aberta para oferta', 'selo-chama'],
-  busca_perto: ['Buscando revendas mais perto', 'selo-info'],
+  busca_perto: ['Buscando depósitos mais perto', 'selo-info'],
   aguardando_cliente: ['Cliente escolhendo', 'selo-alerta'],
   encerrada: ['Tempo de oferta encerrado', ''],
   em_entrega: ['Sua · em entrega', 'selo-info'],
@@ -115,9 +115,9 @@ export default function Solicitacoes() {
               </div>
             )}
           </>
-        ) : <small className="suave">Só o dono da revenda pode mudar o raio.</small>}
+        ) : <small className="suave">Só o dono do depósito pode mudar o raio.</small>}
         <div className="raio-endereco">
-          <span><strong>Endereço da revenda:</strong> {[perfil.revenda.endereco, perfil.revenda.municipio].filter(Boolean).join(', ') || 'não informado'}</span>
+          <span><strong>Endereço do depósito:</strong> {[perfil.revenda.endereco, perfil.revenda.municipio].filter(Boolean).join(', ') || 'não informado'}</span>
           {dono && <button type="button" className="btn btn-sec btn-peq" onClick={() => { setMsg(null); setTrocando(true); }}><Pencil size={16} />Trocar endereço</button>}
         </div>
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
@@ -136,7 +136,7 @@ export default function Solicitacoes() {
       </div>
 
       {lista.length === 0 ? (
-        <Vazio icone={ClipboardList} titulo="Nenhuma solicitação aqui">Os pedidos de gás feitos a até {km(raio)} da revenda aparecem nesta lista.</Vazio>
+        <Vazio icone={ClipboardList} titulo="Nenhuma solicitação aqui">Os pedidos de gás feitos a até {km(raio)} do depósito aparecem nesta lista.</Vazio>
       ) : (
         <ul className="solicitacoes">
           {lista.map((s) => {

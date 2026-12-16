@@ -107,7 +107,7 @@ begin
       from pedidos p join tags t on t.id = p.tag_id where p.id = new.pedido_id;
     select nome into v_rev from revendas where id = new.revenda_id;
     perform public._notificar(v_user, 'oferta_nova', 'Nova oferta para o seu pedido',
-      coalesce(v_rev, 'Uma revenda') || ' oferece ' || public._moeda(new.valor)
+      coalesce(v_rev, 'Um depósito') || ' oferece ' || public._moeda(new.valor)
         || ' e chega em até ' || new.tempo_estimado_min || ' min.',
       '/t/' || v_cod);
   elsif new.status = 'recusada' and old.status = 'pendente' then
@@ -151,11 +151,11 @@ begin
 
     elsif new.status = 'em_rota' then
       perform public._notificar(t.user_id, 'em_rota', 'Seu gás saiu para entrega',
-        coalesce(v_rev, 'A revenda') || ' está a caminho. Tenha o código de entrega em mãos.', v_link_cli);
+        coalesce(v_rev, 'O depósito') || ' está a caminho. Tenha o código de entrega em mãos.', v_link_cli);
 
     elsif new.status = 'entregue' then
       perform public._notificar(t.user_id, 'entregue', 'Gás entregue',
-        'Entrega de ' || coalesce(v_rev, 'sua revenda') || ' confirmada. Obrigado por usar o Butigás!', v_link_cli);
+        'Entrega de ' || coalesce(v_rev, 'seu depósito') || ' confirmada. Obrigado por usar o Butigás!', v_link_cli);
 
     elsif new.status = 'cancelado' then
       if new.cancelado_por = 'cliente' and new.revenda_id is not null then
@@ -171,8 +171,8 @@ begin
             '/empresa/entregas');
         end if;
       elsif new.cancelado_por = 'revenda_trote' then
-        perform public._notificar(t.user_id, 'cancelado', 'Pedido cancelado pela revenda',
-          'A revenda informou que não reconheceu o pedido. Se foi engano, fale com o suporte do Butigás.', v_link_cli);
+        perform public._notificar(t.user_id, 'cancelado', 'Pedido cancelado pelo depósito',
+          'O depósito informou que não reconheceu o pedido. Se foi engano, fale com o suporte do Butigás.', v_link_cli);
       elsif new.cancelado_por = 'admin' then
         perform public._notificar(t.user_id, 'cancelado', 'Pedido cancelado pelo suporte',
           'O suporte do Butigás cancelou o seu pedido. Você pode pedir de novo quando quiser.', v_link_cli);
@@ -189,7 +189,7 @@ begin
         perform public._notificar(t.user_id, 'expirado', 'O tempo para escolher acabou',
           'Nenhuma oferta foi escolhida a tempo. Peça de novo para receber ofertas novas.', v_link_cli);
       else
-        perform public._notificar(t.user_id, 'expirado', 'Nenhuma revenda respondeu',
+        perform public._notificar(t.user_id, 'expirado', 'Nenhum depósito respondeu',
           'Não chegaram ofertas para o seu pedido. Tente de novo em alguns minutos.', v_link_cli);
       end if;
     end if;
@@ -204,7 +204,7 @@ begin
   -- Entrega travada por código errado
   if old.travado_em is null and new.travado_em is not null then
     perform public._notificar_admins('travado', 'Entrega travada',
-      'Código errado ' || new.tentativas_codigo || ' vezes no pedido de ' || coalesce(v_rev, 'uma revenda')
+      'Código errado ' || new.tentativas_codigo || ' vezes no pedido de ' || coalesce(v_rev, 'um depósito')
         || ' em ' || coalesce(t.bairro, 'bairro não informado') || '. Resolva na visão geral.',
       '/admin');
   end if;
@@ -243,10 +243,10 @@ begin
     if new.status = 'vencida' then
       perform public._notificar_revenda(new.revenda_id, array['dono'], 'fatura_vencida', 'Fatura vencida',
         public._moeda(new.valor_total) || ' venceu em ' || to_char(new.vencimento, 'DD/MM')
-          || '. Pague para não ter a revenda bloqueada.',
+          || '. Pague para não ter o depósito bloqueado.',
         '/empresa/financeiro');
       perform public._notificar_admins('fatura_vencida', 'Fatura vencida',
-        coalesce(v_rev, 'Revenda') || ' · ' || public._moeda(new.valor_total)
+        coalesce(v_rev, 'Depósito') || ' · ' || public._moeda(new.valor_total)
           || ' · venceu em ' || to_char(new.vencimento, 'DD/MM') || '.',
         '/admin/faturas');
     elsif new.status = 'paga' then
@@ -269,12 +269,12 @@ create or replace function public._notif_bloqueio() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.bloqueada_financeiro and not old.bloqueada_financeiro then
-    perform public._notificar_revenda(new.id, array['dono','atendente'], 'bloqueio', 'Revenda bloqueada',
+    perform public._notificar_revenda(new.id, array['dono','atendente'], 'bloqueio', 'Depósito bloqueado',
       'Há pendência financeira: vocês não recebem pedidos novos até o pagamento.', '/empresa/financeiro');
-    perform public._notificar_admins('bloqueio', 'Revenda bloqueada',
-      new.nome || ' foi bloqueada por pendência financeira.', '/admin/revendas');
+    perform public._notificar_admins('bloqueio', 'Depósito bloqueado',
+      new.nome || ' foi bloqueado por pendência financeira.', '/admin/revendas');
   elsif old.bloqueada_financeiro and not new.bloqueada_financeiro then
-    perform public._notificar_revenda(new.id, array['dono','atendente'], 'desbloqueio', 'Revenda liberada',
+    perform public._notificar_revenda(new.id, array['dono','atendente'], 'desbloqueio', 'Depósito liberado',
       'A pendência foi resolvida: vocês voltam a receber pedidos.', '/empresa');
   end if;
   return null;

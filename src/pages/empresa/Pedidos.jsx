@@ -12,9 +12,9 @@ import { gravarLocal, lerLocal } from '../../lib/aparelho.js';
 import Atendimento from './Atendimento.jsx';
 
 const MOTIVO = {
-  bloqueada_financeiro: 'Revenda bloqueada por pendência financeira.',
+  bloqueada_financeiro: 'Depósito bloqueado por pendência financeira.',
   papel: 'Entregadores não enviam ofertas.',
-  fechada: 'Revenda fechada agora: ajuste os horários para ofertar.',
+  fechada: 'Depósito fechado agora: ajuste os horários para ofertar.',
   janela_encerrada: 'Tempo para ofertar encerrado.',
   limite_pendentes: 'Você tem 5 entregas pendentes. Conclua uma para voltar a ofertar.',
   ofertas_esgotadas: 'Já recebeu 3 ofertas.',
@@ -96,7 +96,7 @@ export default function Pedidos() {
       {erro && <Erro erro={erro} onTentar={carregar} />}
 
       {!lista ? <Carregando texto="Buscando pedidos…" /> : lista.length === 0 ? (
-        <Vazio icone={Flame} titulo="Nenhum pedido agora">Quando um cliente perto de você pedir gás, ele aparece aqui na hora. A busca começa pelas revendas abertas a até 5 km e vai se ampliando, até o raio que você configurou.</Vazio>
+        <Vazio icone={Flame} titulo="Nenhum pedido agora">Quando um cliente perto de você pedir gás, ele aparece aqui na hora. A busca começa pelos depósitos abertos a até 5 km e vai se ampliando, até o raio que você configurou.</Vazio>
       ) : (
         <div className="grade-cartoes">
           {lista.map((p) => (

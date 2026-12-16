@@ -37,8 +37,8 @@ begin
   if (select count(distinct corpo) from notificacoes where tipo = 'cadastro_revenda' and criado_em > now() - interval '1 hour') >= 20 then
     raise exception 'muitas_tentativas';
   end if;
-  perform public._notificar_admins('cadastro_revenda', 'Revenda quer se cadastrar',
-    trim(p_nome) || ' · ' || trim(p_cidade) || ' · WhatsApp ' || v_fone || '. Cadastre em Revendas > Nova revenda.', '/admin/revendas');
+  perform public._notificar_admins('cadastro_revenda', 'Depósito quer se cadastrar',
+    trim(p_nome) || ' · ' || trim(p_cidade) || ' · WhatsApp ' || v_fone || '. Cadastre em Depósitos > Novo depósito.', '/admin/revendas');
   return json_build_object('ok', true);
 end $$;
 

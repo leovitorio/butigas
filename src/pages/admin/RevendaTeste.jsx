@@ -17,7 +17,7 @@ export const erroRevenda = (e) => (e?.extra?.code === 'PGRST202'
 
 // Revenda de mentira para experimentar o app. Pode ser excluída depois, com tudo o que gerou.
 export default function RevendaTeste({ sb, onFechar, onCriada }) {
-  const [nome, setNome] = useState('Revenda Teste');
+  const [nome, setNome] = useState('Depósito Teste');
   const [telefone, setTelefone] = useState('');
   const [endereco, setEndereco] = useState(ENDERECO_VAZIO);
   const [raio, setRaio] = useState(20);
@@ -33,7 +33,7 @@ export default function RevendaTeste({ sb, onFechar, onCriada }) {
   async function salvar(e) {
     e.preventDefault(); setErro(null);
     const tel = telefoneE164(telefone);
-    if (!nome.trim()) { setErro('Dê um nome para a revenda.'); return; }
+    if (!nome.trim()) { setErro('Dê um nome para o depósito.'); return; }
     if (!tel) { setErro('Informe um WhatsApp válido, com DDD.'); return; }
     if (!endereco.municipio.trim()) { setErro('Informe o CEP ou escreva a cidade.'); return; }
     const cidade = acharCidade(endereco.municipio);
@@ -57,13 +57,13 @@ export default function RevendaTeste({ sb, onFechar, onCriada }) {
   }
 
   return (
-    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Nova revenda de teste" largo>
+    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Novo depósito de teste" largo>
       <form noValidate onSubmit={salvar}>
-        <p className="suave">Não precisa de CNPJ nem de registro ANP. Enquanto estiver ativa, ela recebe pedidos de verdade da região: exclua quando terminar.</p>
+        <p className="suave">Não precisa de CNPJ nem de registro ANP. Enquanto estiver ativo, ele recebe pedidos de verdade da região: exclua quando terminar.</p>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <div className="grade-2">
           <label className="campo"><span>Nome no app</span><input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
-          <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="WhatsApp do dono *" ajuda="Use um número seu: é com ele que você entra como empresa." />
+          <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="WhatsApp do dono *" ajuda="Use um número seu: é com ele que você entra como depósito." />
         </div>
         <CamposEndereco valor={endereco} onMudar={setEndereco} colar />
         <label className="campo"><span>Raio de entrega (km)</span>
@@ -75,7 +75,7 @@ export default function RevendaTeste({ sb, onFechar, onCriada }) {
           </button>
         </div>
         <div className="linha">
-          <button className="btn" disabled={ocupado}>{ocupado ? 'Aguarde…' : 'Criar revenda de teste'}</button>
+          <button className="btn" disabled={ocupado}>{ocupado ? 'Aguarde…' : 'Criar depósito de teste'}</button>
           <button type="button" className="btn btn-sec" onClick={onFechar} disabled={ocupado}>Cancelar</button>
         </div>
       </form>

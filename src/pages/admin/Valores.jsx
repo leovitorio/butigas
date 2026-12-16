@@ -51,7 +51,7 @@ function Formulario({ sb, salvo, onSalvo }) {
 
   return (
     <form noValidate className="cartao" onSubmit={salvar}>
-      <p className="suave">Quanto o Butigás cobra da revenda sobre o valor de cada entrega, para todos os botijões. A cobrança entra na fatura da semana quando a entrega é confirmada; o que já foi entregue não muda.</p>
+      <p className="suave">Quanto o Butigás cobra do depósito sobre o valor de cada entrega, para todos os botijões. A cobrança entra na fatura da semana quando a entrega é confirmada; o que já foi entregue não muda.</p>
       <label className="comissao-campo">
         <span className="comissao-icone" aria-hidden="true"><Percent size={26} /></span>
         <span className="valor-nome"><strong>Comissão por entrega</strong><small className="suave">De 0 a 30%</small></span>
@@ -63,7 +63,7 @@ function Formulario({ sb, salvo, onSalvo }) {
         </span>
       </label>
       {pct !== null && (
-        <p className="comissao-exemplo">Exemplo: num pedido de {moeda(120)}, a revenda paga <strong>{moeda(Math.round(120 * pct) / 100)}</strong>.</p>
+        <p className="comissao-exemplo">Exemplo: num pedido de {moeda(120)}, o depósito paga <strong>{moeda(Math.round(120 * pct) / 100)}</strong>.</p>
       )}
       {pct === null && <Aviso tipo="alerta">Use um valor de 0 a 30, com até 2 casas. Exemplo: 1 ou 2,5.</Aviso>}
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}

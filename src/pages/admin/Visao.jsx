@@ -54,7 +54,7 @@ export default function Visao() {
         <div className="indicador"><div className="n">{dados.hoje.entregues}</div><div className="r">Entregues hoje</div></div>
         <div className="indicador"><div className="n">{dados.hoje.expirados + dados.hoje.cancelados}</div><div className="r">Expirados/cancelados hoje</div></div>
         <div className="indicador"><div className="n">{dados.em_andamento.length}</div><div className="r">Em andamento agora</div></div>
-        <div className="indicador"><div className="n">{dados.revendas_ativas}</div><div className="r">Revendas ativas</div></div>
+        <div className="indicador"><div className="n">{dados.revendas_ativas}</div><div className="r">Depósitos ativos</div></div>
         <div className="indicador"><div className="n">{dados.revendas_bloqueadas}</div><div className="r"><Link to="/admin/faturas">Bloqueadas (financeiro)</Link></div></div>
         <div className="indicador"><div className="n">{dados.otp_pendentes}</div><div className="r"><Link to="/admin/otp">Códigos OTP a enviar</Link></div></div>
       </div>
@@ -66,7 +66,7 @@ export default function Visao() {
       {dados.em_andamento.length === 0 ? <Vazio icone={Flame} titulo="Nenhum pedido em andamento" /> : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Criado</th><th>Local</th><th>Qtd</th><th>Status</th><th>Revenda</th><th>Valor</th><th>Prazo</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Criado</th><th>Local</th><th>Qtd</th><th>Status</th><th>Depósito</th><th>Valor</th><th>Prazo</th><th>Ações</th></tr></thead>
             <tbody>
               {dados.em_andamento.map((p) => {
                 const prazo = p.aceito_em ? new Date(new Date(p.aceito_em).getTime() + p.tempo_prometido_min * 60000) : null;

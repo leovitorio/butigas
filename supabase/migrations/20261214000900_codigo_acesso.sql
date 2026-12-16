@@ -138,17 +138,17 @@ begin
   select * into m from revenda_membros where telefone = v_tel;
 
   if public._conta_protegida(v_tel) then
-    v_motivo := 'é o número de uma conta de administrador. Use outro número para a revenda.';
+    v_motivo := 'é o número de uma conta de administrador. Use outro número para o depósito.';
   elsif m.id is not null then
     select ativa into v_ativa from revendas where id = m.revenda_id;
-    if not m.ativo then v_motivo := 'é de um membro desativado. Reative em Revendas para liberar o acesso.';
-    elsif not v_ativa then v_motivo := 'é de uma revenda desativada. Reative em Revendas para liberar o acesso.'; end if;
+    if not m.ativo then v_motivo := 'é de um membro desativado. Reative em Depósitos para liberar o acesso.';
+    elsif not v_ativa then v_motivo := 'é de um depósito desativado. Reative em Depósitos para liberar o acesso.'; end if;
   else
     select status_prospeccao into v_status from prospects p
      where p.revenda_id is null
        and public._tel_curto(coalesce(nullif(p.telefone1, ''), p.telefone2)) = public._tel_curto(v_tel)
      order by (p.status_prospeccao = 'descartado') limit 1;
-    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre a empresa em Revendas > Nova revenda.';
+    if v_status is null then v_motivo := 'não está cadastrado. Confira o número ou cadastre o depósito em Depósitos > Novo depósito.';
     elsif v_status = 'descartado' then v_motivo := 'é de uma empresa descartada: pediu para não ser contatada.';
     else
       -- A própria empresa pediu para entrar: vale como convite, mesmo que ele ainda não tenha sido enviado
@@ -168,7 +168,7 @@ begin
       -- Passou do limite por hora: o último código continua valendo e volta para a lista
       select codigo into v_cod from codigos_empresa where telefone = v_tel and tentativas < 5 and expira_em > now();
       if v_cod is null then
-        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Revendas.';
+        v_motivo := 'pediu código muitas vezes na última hora e o último está travado. Envie outro pelo ícone da chave em Depósitos.';
       else
         update otp_pendentes set tipo = 'empresa', codigo = v_cod, motivo = null, enviado_em = null, enviado_por = null, criado_em = now()
          where id = (select id from otp_pendentes where telefone = v_tel order by (tipo = 'empresa') desc nulls last, criado_em desc limit 1);

@@ -81,7 +81,7 @@ export default function Otp() {
                 <small className="suave">Pediu {haQuanto(o.criado_em, agora)}</small>
               </div>
               <div className="linha">
-                <Link className="btn" to="/admin/revendas">Revendas</Link>
+                <Link className="btn" to="/admin/revendas">Depósitos</Link>
                 {!o.enviado_em && <button type="button" className="btn btn-sec" onClick={() => marcar(o)}>Dispensar</button>}
               </div>
             </div>
@@ -93,13 +93,13 @@ export default function Otp() {
               <div className="otp-codigo">{o.codigo}</div>
               <div>{telefoneBonito(o.telefone)}</div>
               <small className="suave">
-                {haQuanto(o.criado_em, agora)}{o.tipo === 'empresa' ? ' · revenda' : o.tipo ? ` · ${o.tipo}` : ''}
+                {haQuanto(o.criado_em, agora)}{o.tipo === 'empresa' ? ' · depósito' : o.tipo ? ` · ${o.tipo}` : ''}
                 {vencido && ' · vencido'}{o.enviado_em && ' · enviado'}
               </small>
             </div>
             <div className="linha">
               <a className="btn btn-ok" target="_blank" rel="noreferrer"
-                href={urlWhatsApp(o.telefone, o.tipo === 'empresa' ? mensagemCodigo('sua revenda', o.telefone, o.codigo) : mensagem(o.codigo))}>Abrir WhatsApp</a>
+                href={urlWhatsApp(o.telefone, o.tipo === 'empresa' ? mensagemCodigo('seu depósito', o.telefone, o.codigo) : mensagem(o.codigo))}>Abrir WhatsApp</a>
               {!o.enviado_em && <button type="button" className="btn btn-sec" onClick={() => marcar(o)}>Marcar enviado</button>}
             </div>
           </div>

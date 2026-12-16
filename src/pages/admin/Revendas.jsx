@@ -34,7 +34,7 @@ export default function Revendas() {
   async function alternarAtiva(r) {
     const { error } = await sb.from('revendas').update({ ativa: !r.ativa }).eq('id', r.id);
     if (error) setMsg({ tipo: 'erro', texto: error.message });
-    else { setMsg({ tipo: 'ok', texto: `${r.nome} ${r.ativa ? 'desativada' : 'ativada'}.` }); carregar(); }
+    else { setMsg({ tipo: 'ok', texto: `${r.nome} ${r.ativa ? 'desativado' : 'ativado'}.` }); carregar(); }
   }
 
   // Código para o dono entrar (o que está valendo; só gera outro se não houver)
@@ -57,19 +57,19 @@ export default function Revendas() {
   return (
     <div>
       <div className="linha-entre cabecalho-pagina">
-        <h1>Revendas</h1>
+        <h1>Depósitos</h1>
         <div className="acoes-linha">
-          <button type="button" className="btn btn-peq" onClick={() => { setMsg(null); setCriando(true); }}><Plus size={18} />Nova revenda</button>
-          <button type="button" className="btn btn-sec btn-peq" onClick={() => { setMsg(null); setCriandoTeste(true); }}><FlaskConical size={18} />Nova revenda de teste</button>
+          <button type="button" className="btn btn-peq" onClick={() => { setMsg(null); setCriando(true); }}><Plus size={18} />Novo depósito</button>
+          <button type="button" className="btn btn-sec btn-peq" onClick={() => { setMsg(null); setCriandoTeste(true); }}><FlaskConical size={18} />Novo depósito de teste</button>
         </div>
       </div>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       {lista.length === 0 ? (
-        <Vazio icone={Store} titulo="Nenhuma revenda cadastrada">Clique em “Nova revenda” e informe o nome, o endereço e o WhatsApp dela.</Vazio>
+        <Vazio icone={Store} titulo="Nenhum depósito cadastrado">Clique em “Novo depósito” e informe o nome, o endereço e o WhatsApp dele.</Vazio>
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Revenda</th><th>Situação</th><th>Raio / limite</th><th>Desempenho</th><th>Financeiro</th><th>Membros</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Depósito</th><th>Situação</th><th>Raio / limite</th><th>Desempenho</th><th>Financeiro</th><th>Membros</th><th>Ações</th></tr></thead>
             <tbody>
               {lista.map((r) => (
                 <tr key={r.id}>
@@ -106,15 +106,15 @@ export default function Revendas() {
       {editando && <EditarRevenda sb={sb} revenda={lista.find((x) => x.id === editando.id) || editando} onFechar={() => setEditando(null)} onSalvo={() => { carregar(); }} />}
       {criando && (
         <NovaRevenda sb={sb} onFechar={() => setCriando(false)}
-                     onCriada={(nome) => { setCriando(false); setMsg({ tipo: 'ok', texto: `${nome} cadastrada e ativa. Clique no ícone da chave para enviar o código de acesso.` }); carregar(); }} />
+                     onCriada={(nome) => { setCriando(false); setMsg({ tipo: 'ok', texto: `${nome} cadastrado e ativo. Clique no ícone da chave para enviar o código de acesso.` }); carregar(); }} />
       )}
       {criandoTeste && (
         <RevendaTeste sb={sb} onFechar={() => setCriandoTeste(false)}
-                      onCriada={(nome) => { setCriandoTeste(false); setMsg({ tipo: 'ok', texto: `${nome} criada. Para entrar, clique no ícone da chave e envie o código.` }); carregar(); }} />
+                      onCriada={(nome) => { setCriandoTeste(false); setMsg({ tipo: 'ok', texto: `${nome} criado. Para entrar, clique no ícone da chave e envie o código.` }); carregar(); }} />
       )}
       {excluindo && (
         <ExcluirRevenda sb={sb} revenda={excluindo} onFechar={() => setExcluindo(null)}
-                        onExcluida={() => { setMsg({ tipo: 'ok', texto: `${excluindo.nome} foi excluída.` }); setExcluindo(null); carregar(); }} />
+                        onExcluida={() => { setMsg({ tipo: 'ok', texto: `${excluindo.nome} foi excluído.` }); setExcluindo(null); carregar(); }} />
       )}
     </div>
   );
@@ -131,9 +131,9 @@ function ExcluirRevenda({ sb, revenda, onFechar, onExcluida }) {
   }
 
   return (
-    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Excluir revenda?">
-      <p><strong>{revenda.nome}</strong> será excluída de vez, com os membros dela{revenda.teste ? ', os pedidos, as ofertas e as cobranças do teste' : ''}. Não dá para desfazer.</p>
-      {!revenda.teste && <p className="suave">Só é possível excluir quem nunca teve pedido nem cobrança. Se ela já tiver histórico, use “Desativar”.</p>}
+    <Modal aberto onFechar={ocupado ? undefined : onFechar} titulo="Excluir depósito?">
+      <p><strong>{revenda.nome}</strong> será excluído de vez, com os membros dele{revenda.teste ? ', os pedidos, as ofertas e as cobranças do teste' : ''}. Não dá para desfazer.</p>
+      {!revenda.teste && <p className="suave">Só é possível excluir quem nunca teve pedido nem cobrança. Se ele já tiver histórico, use “Desativar”.</p>}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <div className="linha mt">
         <button type="button" className="btn btn-perigo" disabled={ocupado} onClick={excluir}><Trash2 size={18} />{ocupado ? 'Excluindo…' : 'Excluir'}</button>

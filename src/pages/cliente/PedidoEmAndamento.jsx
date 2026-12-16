@@ -113,7 +113,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
         {ofertas.length === 0 ? (
           <div className="cartao procurando">
             <span className="chama-anim" aria-hidden="true"><Flame size={40} strokeWidth={1.75} /></span>
-            <h2>Procurando revendas abertas a até {String(pedido.raio_km ?? 5).replace('.', ',')} km…</h2>
+            <h2>Procurando depósitos abertos a até {String(pedido.raio_km ?? 5).replace('.', ',')} km…</h2>
             <Aneis pedido={pedido} agora={agora} />
             <p className="suave">Começamos pelas mais próximas. As ofertas aparecem aqui sozinhas: não precisa atualizar a página.</p>
           </div>
@@ -139,7 +139,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
         {janelaAberta ? (
           <>
             <div className="contagem">{mmss(restante)}</div>
-            <p className="suave">para as revendas ofertarem · até 3 ofertas</p>
+            <p className="suave">para os depósitos ofertarem · até 3 ofertas</p>
           </>
         ) : (
           <>
@@ -216,7 +216,7 @@ function PedidoAtivo({ sb, pedido, agora, onAtualizar }) {
       </div>
       <Confirmacao aberto={cancelar} titulo="Cancelar o pedido?" textoSim="Sim, cancelar" textoNao="Não" perigo
         ocupado={ocupado} onSim={cancelarPedido} onNao={() => setCancelar(false)}>
-        A revenda será avisada de que o pedido foi cancelado.
+        O depósito será avisado de que o pedido foi cancelado.
       </Confirmacao>
     </div>
   );
@@ -237,8 +237,8 @@ function Final({ sb, pedido, codigo, onNovoPedido, onFim }) {
   if (pedido.status === 'expirado') {
     return (
       <div className="cartao">
-        <Vazio icone={Store} titulo="Nenhuma revenda disponível agora">
-          <p>As revendas da sua região estão ocupadas ou fora do horário. Tente de novo em alguns minutos.</p>
+        <Vazio icone={Store} titulo="Nenhum depósito disponível agora">
+          <p>Os depósitos da sua região estão ocupadas ou fora do horário. Tente de novo em alguns minutos.</p>
           {pedido.itens?.length > 1 && <p>Você pediu tipos diferentes juntos, e só recebe ofertas de quem vende todos. Pedir um tipo por vez pode ajudar.</p>}
         </Vazio>
         <Erro erro={erro} />

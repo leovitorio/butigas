@@ -5,7 +5,7 @@ export const SEMANA = [1, 2, 3, 4, 5, 6, 0]; // segunda a domingo
 export const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 export function resumoHorarios(h) {
-  if (!h) return 'Sempre aberta: atende a qualquer hora, todos os dias.';
+  if (!h) return 'Sempre aberto: atende a qualquer hora, todos os dias.';
   const faixa = (d) => (d.inicio === d.fim ? '24 h' : `${d.inicio}–${d.fim}`);
   // Agrupa dias seguidos com o mesmo horário (segunda a domingo): "Seg–Sex 08:00–19:00"
   const grupos = [];
@@ -30,7 +30,7 @@ export default function Atendimento({ perfil }) {
       <div className="atendimento-linha">
         <span className="atendimento-ic"><Store size={22} /></span>
         <div className="atendimento-texto">
-          <strong>{aberta ? 'Atendendo agora' : 'Fechada agora'}</strong>
+          <strong>{aberta ? 'Atendendo agora' : 'Fechado agora'}</strong>
           <span>{aberta ? 'Os clientes por perto recebem a sua oferta.' : 'Fora do horário de atendimento: pedidos novos não chegam.'}</span>
         </div>
       </div>

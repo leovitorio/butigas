@@ -65,7 +65,7 @@ export default function EmpresaLogin() {
       <header className="cabecalho"><Marca /></header>
       <div className="colunas">
         <form noValidate className="cartao" onSubmit={entrar}>
-          <h1>Entrar como revenda</h1>
+          <h1>Entrar como depósito</h1>
           <Erro erro={erro} />
           <CampoTelefone valor={tel} onMudar={setTel} rotulo="Seu WhatsApp" autoFocus={!tel} />
           <CampoCodigo valor={cod} onMudar={setCod} rotulo="Código recebido no WhatsApp" autoFocus={Boolean(tel)} />
@@ -77,7 +77,7 @@ export default function EmpresaLogin() {
           <h2>Ainda não tem o código?</h2>
           <p>Peça aqui para <strong>confirmar sua empresa</strong> no primeiro acesso ou para <strong>receber um novo</strong>. Ao entrar com o código, sua empresa já fica confirmada. O último código vale até você pedir outro.</p>
           <button type="button" className="btn btn-sec btn-bloco" disabled={Boolean(ocupado)} onClick={pedir}><MessageCircle />{ocupado === 'pedir' ? 'Pedindo…' : 'Receber código'}</button>
-          <p className="suave mt">Ainda não é parceiro? Fale com a equipe do Butigás para cadastrar sua revenda.</p>
+          <p className="suave mt">Ainda não é parceiro? Fale com a equipe do Butigás para cadastrar seu depósito.</p>
         </div>
       </div>
     </div>

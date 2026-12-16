@@ -22,7 +22,7 @@ function Identificacao() {
 
 const PRIVACIDADE = [
   ['quem', 'Quem somos', <>
-    <p>O {EMPRESA.marca} é uma plataforma que aproxima quem precisa de gás de cozinha (GLP) das revendas autorizadas mais próximas. Nesta política explicamos, de forma simples, quais dados tratamos, para quê e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, a LGPD).</p>
+    <p>O {EMPRESA.marca} é uma plataforma que aproxima quem precisa de gás de cozinha (GLP) das revendas autorizadas mais próximas (os depósitos de gás). Nesta política explicamos, de forma simples, quais dados tratamos, para quê e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, a LGPD).</p>
     <p>Em relação aos dados descritos aqui, o {EMPRESA.marca} é o controlador.{' '}<Identificacao /></p>
   </>],
   ['dados', 'Quais dados tratamos', <>
@@ -93,7 +93,7 @@ const PRIVACIDADE = [
 
 const TERMOS = [
   ['servico', 'O que é o ' + EMPRESA.marca, <>
-    <p>O {EMPRESA.marca} é uma plataforma de intermediação: ajuda você a encontrar revendas de gás de cozinha (GLP) perto de você, receber ofertas de preço e prazo e acompanhar a entrega. <strong>Quem vende, entrega e emite a nota fiscal é a revenda escolhida</strong>, que é autorizada pela Agência Nacional do Petróleo (ANP) e responde pelo produto, pelo preço e pela entrega.</p>
+    <p>O {EMPRESA.marca} é uma plataforma de intermediação: ajuda você a encontrar revendas de gás de cozinha (GLP), os depósitos de gás, perto de você, receber ofertas de preço e prazo e acompanhar a entrega. <strong>Quem vende, entrega e emite a nota fiscal é a revenda escolhida</strong>, que é autorizada pela Agência Nacional do Petróleo (ANP) e responde pelo produto, pelo preço e pela entrega.</p>
     <p>Ao usar o site, você concorda com estes termos e com a <Link to="/privacidade">política de privacidade</Link>.</p>
     <p className="suave">Quem oferece a plataforma: <Identificacao /> Atendimento: <Contato />.</p>
   </>],
@@ -146,7 +146,7 @@ const TERMOS = [
 
 const TERMOS_REVENDA = [
   ['adesao', 'Adesão', <>
-    <p>Estes termos valem entre o {EMPRESA.marca} e a revenda de GLP cadastrada na plataforma. Ao entrar no painel da revenda, você declara ter poderes para representar a empresa e concorda com estes termos e com a <Link to="/privacidade">política de privacidade</Link>.</p>
+    <p>Estes termos valem entre o {EMPRESA.marca} e a revenda de GLP (o depósito de gás) cadastrada na plataforma. Ao entrar no painel da revenda, você declara ter poderes para representar a empresa e concorda com estes termos e com a <Link to="/privacidade">política de privacidade</Link>.</p>
     <p className="suave">Quem oferece a plataforma: <Identificacao /></p>
   </>],
   ['requisitos', 'Requisitos', <>

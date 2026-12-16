@@ -21,14 +21,14 @@ const VANTAGENS = [
 
 const PASSOS = [
   { Icone: Flame, titulo: 'Escolha o botijão', texto: 'Diga o tipo, a quantidade e onde entregar. Nome e endereço bastam.' },
-  { Icone: MapPin, titulo: 'A busca começa perto de você', texto: 'Primeiro as revendas abertas a até 5 km. Sem resposta, ela vai se ampliando.' },
-  { Icone: Tags, titulo: 'Receba ofertas', texto: 'Cada revenda manda o preço e o tempo de entrega, e você vê a distância dela.' },
+  { Icone: MapPin, titulo: 'A busca começa perto de você', texto: 'Primeiro os depósitos abertos a até 5 km. Sem resposta, ela vai se ampliando.' },
+  { Icone: Tags, titulo: 'Receba ofertas', texto: 'Cada depósito manda o preço e o tempo de entrega, e você vê a distância de cada um.' },
   { Icone: Clock, titulo: 'Fique com a melhor', texto: 'Compare preço, prazo e pontualidade e escolha em poucos toques.' },
   { Icone: KeyRound, titulo: 'Confirme com o código', texto: 'O entregador só conclui a entrega com os 4 números que aparecem para você.' },
 ];
 
 const DUVIDAS = [
-  { p: 'Como eu pago?', r: 'Direto para a revenda, na hora da entrega. O Butigás não cobra nada de você.' },
+  { p: 'Como eu pago?', r: 'Direto para o depósito, na hora da entrega. O Butigás não cobra nada de você.' },
   { p: 'Preciso me cadastrar?', r: 'Não. Você informa só o seu nome e o endereço. No próximo pedido, o endereço já vem preenchido neste aparelho.' },
   { p: 'E se eu fechar a página?', r: 'O pedido continua. Abra “Meus pedidos” neste mesmo aparelho para acompanhar e ver o código de entrega.' },
   { p: 'Para que serve o código de 4 números?', r: 'Ele prova que o gás chegou na sua casa. Passe ao entregador só quando estiver com o botijão.' },
@@ -42,15 +42,15 @@ export default function Inicio() {
         <Marca />
         <nav className="ini-topo-links" aria-label="Acessos">
           <CompartilharApp />
-          <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Revendas</Link>
+          <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Depósitos</Link>
           <Link to="/admin/login" className="btn btn-texto btn-peq inicio-admin" aria-label="Administração"><LockKeyhole size={16} /><span className="ini-topo-texto">Administração</span></Link>
         </nav>
       </header>
 
       <section className="ini-heroi">
         <div className="ini-heroi-texto">
-          <h1><span>Ó o gás!</span> Peça agora, da revenda mais perto.</h1>
-          <p>Diga onde entregar, receba as ofertas das revendas abertas perto de você e escolha a melhor.</p>
+          <h1><span>Ó o gás!</span> Peça agora, do depósito mais perto.</h1>
+          <p>Diga onde entregar, receba as ofertas dos depósitos abertos perto de você e escolha a melhor.</p>
           <div className="inicio-acoes">
             <Link to="/pedir" className="btn btn-gigante inicio-pedir"><Flame />Pedir gás agora</Link>
             <Link to="/meus-pedidos" className="btn btn-gigante ini-vidro"><ClipboardList />Meus pedidos</Link>
@@ -99,10 +99,10 @@ export default function Inicio() {
       <section className="ini-revenda">
         <span className="ini-revenda-icone"><Store size={28} /></span>
         <div>
-          <h2>Tem uma revenda?</h2>
+          <h2>Tem um depósito de gás?</h2>
           <p>Receba no celular os pedidos de quem está perto e mande o seu preço.</p>
         </div>
-        <Link to="/empresa/login" className="btn btn-gigante inicio-pedir">Entrar como revenda<ArrowRight /></Link>
+        <Link to="/empresa/login" className="btn btn-gigante inicio-pedir">Entrar como depósito<ArrowRight /></Link>
       </section>
 
       <RodapeLegal className="ini-rodape" />

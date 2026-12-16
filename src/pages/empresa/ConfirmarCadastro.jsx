@@ -54,7 +54,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
       const pos = local || await acharNoMapa({ rua, bairro, municipio: convite.municipio });
-      if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está na revenda, use a sua localização.'); return; }
+      if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       await aceitar({ p_lat: pos.lat, p_lng: pos.lng, p_endereco: rua, p_bairro: bairro || null });
     } catch (err) { setErro(err); } finally { setOcupado(false); }
   }
@@ -72,7 +72,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
       ) : (
         <div className="colunas">
           <div className="cartao">
-            <h1>Onde fica sua revenda?</h1>
+            <h1>Onde fica seu depósito?</h1>
             <p>Só falta isto: não achamos o endereço da <strong>{convite.nome}</strong> no mapa, e é ele que define quais pedidos chegam para você.</p>
             <button type="button" className="btn btn-texto" onClick={onSair} disabled={ocupado}>Não é minha empresa · sair</button>
           </div>
@@ -80,7 +80,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
             <Erro erro={erro} />
             <CamposEndereco valor={endereco} onMudar={setEndereco} cidadeFixa={convite.municipio} />
             <button type="button" className="btn btn-sec btn-peq mb" disabled={ocupado} onClick={local ? () => setLocal(null) : usarLocal}>
-              {local ? <><MapPinCheck size={18} />Usando a localização do aparelho · desfazer</> : <><LocateFixed size={18} />Estou na revenda: usar minha localização</>}
+              {local ? <><MapPinCheck size={18} />Usando a localização do aparelho · desfazer</> : <><LocateFixed size={18} />Estou no depósito: usar minha localização</>}
             </button>
             <button className="btn btn-bloco btn-gigante" disabled={ocupado}><BadgeCheck />{ocupado ? 'Confirmando…' : 'Confirmar'}</button>
           </form>

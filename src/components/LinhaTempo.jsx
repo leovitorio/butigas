@@ -1,6 +1,6 @@
 const ETAPAS = [
   { status: 'aguardando_ofertas', texto: 'Pedido feito' },
-  { status: 'oferta_escolhida', texto: 'Revenda escolhida' },
+  { status: 'oferta_escolhida', texto: 'Depósito escolhido' },
   { status: 'em_rota', texto: 'Saiu para entrega' },
   { status: 'chegou', texto: 'Chegou no local' },
   { status: 'entregue', texto: 'Entregue' },

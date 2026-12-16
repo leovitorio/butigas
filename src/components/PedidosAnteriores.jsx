@@ -70,7 +70,7 @@ export default function PedidosAnteriores({ onFala, onRolar }) {
           return (
             <li key={p.id} className={aberto ? 'aberto' : ''}>
               <div>
-                <strong>{p.revenda_nome || 'Nenhuma revenda escolhida'}</strong>
+                <strong>{p.revenda_nome || 'Nenhum depósito escolhido'}</strong>
                 <small>{dataHora(p.criado_em)} · {botijoes(p)}{p.valor != null && ` · ${moeda(p.valor)}`}</small>
               </div>
               <span className={`selo ${cor}`}>{rotulo}</span>

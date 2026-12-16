@@ -158,7 +158,7 @@ begin
                        endereco = pr.endereco, bairro = pr.bairro, lat = v_lat, lng = v_lng
    where id = pr.id;
 
-  perform public._notificar_admins('cadastro', 'Nova revenda confirmada',
+  perform public._notificar_admins('cadastro', 'Novo depósito confirmado',
     v_nome || ' (' || pr.municipio || ') entrou com o código e já recebe pedidos.'
       || case when v_cnpj is null or coalesce(trim(pr.registro_anp), '') = ''
               then ' Complete o CNPJ e o registro ANP.' else '' end, '/admin/revendas');

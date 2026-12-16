@@ -65,7 +65,7 @@ export default function Entregas() {
 
   return (
     <div>
-      <h1>{perfil.papel === 'entregador' ? 'Minhas entregas' : 'Entregas da revenda'}</h1>
+      <h1>{perfil.papel === 'entregador' ? 'Minhas entregas' : 'Entregas do depósito'}</h1>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       {abertas.length === 0 ? (
         <Vazio icone={Truck} titulo="Nenhuma entrega pendente">
@@ -137,7 +137,7 @@ export default function Entregas() {
 
       <Confirmacao aberto={Boolean(trote)} titulo="Informar trote?" textoSim="Sim, foi trote" perigo ocupado={ocupado}
         onSim={confirmarTrote} onNao={() => setTrote(null)}>
-        Use só quando ninguém no endereço fez o pedido. O pedido é cancelado sem prejudicar sua revenda e o cliente recebe uma advertência (3 trotes bloqueiam o cliente).
+        Use só quando ninguém no endereço fez o pedido. O pedido é cancelado sem prejudicar seu depósito e o cliente recebe uma advertência (3 trotes bloqueiam o cliente).
       </Confirmacao>
     </div>
   );

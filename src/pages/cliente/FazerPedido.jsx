@@ -176,7 +176,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   else if (etapa === 2) conteudo = (
     <label className="campo"><span>Seu nome</span>
       <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={80} />
-      <small className="suave">Só a revenda que você escolher vê o seu nome.</small>
+      <small className="suave">Só o depósito que você escolher vê o seu nome.</small>
     </label>
   );
   else if (etapa === 3) conteudo = (
@@ -232,7 +232,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       <div className="cartao">
         <h1 ref={titulo} tabIndex={-1} className="etapa-titulo">{TITULOS[etapa]}</h1>
         {conteudo}
-        {etapa === RESUMO && <p className="suave">As revendas abertas perto de você enviam o preço e o prazo, e você escolhe. O pagamento é na entrega.</p>}
+        {etapa === RESUMO && <p className="suave">Os depósitos abertos perto de você enviam o preço e o prazo, e você escolhe. O pagamento é na entrega.</p>}
         {etapa === RESUMO && <Concordancia acao="confirmar o pedido" />}
         {erro && <div className="mt"><Erro erro={erro} /></div>}
         <div className="etapa-acoes">

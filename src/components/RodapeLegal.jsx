@@ -25,7 +25,7 @@ export default function RodapeLegal({ className = '' }) {
       <nav aria-label="Documentos legais">
         {DOCS.map(({ caminho, nome }) => <Link key={caminho} to={caminho}>{nome}</Link>)}
       </nav>
-      <small>{EMPRESA.marca} · Gás de cozinha da revenda mais perto{id && ` · ${id}`}</small>
+      <small>{EMPRESA.marca} · Gás de cozinha do depósito mais perto{id && ` · ${id}`}</small>
     </footer>
   );
 }

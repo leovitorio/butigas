@@ -6,8 +6,8 @@ import './cena-pedido.css';
 // A história do pedido em 4 atos, repetida: pedir, o Jãozin achar a revenda, o motoboy sair e o gás chegar
 const ATOS = [
   { Icone: Smartphone, titulo: 'Você pede pelo celular' },
-  { Icone: MapPin, titulo: 'O Jãozin acha a revenda mais perto' },
-  { Icone: Truck, titulo: 'A revenda manda o motoboy' },
+  { Icone: MapPin, titulo: 'O Jãozin acha o depósito mais perto' },
+  { Icone: Truck, titulo: 'O depósito manda o motoboy' },
   { Icone: Home, titulo: 'O gás chega na sua casa' },
 ];
 const DURACAO = 3600;
@@ -25,7 +25,7 @@ export default function CenaPedido() {
 
   return (
     <figure className={`cena-pedido ato-${ato + 1}`}>
-      <svg viewBox="0 0 640 470" role="img" aria-label="Animação: a pessoa pede gás pelo celular, o Jãozin encontra a revenda mais perto, a revenda envia o motoboy e o gás chega na casa dela.">
+      <svg viewBox="0 0 640 470" role="img" aria-label="Animação: a pessoa pede gás pelo celular, o Jãozin encontra o depósito mais perto, o depósito envia o motoboy e o gás chega na casa dela.">
         <defs>
           <linearGradient id="cp-pele" x1="0" x2="1"><stop offset="0" stopColor="#d9a07a" /><stop offset="1" stopColor="#b97a54" /></linearGradient>
           <linearGradient id="cp-blusa" x1="0" x2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#d9e1ec" /></linearGradient>
@@ -52,7 +52,7 @@ export default function CenaPedido() {
           <path d="M10 206h202l-10-36H20z" fill="#104fa2" />
           <path d="M20 170h24l-4 36H10zM68 170h24l2 36H64zM116 170h24l6 36h-26zM164 170h24l14 36h-26z" fill="#fff" opacity=".9" />
           <rect x="40" y="132" width="142" height="32" rx="8" fill="#0b3a78" />
-          <text x="111" y="154" textAnchor="middle" className="cp-placa">REVENDA</text>
+          <text x="111" y="154" textAnchor="middle" className="cp-placa">DEPÓSITO</text>
           <rect x="32" y="234" width="84" height="70" rx="4" fill="#dbe7f7" />
           <use href="#cp-gas" x="38" y="270" width="22" height="27" /><use href="#cp-gas" x="62" y="270" width="22" height="27" /><use href="#cp-gas" x="86" y="270" width="22" height="27" />
           <rect x="132" y="242" width="56" height="150" rx="3" fill="#104fa2" opacity=".85" />
@@ -185,7 +185,7 @@ export default function CenaPedido() {
           </g>
           <g className="cp-tela cp-tela-2">
             <text x="75" y="80" textAnchor="middle" className="cp-tela-t cp-procurando">Procurando…</text>
-            <text x="75" y="80" textAnchor="middle" className="cp-tela-t cp-achei">Achei 2 revendas!</text>
+            <text x="75" y="80" textAnchor="middle" className="cp-tela-t cp-achei">Achei 2 depósitos!</text>
             <g className="cp-lista">
             <rect x="18" y="96" width="114" height="40" rx="10" fill="#fff" stroke="#c4d5ee" />
             <circle cx="34" cy="116" r="7" fill="#104fa2" />

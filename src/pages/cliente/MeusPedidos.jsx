@@ -83,7 +83,7 @@ export default function MeusPedidos() {
           {anteriores.map((p) => (
             <div key={p.id} className="cartao linha-entre">
               <div>
-                <strong>{p.revenda_nome || 'Nenhuma revenda escolhida'}</strong><br />
+                <strong>{p.revenda_nome || 'Nenhum depósito escolhido'}</strong><br />
                 <small className="suave">{dataHora(p.criado_em)} · {botijoes(p)}{p.valor != null && ` · ${moeda(p.valor)}`}</small>
               </div>
               <Selo status={p.status} />

@@ -61,7 +61,7 @@ export default function EmpresaLayout() {
   if (perfil === null) {
     return (
       <div className="pagina">
-        <div className="aviso aviso-erro">Este número não está ativo em nenhuma revenda. Fale com o dono da revenda ou com o Butigás.</div>
+        <div className="aviso aviso-erro">Este número não está ativo em nenhum depósito. Fale com o dono do depósito ou com o Butigás.</div>
         <button type="button" className="btn" onClick={sair}>Sair</button>
       </div>
     );
@@ -73,7 +73,7 @@ export default function EmpresaLayout() {
   if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
 
   return (
-    <MenuLateral rotulo="Menu da revenda" onSair={sair} topoSempre
+    <MenuLateral rotulo="Menu do depósito" onSair={sair} topoSempre
       info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
       topo={<Sininho n={notif} />}
       itens={[
@@ -88,7 +88,7 @@ export default function EmpresaLayout() {
       ]}>
         {perfil.revenda.bloqueada_financeiro && (
           <div className="aviso aviso-erro">
-            Revenda bloqueada por pendência financeira: você não recebe pedidos novos, mas pode concluir as entregas aceitas.
+            Depósito bloqueado por pendência financeira: você não recebe pedidos novos, mas pode concluir as entregas aceitas.
             {dono ? ' Veja o Financeiro para pagar.' : ' Avise o dono da revenda.'}
           </div>
         )}
