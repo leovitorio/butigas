@@ -34,8 +34,8 @@ export default function NotificacoesMenu({ sb }) {
     <div className="menu-notificacoes">
       <label>
         <BellRing size={20} />
-        <span>Notificações no celular</span>
-        <button type="button" role="switch" aria-checked={ligado} aria-label="Notificações no celular" disabled={ocupado}
+        <span>Notificações</span>
+        <button type="button" role="switch" aria-checked={ligado} aria-label="Notificações" disabled={ocupado}
           className={`interruptor${ligado ? ' ligado' : ''}`} onClick={alternar}>
           <span className="interruptor-bola">{ligado && <Check size={14} strokeWidth={3} />}</span>
         </button>
