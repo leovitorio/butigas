@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, House, KeyRound, LockKeyhole, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
+  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, LockKeyhole, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
 } from 'lucide-react';
 import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
 import Assistente from '../components/Assistente.jsx';
+import CenaPedido from '../components/CenaPedido.jsx';
 import { TIPOS_BOTIJAO } from '../lib/botijoes.js';
 import './inicio.css';
 
@@ -52,7 +53,7 @@ export default function Inicio() {
             <Link to="/meus-pedidos" className="btn btn-gigante ini-vidro"><ClipboardList />Meus pedidos</Link>
           </div>
         </div>
-        <Cena />
+        <CenaPedido />
       </section>
 
       <ul className="ini-vantagens">
@@ -105,22 +106,6 @@ export default function Inicio() {
     </div>
     <Assistente />
     </>
-  );
-}
-
-// Ilustração: a casa no centro, a busca se abrindo em volta e as ofertas chegando
-function Cena() {
-  return (
-    <div className="ini-cena" aria-hidden="true">
-      <i className="ini-onda" /><i className="ini-onda" /><i className="ini-onda" />
-      <span className="ini-ponto a"><Store size={18} /></span>
-      <span className="ini-ponto b"><Store size={18} /></span>
-      <span className="ini-ponto c"><Store size={18} /></span>
-      <div className="ini-disco"><Botijao tipo="P13" altura={270} /></div>
-      <div className="ini-flutua um"><House size={20} /><span><b>Sua casa</b>Buscando por perto</span></div>
-      <div className="ini-flutua dois"><Tags size={20} /><span><b>Oferta nova</b>Preço e prazo na tela</span></div>
-      <div className="ini-flutua tres"><ShieldCheck size={20} /><span><b>Gás entregue</b>Código confirmado</span></div>
-    </div>
   );
 }
 

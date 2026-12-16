@@ -1,0 +1,75 @@
+/* A história do pedido, na abertura da apresentação */
+.cena-pedido { margin: 0; width: 100%; max-width: 640px; justify-self: center; }
+.cena-pedido svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cena-pedido text { font-family: var(--fonte); }
+.cp-placa { fill: #fff; font-size: 17px; font-weight: 800; letter-spacing: 0.12em; }
+.cp-app { fill: #0b3a78; font-size: 15px; font-weight: 800; }
+.cp-tela-t { fill: #142033; font-size: 14px; font-weight: 800; }
+.cp-botao-t { fill: #fff; font-size: 14px; font-weight: 800; }
+.cp-mini { fill: #5b6576; font-size: 10.5px; }
+.cp-mini-b { fill: #142033; font-size: 11px; font-weight: 800; }
+.cp-grande { fill: #0b3a78; font-size: 26px; font-weight: 800; }
+.cp-codigo { fill: #0b3a78; font-size: 20px; font-weight: 800; }
+.cp-fala-t { fill: #142033; font-size: 13.5px; font-weight: 800; }
+
+/* Todos os efeitos têm transição; cada ato liga os seus */
+.cena-pedido g, .cena-pedido path, .cena-pedido use { transition: opacity 0.45s ease, transform 0.45s ease; }
+.cp-tela { opacity: 0; }
+.ato-1 .cp-tela-1, .ato-2 .cp-tela-2, .ato-3 .cp-tela-3, .ato-4 .cp-tela-4 { opacity: 1; }
+.cp-celular { transform-box: fill-box; transform-origin: 50% 100%; }
+.ato-1 .cp-celular { animation: cp-salta 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes cp-salta { from { transform: translate(236px, 34px) scale(0.85); opacity: 0; } to { transform: translate(236px, 34px); opacity: 1; } }
+.cp-toque { transform-box: fill-box; transform-origin: center; animation: cp-toque 1.2s ease-in-out infinite; }
+@keyframes cp-toque { 0%, 100% { transform: scale(0.4); opacity: 0; } 50% { transform: scale(1.4); opacity: 0.6; } }
+.cp-cel-luz { animation: cp-luz 1.6s ease-in-out infinite alternate; }
+@keyframes cp-luz { to { fill: #e0f0ff; } }
+
+/* Ato 2: o Jãozin aparece, a busca sai da casa e o pino da revenda acende */
+.cp-jaozin { opacity: 0; transform: translateY(14px); }
+.ato-2 .cp-jaozin { opacity: 1; transform: none; }
+.cp-busca circle { fill: none; stroke: #fff; stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ato-2 .cp-busca circle { animation: cp-onda 1.8s ease-out infinite; }
+.ato-2 .cp-busca circle:nth-child(2) { animation-delay: 0.6s; }
+.ato-2 .cp-busca circle:nth-child(3) { animation-delay: 1.2s; }
+@keyframes cp-onda { from { transform: scale(0.3); opacity: 0.8; } to { transform: scale(4.6); opacity: 0; } }
+.cp-pino { opacity: 0; transform: translateY(-16px); }
+.ato-2 .cp-pino, .ato-3 .cp-pino { opacity: 1; transform: none; }
+.ato-2 .cp-pino { animation: cp-pula 0.9s ease-in-out 0.8s infinite alternate; }
+@keyframes cp-pula { to { transform: translateY(-8px); } }
+.cp-rota { stroke-dashoffset: 0; opacity: 0; }
+.ato-2 .cp-rota, .ato-3 .cp-rota { opacity: 0.85; }
+
+/* Ato 3: o motoboy sai da revenda e vai até a casa */
+.cp-moto-trilha { transform: translateX(0); }
+.ato-3 .cp-moto-trilha { transform: translateX(185px); transition: transform 2.8s cubic-bezier(0.45, 0, 0.3, 1); }
+.ato-4 .cp-moto-trilha { transform: translateX(185px); transition: none; }
+.ato-1 .cp-moto-trilha { transition: none; }
+.cp-roda > * { transition: none; }
+.cp-roda { transform-box: fill-box; transform-origin: center; }
+.ato-3 .cp-roda { animation: cp-gira 0.5s linear infinite; }
+@keyframes cp-gira { to { transform: rotate(360deg); } }
+.ato-3 .cp-moto { animation: cp-treme 0.25s ease-in-out infinite alternate; }
+@keyframes cp-treme { to { translate: 0 -1.5px; } }
+.ato-3 .cp-faixa { animation: cp-faixa 0.6s linear infinite; }
+@keyframes cp-faixa { to { stroke-dashoffset: 48; } }
+.cp-progresso { transform-box: fill-box; transform-origin: left; transform: scaleX(0.1); }
+.ato-3 .cp-progresso { transform: scaleX(1); transition: transform 2.8s ease; }
+
+/* Ato 4: o botijão passa para a pessoa, que sorri */
+.cp-recebido { opacity: 0; transform: translateY(-14px); }
+.ato-4 .cp-recebido { opacity: 1; transform: none; transition-delay: 0.3s; }
+.ato-4 .cp-carga { opacity: 0; }
+.cp-ok { opacity: 0; transform: translateY(10px); }
+.ato-4 .cp-ok { opacity: 1; transform: none; transition-delay: 0.5s; }
+.ato-4 .cp-boca { d: path('M-6 3q6 7 12 0'); }
+
+/* Passos embaixo da cena: dá para tocar e ver cada um */
+.cena-passos { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+.cena-passos button { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.35rem 0.2rem; border: none; border-radius: 12px; background: transparent; font: inherit; font-size: 0.78rem; font-weight: 700; line-height: 1.2; text-align: center; color: rgba(255, 255, 255, 0.72); cursor: pointer; transition: background var(--transicao), color var(--transicao); }
+.cena-passos button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.cena-passo-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
+.cena-passos .feito .cena-passo-ic { background: rgba(255, 255, 255, 0.3); }
+.cena-passos .atual button { color: #fff; }
+.cena-passos .atual .cena-passo-ic { background: #fff; color: var(--chama); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.2); }
+@media (max-width: 420px) { .cena-passos button { font-size: 0.7rem; } }
+@media (prefers-reduced-motion: reduce) { .cena-pedido * { animation: none !important; transition: none !important; } }

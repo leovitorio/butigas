@@ -25,39 +25,6 @@
 .ini-vidro.btn-gigante:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
 @media (min-width: 900px) { .ini-heroi { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 
-/* Ilustração */
-.ini-cena { position: relative; display: grid; place-items: center; height: clamp(320px, 38vw, 500px); width: 100%; max-width: 640px; justify-self: center; }
-.ini-onda { position: absolute; left: 50%; top: 50%; width: 460px; aspect-ratio: 1; margin: -230px 0 0 -230px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.6); opacity: 0; animation: ini-onda 5.4s linear infinite; }
-.ini-onda:nth-child(2) { animation-delay: -1.8s; }
-.ini-onda:nth-child(3) { animation-delay: -3.6s; }
-@keyframes ini-onda { 0% { transform: scale(0.4); opacity: 0.75; } 100% { transform: scale(1.25); opacity: 0; } }
-.ini-disco { display: grid; place-items: center; place-content: center; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fff 0%, #dfeafa 100%); box-shadow: 0 30px 70px rgba(4, 20, 48, 0.45), 0 0 0 14px rgba(255, 255, 255, 0.12); }
-.ini-disco .botijao { max-width: none; translate: 0 -20%; animation: ini-boiar 5s ease-in-out infinite; }
-@keyframes ini-boiar { 50% { transform: translateY(-7px); } }
-.ini-ponto { position: absolute; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fff; color: var(--chama); box-shadow: 0 8px 22px rgba(4, 20, 48, 0.35); animation: ini-acende 5.4s ease-in-out infinite; }
-.ini-ponto.a { left: 13%; top: 48%; }
-.ini-ponto.b { right: 20%; top: 8%; animation-delay: 0.8s; }
-.ini-ponto.c { right: 12%; bottom: 10%; animation-delay: 1.6s; }
-@keyframes ini-acende { 0%, 55%, 100% { transform: scale(1); } 25% { transform: scale(1.16); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.2), 0 8px 22px rgba(4, 20, 48, 0.35); } }
-.ini-flutua {
-  position: absolute; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.95rem 0.6rem 0.65rem; border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96); color: var(--texto-suave); font-size: 0.8rem; line-height: 1.25; white-space: nowrap;
-  box-shadow: 0 14px 36px rgba(4, 20, 48, 0.32); animation: ini-boiar 6s ease-in-out infinite;
-}
-.ini-flutua b { display: block; color: var(--texto); font-size: 0.92rem; }
-.ini-flutua svg { box-sizing: content-box; padding: 8px; border-radius: 11px; color: var(--chama); background: var(--chama-clara); }
-.ini-flutua.um { left: 0; top: 8%; }
-.ini-flutua.dois { right: 0; top: 42%; animation-delay: -2s; }
-.ini-flutua.tres { left: 4%; bottom: 4%; animation-delay: -4s; }
-.ini-flutua.tres svg { color: var(--verde); background: var(--verde-claro); }
-@media (max-width: 599px) {
-  .ini-disco { width: 200px; height: 200px; } .ini-disco .botijao { height: 215px; }
-  .ini-ponto.a { left: 3%; } .ini-ponto.c { display: none; }
-  .ini-flutua.dois { top: 66%; } .ini-flutua.tres { bottom: -3%; }
-  .ini-flutua { font-size: 0.74rem; padding: 0.45rem 0.7rem 0.45rem 0.5rem; } .ini-flutua b { font-size: 0.84rem; }
-  .ini-flutua svg { padding: 6px; }
-}
-
 /* Faixa de vantagens, por cima do fim da abertura */
 .ini-vantagens {
   position: relative; z-index: 1; list-style: none; margin: clamp(-3.4rem, -4vw, -2.6rem) 0 0; padding: 0.5rem;
@@ -131,7 +98,6 @@
     @keyframes ini-surge { from { opacity: 0; translate: 0 36px; } }
   }
 }
-@media (prefers-reduced-motion: reduce) { .ini-onda, .ini-disco .botijao, .ini-flutua, .ini-ponto { animation: none; } .ini-onda { opacity: 0.25; } }
 
 /* Acessos no cabeçalho */
 .ini-topo-links { display: flex; align-items: center; gap: 0.2rem; }
