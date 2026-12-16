@@ -1421,6 +1421,27 @@ async function main() {
   }
 
   {
+    console.log('\n18i. Contadores do menu do depósito');
+    await limparPendentes();
+    const cont = async (u) => (await um(su, u, 'select contagens_menu() as r')).r;
+    const c0 = await cont(dono1);
+    const cl = await clienteComTag();
+    const pc = await criarPedido(cl);
+    const c1 = await cont(dono1);
+    esperar('pedido aberto no raio conta em Ofertas', c1.ofertas === c0.ofertas + 1, [c0, c1]);
+    esperar('o atendente vê a mesma contagem', (await cont(atend1)).ofertas === c1.ofertas);
+    esperar('entregador não tem contadores', (await cont(entreg1)).ofertas === 0 && (await cont(entreg1)).faturas === 0);
+    await ofertar(dono1, pc);
+    esperar('depois de ofertar, sai da contagem', (await cont(dono1)).ofertas === c0.ofertas);
+    await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento, status) values ($1, '2025-01-06', '2025-01-12', 3, '2025-01-15', 'vencida'), ($1, '2025-01-13', '2025-01-19', 2, '2025-01-22', 'paga')`, [R1]);
+    const f = (await q1(`select count(*)::int n from faturas where revenda_id = $1 and status in ('aberta','vencida')`, [R1])).n;
+    esperar('Financeiro conta faturas fechadas e atrasadas, não as pagas', (await cont(dono1)).faturas === f && f >= 1);
+    esperar('atendente não vê contagem de faturas', (await cont(atend1)).faturas === 0);
+    await su.query(`delete from faturas where revenda_id = $1 and periodo_inicio in ('2025-01-06', '2025-01-13')`, [R1]);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [pc]);
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);

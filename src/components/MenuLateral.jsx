@@ -25,11 +25,13 @@ export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, top
     return () => window.removeEventListener('keydown', tecla);
   }, [aberto]);
 
+  const total = itens.filter(Boolean).reduce((s, i) => s + (i.contador > 0 ? i.contador : 0), 0);
   return (
     <div className={`casca${aberto ? ' menu-aberto' : ''}${topoSempre ? ' casca-topo-sempre' : ''}`}>
       <header className="casca-topo">
         <button type="button" className="btn-icone casca-abrir" aria-label="Abrir menu" aria-expanded={aberto} onClick={() => setAberto(true)}>
           <Menu size={24} />
+          {total > 0 && <span className="sininho-contador" aria-label={`${total} pendências no menu`}>{total > 99 ? '99+' : total}</span>}
         </button>
         <span className="casca-topo-marca"><Marca /></span>
         <div className="casca-topo-acoes">{topo}</div>
@@ -49,7 +51,7 @@ export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, top
             const atual = ativo ?? (pathname === para || (!exato && pathname.startsWith(`${para}/`)));
             return (
               <Link key={para} to={para} className={atual ? 'active' : ''} aria-current={atual ? 'page' : undefined} onClick={() => setAberto(false)}>
-                <Icone size={20} /><span>{nome}</span>{contador > 0 && <span className="contador">{contador}</span>}
+                <Icone size={20} /><span>{nome}</span>{contador > 0 && <span className="contador">{contador > 99 ? '99+' : contador}</span>}
               </Link>
             );
           })}

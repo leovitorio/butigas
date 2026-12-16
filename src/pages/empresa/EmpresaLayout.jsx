@@ -24,6 +24,7 @@ export default function EmpresaLayout() {
   const [erro, setErro] = useState(null);
   const [semSessao, setSemSessao] = useState(false);
   const notif = useNotificacoes(sb, Boolean(perfil));
+  const [contagens, setContagens] = useState({ ofertas: 0, faturas: 0 });
 
   const registrou = useRef(false);
 
@@ -49,6 +50,13 @@ export default function EmpresaLayout() {
 
   // Bloqueio, horários, raio, tipos, papel e entregas pendentes mudam na hora em todas as telas
   useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'config'], recarregarPerfil, { ativo: perfil !== undefined && !convite && !semSessao, rede: false });
+  // Contadores do menu: pedidos em "Ofertas" (Solicitações) e faturas a pagar (Financeiro)
+  const carregarContagens = useCallback(async () => {
+    try { setContagens(await rpc(sb, 'contagens_menu')); } catch { /* o menu fica sem número */ }
+  }, [sb]);
+  const comPerfil = Boolean(perfil) && !semSessao;
+  useEffect(() => { if (comPerfil) carregarContagens(); }, [comPerfil, carregarContagens, perfil?.papel, perfil?.revenda?.raio_km, perfil?.revenda?.tipos_botijao]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAoVivo(sb, ['pedidos', 'ofertas', 'faturas', 'revendas'], carregarContagens, { ativo: comPerfil && perfil?.papel !== 'entregador', minimo: 3000 });
   // Avisos da rede: só os de pedidos dentro do raio deste depósito fazem a tela buscar de novo
   useEffect(() => { if (perfil?.revenda) definirRede(sb, { lat: perfil.revenda.lat, lng: perfil.revenda.lng, raio: perfil.revenda.raio_km }); }, [sb, perfil?.revenda?.lat, perfil?.revenda?.lng, perfil?.revenda?.raio_km]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,13 +88,13 @@ export default function EmpresaLayout() {
       topo={<Sininho n={notif} />}
       itens={[
         !entregador && { para: '/empresa', Icone: Flame, nome: 'Pedidos', exato: true },
-        !entregador && { para: '/empresa/solicitacoes', Icone: ClipboardList, nome: 'Solicitações' },
+        !entregador && { para: '/empresa/solicitacoes', Icone: ClipboardList, nome: 'Solicitações', contador: contagens.ofertas },
         { para: '/empresa/entregas', Icone: Truck, nome: 'Entregas' },
         dono && { para: '/empresa/botijoes', Icone: Cylinder, nome: 'Botijões' },
         dono && { para: '/empresa/horarios', Icone: CalendarClock, nome: 'Horários' },
         dono && { para: '/empresa/desempenho', Icone: ChartColumn, nome: 'Desempenho' },
         dono && { para: '/empresa/membros', Icone: Users, nome: 'Membros' },
-        dono && { para: '/empresa/financeiro', Icone: Wallet, nome: 'Financeiro' },
+        dono && { para: '/empresa/financeiro', Icone: Wallet, nome: 'Financeiro', contador: contagens.faturas },
         dono && { para: '/empresa/dados', Icone: Store, nome: 'Dados do depósito' },
       ]}>
         {perfil.revenda.bloqueada_financeiro && (

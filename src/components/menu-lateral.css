@@ -20,8 +20,15 @@
 .casca-nav a > span:not(.contador) { flex: 1; }
 .casca-nav a:hover { background: var(--cinza-claro); color: var(--texto); }
 .casca-nav a.active { background: var(--chama); color: #fff; box-shadow: 0 4px 12px rgba(16, 79, 162, 0.25); }
-.casca-nav a.active .contador { background: #fff; color: var(--chama); }
-.casca .contador { background: var(--vermelho); color: #fff; border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; font-weight: 800; text-decoration: none; }
+.casca-nav a.active .contador { background: var(--vermelho); color: #fff; border-color: #fff; }
+/* Mesmo contador do sininho */
+.casca .contador {
+  min-width: 19px; height: 19px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--vermelho); color: #fff; border: 2px solid #fff; border-radius: 999px;
+  font-size: 0.68rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; text-decoration: none;
+  animation: contadorEntra 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.casca-abrir { position: relative; }
 .casca .casca-sair { align-self: stretch; justify-content: flex-start; gap: 0.7rem; color: var(--texto-suave); font-weight: 600; }
 .casca > .casca-conteudo { margin-left: var(--lateral); width: auto; padding-bottom: 2rem; }
 .casca-topo {
@@ -30,7 +37,7 @@
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
 .casca-topo-acoes { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
-.casca-topo .contador { padding: 0.1rem 0.55rem; }
+.casca-topo .contador { padding: 0 5px; }
 .casca-veu { display: none; }
 
 @media (min-width: 900px) {
