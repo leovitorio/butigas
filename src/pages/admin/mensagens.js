@@ -29,7 +29,7 @@ export const mensagemCodigo = (nome, telefone, codigo) => [
   '',
   '_O código vale até você pedir outro. Não compartilhe com ninguém._',
   '',
-  `${SITE}/empresa/login?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
+  `${SITE}/empresa/login/?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
 ].join('\n');
 
 // Abre o WhatsApp com uma mensagem que depende do banco. A aba abre já no clique:
