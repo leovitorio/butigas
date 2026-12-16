@@ -1113,6 +1113,9 @@ async function main() {
     const dest = await como(su, null, `select * from push_da_notificacao($1)`, [n.id], { role: 'service_role' });
     esperar('a função de envio acha o aparelho do cliente', dest.length === 1 && dest[0].endpoint === ep && dest[0].link.startsWith('/t/'), dest);
     await esperarErro('o site não lê os avisos para envio', () => um(su, cl.uid, `select * from push_da_notificacao($1)`, [n.id]), 'permission denied');
+    esperar('o menu sabe que os avisos estão ligados', (await um(su, cl.uid, `select push_ativo($1) as r`, [ep])).r === true);
+    await um(su, cl.uid, `select remover_push($1)`, [ep]);
+    esperar('desligar no menu tira só a conta do cliente; o depósito no mesmo aparelho continua', (await um(su, cl.uid, `select push_ativo($1) as r`, [ep])).r === false && (await um(su, dono1, `select push_ativo($1) as r`, [ep])).r === true);
     await su.query(`delete from push_subscriptions where endpoint=$1`, [ep]);
   }
 

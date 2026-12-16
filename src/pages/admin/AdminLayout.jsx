@@ -52,7 +52,7 @@ export default function AdminLayout() {
   async function sair() { await sb.auth.signOut(); navegar('/admin/login', { replace: true }); }
 
   return (
-    <MenuLateral rotulo="Menu do painel" classe="pagina-larga" onSair={sair}
+    <MenuLateral rotulo="Menu do painel" classe="pagina-larga" onSair={sair} notificacoes={sb}
       topo={<>
         {otps > 0 && <Link to="/admin/otp" className="contador" aria-label={`${otps} códigos OTP aguardando`}>{otps}</Link>}
         <Sininho n={notif} />

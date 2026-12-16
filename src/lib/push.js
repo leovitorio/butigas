@@ -33,3 +33,22 @@ export async function ativarPush(cliente) {
 export function avisarPedidoNovo() {
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* sem vibração */ }
 }
+
+// Para o interruptor do menu: este aparelho recebe as notificações desta conta?
+async function inscricaoAtual() {
+  if (!pushSuportado() || Notification.permission !== 'granted') return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+export async function pushLigado(cliente) {
+  const sub = await inscricaoAtual();
+  if (!sub) return false;
+  return rpc(cliente, 'push_ativo', { p_endpoint: sub.endpoint });
+}
+
+// Desliga só para esta conta: a inscrição do navegador fica, porque outra conta do mesmo aparelho pode usar
+export async function desativarPush(cliente) {
+  const sub = await inscricaoAtual();
+  if (sub) await rpc(cliente, 'remover_push', { p_endpoint: sub.endpoint });
+}
