@@ -610,3 +610,31 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .meus-dados h2 { margin: 0 0 0.2rem; font-size: 1.1rem; }
 .meus-dados p { margin: 0; }
 .meus-dados-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--chama); background: var(--chama-clara); }
+
+/* ===== Ajustes de celular (revisão de responsividade) ===== */
+.selo { white-space: nowrap; }
+.ic-texto a { white-space: nowrap; }
+.rotulo-curto { display: none; }
+@media (max-width: 599px) {
+  .rotulo-largo { display: none; } .rotulo-curto { display: inline; }
+  /* números dos painéis lado a lado, em vez de um por linha */
+  .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+  .indicador { padding: 0.75rem 0.85rem; }
+  .indicador .n { font-size: 1.35rem; }
+  .indicador .r { font-size: 0.8rem; line-height: 1.3; }
+  /* horários: nome do dia e o 24h sempre na mesma linha */
+  .horario-dia { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .horario-dia > .horario-faixa, .horario-dia > .horario-nota { grid-column: 1 / -1; }
+  .horario-24h { margin-left: 0; }
+  .modo-horario button { font-size: 0.9rem; gap: 0.35rem; padding-inline: 0.4rem; }
+}
+@media (max-width: 399px) { .modo-horario svg { display: none; } }
+/* Horários em telas estreitas: interruptores menores para o nome do dia e o 24h caberem com folga */
+@media (max-width: 399px) {
+  .horario-dia { column-gap: 0.5rem; padding-inline: 0.7rem; }
+  .horario-dia .interruptor { width: 48px; height: 28px; }
+  .horario-dia .interruptor-bola { top: 3px; left: 3px; width: 22px; height: 22px; }
+  .horario-dia .interruptor.ligado .interruptor-bola { transform: translateX(20px); }
+  .horario-nome { gap: 0.5rem; }
+  .horario-24h { gap: 0.35rem; }
+}

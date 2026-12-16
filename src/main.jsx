@@ -19,6 +19,6 @@ createRoot(document.getElementById('root')).render(
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${BASE}sw.js`).catch(() => { /* sem service worker */ });
+    navigator.serviceWorker.register(`${BASE}sw.js`, { updateViaCache: 'none' }).then((r) => r.update()).catch(() => { /* sem service worker */ });
   });
 }

@@ -69,3 +69,18 @@
 }
 .raio-endereco { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: center; justify-content: space-between; padding-top: 0.8rem; border-top: 1px solid var(--borda); }
 .raio-cartao .atendimento-ic { background: var(--chama-clara); color: var(--chama); }
+
+/* Entregas: cabeçalho com situação e bairro à esquerda, botijões e valor à direita */
+.entrega-cabeca { align-items: flex-start; justify-content: space-between; }
+.entrega-cabeca > div:first-child { flex: 1 1 160px; min-width: 0; }
+.entrega-resumo { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; text-align: right; }
+.entrega-resumo strong { font-size: 1.15rem; color: var(--chama-escura); }
+@media (max-width: 380px) { .entrega-resumo { flex-direction: row; align-items: center; } }
+
+/* Solicitações no celular pequeno: bairro com a linha toda, depois botijões e data */
+@media (max-width: 419px) {
+  .solicitacoes > .solicitacao { grid-template-columns: minmax(0, 1fr); }
+  .solicitacao > :nth-child(2) { text-align: left; }
+  .solicitacao-local { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; }
+  .solicitacao-acao { justify-self: start; }
+}

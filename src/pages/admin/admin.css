@@ -62,3 +62,11 @@
 .comissao-campo:focus-within { border-color: var(--chama); }
 .comissao-icone { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 auto; border-radius: 14px; color: var(--chama); background: var(--chama-clara); }
 .comissao-exemplo { margin: 0 0 1rem; color: var(--texto-suave); }
+/* Celular: números do painel em duas colunas */
+@media (max-width: 599px) {
+  .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+  .indicador { padding: 0.75rem 0.85rem; }
+  .indicador .n { font-size: 1.35rem; }
+  .indicador .r { font-size: 0.8rem; line-height: 1.3; }
+}
+.indicador .r { overflow-wrap: anywhere; }

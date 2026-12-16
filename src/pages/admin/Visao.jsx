@@ -52,10 +52,10 @@ export default function Visao() {
       <div className="indicadores">
         <div className="indicador"><div className="n">{dados.hoje.pedidos}</div><div className="r">Pedidos hoje</div></div>
         <div className="indicador"><div className="n">{dados.hoje.entregues}</div><div className="r">Entregues hoje</div></div>
-        <div className="indicador"><div className="n">{dados.hoje.expirados + dados.hoje.cancelados}</div><div className="r">Expirados/cancelados hoje</div></div>
+        <div className="indicador"><div className="n">{dados.hoje.expirados + dados.hoje.cancelados}</div><div className="r">Expirados ou cancelados hoje</div></div>
         <div className="indicador"><div className="n">{dados.em_andamento.length}</div><div className="r">Em andamento agora</div></div>
         <div className="indicador"><div className="n">{dados.revendas_ativas}</div><div className="r">Depósitos ativos</div></div>
-        <div className="indicador"><div className="n">{dados.revendas_bloqueadas}</div><div className="r"><Link to="/admin/faturas">Bloqueadas (financeiro)</Link></div></div>
+        <div className="indicador"><div className="n">{dados.revendas_bloqueadas}</div><div className="r"><Link to="/admin/faturas">Bloqueados (financeiro)</Link></div></div>
         <div className="indicador"><div className="n">{dados.otp_pendentes}</div><div className="r"><Link to="/admin/otp">Códigos OTP a enviar</Link></div></div>
       </div>
 

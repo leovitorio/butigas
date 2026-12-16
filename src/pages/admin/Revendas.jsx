@@ -60,7 +60,7 @@ export default function Revendas() {
         <h1>Depósitos</h1>
         <div className="acoes-linha">
           <button type="button" className="btn btn-peq" onClick={() => { setMsg(null); setCriando(true); }}><Plus size={18} />Novo depósito</button>
-          <button type="button" className="btn btn-sec btn-peq" onClick={() => { setMsg(null); setCriandoTeste(true); }}><FlaskConical size={18} />Novo depósito de teste</button>
+          <button type="button" className="btn btn-sec btn-peq" onClick={() => { setMsg(null); setCriandoTeste(true); }}><FlaskConical size={18} /><span className="rotulo-largo">Novo depósito de teste</span><span className="rotulo-curto">Teste</span></button>
         </div>
       </div>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
