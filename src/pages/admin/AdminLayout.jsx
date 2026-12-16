@@ -55,7 +55,7 @@ export default function AdminLayout() {
 
   return (
     <MenuLateral rotulo="Menu do painel" classe="pagina-larga" onSair={sair} notificacoes={sb}
-      instalar={{ rotulo: 'Baixar app do admin', nomeApp: 'Butigás Admin' }}
+      instalar={{ rotulo: 'Baixar app do admin', nomeApp: 'Butigás Admin', manifesto: 'admin' }}
       topo={<Sininho n={notif} />}
       topoLateral={<Sininho n={notif} semAviso />}
       itens={[

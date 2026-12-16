@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight, MessageCircle, RotateCcw, Search, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
@@ -109,7 +109,6 @@ export default function Assistente() {
   useEffect(() => { rolar(); }, [conversa, pensando]);
 
   // Segredo do admin: segurar o Jãozin por 5 segundos abre o login do painel (toque normal abre a conversa)
-  const navegar = useNavigate();
   const relogioSegredo = useRef(null);
   const segurou = useRef(false);
   function comecarSegurar() {
@@ -118,7 +117,8 @@ export default function Assistente() {
     relogioSegredo.current = setTimeout(() => {
       segurou.current = true;
       try { navigator.vibrate?.(60); } catch { /* sem vibração */ }
-      navegar('/admin/login');
+      // Carrega a página do zero: assim o navegador já oferece instalar o app do admin (Butigás Admin)
+      window.location.assign(`${import.meta.env.BASE_URL}admin/login`);
     }, 5000);
   }
   const pararSegurar = () => clearTimeout(relogioSegredo.current);
