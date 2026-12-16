@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#104fa2" />
+    <meta name="description" content="Receba o preço e o prazo dos depósitos de gás mais perto de você e escolha a melhor. Sem baixar app e sem cadastro." />
+    <!-- Prévia do link no WhatsApp e nas redes (imagem 1200x630 em public/og-butigas.jpg) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Butigás" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="Butigás · Ó o gás! Peça do depósito mais perto" />
+    <meta property="og:description" content="Receba o preço e o prazo dos depósitos de gás mais perto de você e escolha a melhor. Sem baixar app e sem cadastro." />
+    <meta property="og:url" content="https://butigas.com.br/" />
+    <meta property="og:image" content="https://butigas.com.br/og-butigas.jpg" />
+    <meta property="og:image:secure_url" content="https://butigas.com.br/og-butigas.jpg" />
+    <meta name="twitter:image" content="https://butigas.com.br/og-butigas.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo do Butigás: botijão azul com uma chama. Ó o gás! Gás de cozinha do depósito mais perto de você." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link id="manifesto" rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // O painel do admin é instalado como outro app (Butigás Admin), que abre direto em /admin
+      if (location.pathname.startsWith('/admin')) document.getElementById('manifesto').href = '/manifest-admin.webmanifest';
+    </script>
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>Butigás</title>
+    <style>#abertura{z-index:9999;background:radial-gradient(120% 90% at 50% 35%,#1a63c4 0%,#104fa2 55%,#0b3a78 100%);flex-direction:column;justify-content:center;align-items:center;gap:18px;transition:opacity .45s,visibility .45s;display:flex;position:fixed;inset:0}#abertura.saindo{opacity:0;visibility:hidden}#abertura svg{filter:drop-shadow(0 18px 30px #00000047);width:124px;height:124px}#abertura .ab-fundo{fill:#fff;transform-box:view-box;transform-origin:256px 256px;animation:.7s cubic-bezier(.34,1.56,.64,1) both abEntra}#abertura .ab-chama{fill:#104fa2;transform-box:view-box;transform-origin:256px 400px;animation:.6s cubic-bezier(.34,1.56,.64,1) .35s both abAcende,1.3s ease-in-out 1s infinite abTremula}#abertura .ab-miolo{fill:#a9a9a9;transform-box:view-box;transform-origin:256px 402px;animation:.6s cubic-bezier(.34,1.56,.64,1) .5s both abAcende,1s ease-in-out 1.1s infinite reverse abTremula}#abertura .ab-texto{font-kerning:none;color:#fff;letter-spacing:-.5px;padding:2px 4px;font:800 34px/1.1 Plus Jakarta Sans Variable,system-ui,sans-serif;display:flex;position:relative}#abertura .ab-texto span:not(.ab-reflexo){animation:abLetra .5s calc(.55s + var(--i) * 70ms) cubic-bezier(.34,1.56,.64,1) both;display:inline-block}#abertura .ab-reflexo{padding:inherit;white-space:nowrap;font-kerning:none;pointer-events:none;background:linear-gradient(105deg,#0000 0 36%,#7fb0ee 43%,#dcebff 48%,#fff 50%,#dcebff 52%,#7fb0ee 57%,#0000 64% 100%) 130% 0/260% 100% no-repeat;-webkit-text-fill-color:transparent;color:#0000;-webkit-background-clip:text;background-clip:text;animation:1.1s cubic-bezier(.45,.05,.35,1) 1.55s both abReflexo;display:block;position:absolute;inset:0}#abertura .ab-bordao{color:#ffffffe0;gap:.32em;margin-top:-6px;font:700 17px/1 Plus Jakarta Sans Variable,system-ui,sans-serif;display:flex}#abertura .ab-bordao span{animation:abPalavra .45s calc(1.15s + var(--i) * .12s) cubic-bezier(.34,1.56,.64,1) both;display:inline-block}#abertura .ab-bordao .ab-gas{color:#104fa2;background:#fff;border-radius:999px;margin-top:-3px;padding:3px 9px;animation:.45s cubic-bezier(.34,1.56,.64,1) 1.39s both abPalavra,.6s ease-in-out 1.85s both abBalanco}@keyframes abEntra{0%{opacity:0;transform:scale(.4)rotate(-12deg)}to{opacity:1;transform:none}}@keyframes abAcende{0%{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}@keyframes abTremula{0%,to{transform:scale(1)}25%{transform:scale(.97,1.05)skew(-2deg)}50%{transform:scale(1.03,.97)}75%{transform:scale(.98,1.03)skew(2deg)}}@keyframes abLetra{0%{opacity:0;transform:translateY(110%)rotate(8deg)}to{opacity:1;transform:none}}@keyframes abReflexo{0%{opacity:1;background-position:130% 0}85%{opacity:1}to{opacity:0;background-position:-30% 0}}@keyframes abPalavra{0%{opacity:0;transform:scale(.4)translateY(8px)}to{opacity:1;transform:none}}@keyframes abBalanco{0%,to{transform:rotate(0)}25%{transform:rotate(-8deg)scale(1.08)}50%{transform:rotate(6deg)scale(1.08)}75%{transform:rotate(-3deg)}}@keyframes abSobe{0%{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){#abertura *{animation:none!important}}</style>
+    <script type="module" crossorigin src="/assets/index-CLbm_4vN.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-AeIYMBnm.css">
+  </head>
+  <body>
+    <div id="abertura" aria-hidden="true">
+      <svg viewBox="0 0 512 512">
+        <g class="ab-fundo">
+          <path fill-rule="evenodd" d="M178 34H334Q352 34 356 52L368 108H144L156 52Q160 34 178 34ZM190 56H236Q244 56 244 64V82Q244 90 236 90H190Q182 90 182 82V64Q182 56 190 56ZM276 56H322Q330 56 330 64V82Q330 90 322 90H276Q268 90 268 82V64Q268 56 276 56Z" />
+          <path d="M256 114C386 114 434 164 434 262V318C434 418 376 454 256 454C136 454 78 418 78 318V262C78 164 126 114 256 114Z" />
+          <path d="M148 460H364L374 490Q377 500 366 500H146Q135 500 138 490Z" />
+        </g>
+        <g transform="translate(256 290) scale(0.72) translate(-256 -235)">
+          <path class="ab-chama" d="M256 70c18 70 96 112 96 210 0 66-43 120-96 120s-96-54-96-120c0-46 22-78 44-104 4 34 18 56 40 66-12-74 0-128 12-172z" />
+          <path class="ab-miolo" d="M256 250c10 34 48 54 48 100 0 30-22 52-48 52s-48-22-48-52c0-26 14-42 26-52 2 18 10 28 20 32-4-34 0-58 2-80z" />
+        </g>
+      </svg>
+      <div class="ab-texto" aria-label="Butigás"><span style="--i:0">B</span><span style="--i:1">u</span><span style="--i:2">t</span><span style="--i:3">i</span><span style="--i:4">g</span><span style="--i:5">á</span><span style="--i:6">s</span><span class="ab-reflexo" aria-hidden="true">Butigás</span></div>
+      <div class="ab-bordao"><span style="--i:0">Ó</span><span style="--i:1">o</span><span class="ab-gas">gás!</span></div>
+    </div>
+    <script>
+      // Abertura: espera as animações de entrada terminarem (logo, nome, frase e reflexo)
+      // e a primeira tela do app ficar pronta, com os dados (evento butigas-pronto), e some com fade.
+      (function () {
+        var ab = document.getElementById('abertura');
+        if (!ab) return;
+        function sair() { ab.classList.add('saindo'); setTimeout(function () { ab.remove(); }, 500); }
+        var anims = ab.getAnimations ? ab.getAnimations({ subtree: true }) : [];
+        var finitas = anims.filter(function (a) { return isFinite(a.effect.getComputedTiming().endTime); })
+          .map(function (a) { return a.finished.catch(function () {}); });
+        var animou = Promise.race([Promise.all(finitas), new Promise(function (ok) { setTimeout(ok, 6000); })])
+          .then(function () { return new Promise(function (ok) { setTimeout(ok, 500); }); });
+        var pronto = new Promise(function (ok) {
+          if (window.butigasPronto) ok(); else window.addEventListener('butigas-pronto', ok, { once: true });
+        });
+        var limite = new Promise(function (ok) { setTimeout(ok, 15000); }); // sem internet, nunca prende a tela
+        Promise.race([Promise.all([animou, pronto]), limite]).then(sair);
+      })();
+    </script>
+    <div id="root"></div>
+  </body>
+</html>
