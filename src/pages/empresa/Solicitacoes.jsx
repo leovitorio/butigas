@@ -23,12 +23,13 @@ const SITUACAO = {
   cancelada: ['Cancelada', 'selo-erro'],
 };
 const situacao = (...s) => (x) => s.includes(x.situacao);
-// Funil: Ofertas (dá para ofertar agora) → Ofertadas (você mandou oferta) → Aceitas (o cliente escolheu você)
+// Funil de pedidos abertos: Ofertas (dá para ofertar agora) → Ofertadas (sua oferta espera o cliente)
+// → Aceitas (o cliente escolheu você, entrega em andamento). Entregue fecha o pedido: só em "Entregues por você".
 const FILTROS = [
   ['todas', 'Todas', null],
   ['ofertas', 'Ofertas', situacao('aberta')],
-  ['ofertadas', 'Ofertadas', (x) => x.minha_oferta_valor != null],
-  ['aceitas', 'Aceitas', situacao('em_entrega', 'entregue')],
+  ['ofertadas', 'Ofertadas', situacao('aguardando_cliente')],
+  ['aceitas', 'Aceitas', situacao('em_entrega')],
   ['andamento', 'Em andamento', situacao('aberta', 'busca_perto', 'aguardando_cliente', 'encerrada', 'em_entrega')],
   ['minhas', 'Entregues por você', situacao('entregue')],
   ['perdidas', 'Não atendidas por você', situacao('nao_escolhida', 'outra', 'expirada', 'cancelada')],
