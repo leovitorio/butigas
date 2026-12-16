@@ -29,7 +29,7 @@ export default function LogoAnimado({ tamanho = 72, texto = false, className = '
 
 // Modal de carregamento em tela inteira, por cima de tudo
 export function CarregandoTela({ texto = 'Carregando…' }) {
-  const local = useCarregandoNoLugar(); // dentro do Jãozinho: só na janela dele
+  const local = useCarregandoNoLugar(); // dentro do Jãozin: só na janela dele
   useCarregandoNoAssistente(true, texto);
   if (local) return null;
   return createPortal(

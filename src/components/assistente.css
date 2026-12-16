@@ -1,4 +1,4 @@
-/* Jãozinho: assistente flutuante da apresentação */
+/* Jãozin: assistente flutuante da apresentação */
 .assistente { position: fixed; z-index: 70; right: max(clamp(0.8rem, 2vw, 1.6rem), env(safe-area-inset-right)); bottom: max(clamp(0.8rem, 2vw, 1.6rem), env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 0.7rem; max-width: calc(100vw - 1.6rem); }
 .buti { display: block; overflow: visible; }
 .buti-olhos { transform-box: fill-box; transform-origin: center; animation: buti-pisca 4.6s infinite; }
@@ -64,7 +64,7 @@
 .assistente-aviso.erro { background: var(--vermelho-claro); color: #8a1c1c; }
 .assistente-aviso .mt { margin-top: 0.6rem; }
 
-/* Atendimento do pedido dentro do Jãozinho: o painel cresce e, no celular, ocupa a tela */
+/* Atendimento do pedido dentro do Jãozin: o painel cresce e, no celular, ocupa a tela */
 .assistente-painel.atendendo { width: min(520px, calc(100vw - 1.6rem)); height: calc(100dvh - 2rem); }
 .assistente-painel[hidden] { display: none; }
 .assistente-tela { width: 100%; margin-bottom: 0.4rem; animation: aparecer 0.25s ease-out; }
@@ -77,7 +77,7 @@
   .assistente-painel.atendendo .assistente-conversa { padding: 0.75rem; }
 }
 
-/* Telas do pedido mais compactas dentro da janela do Jãozinho (o site normal não muda) */
+/* Telas do pedido mais compactas dentro da janela do Jãozin (o site normal não muda) */
 .assistente-tela { container-type: inline-size; font-size: 0.94rem; }
 .assistente-tela .cartao { padding: 0.85rem; border-radius: 16px; }
 .assistente-tela .cartao + .cartao, .assistente-tela > * + * { margin-top: 0.6rem; }
@@ -176,7 +176,7 @@
 .assistente-finalizar { display: block; margin: 0.6rem auto 0.2rem; min-height: 40px; padding: 0.35rem 1rem; border: none; border-radius: 99px; background: none; font: inherit; font-size: 0.86rem; font-weight: 700; color: var(--texto-suave); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .assistente-finalizar:hover { color: var(--vermelho); background: var(--vermelho-claro); }
 
-/* Carregamento e modais do Jãozinho ficam só dentro da janela dele */
+/* Carregamento e modais do Jãozin ficam só dentro da janela dele */
 /* (no celular a janela já é fixa e serve de moldura) */
 @media (min-width: 600px) and (min-height: 421px) { .assistente-painel { position: relative; } }
 .assistente-carregando { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; padding: 1rem; background: rgba(245, 247, 250, 0.82); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); border-radius: inherit; animation: fundoEntra 0.2s ease-out; }

@@ -24,18 +24,18 @@ export function usePendentes() {
   return { n: textos.length, texto: textos.at(-1) };
 }
 
-// Dentro do Jãozinho o carregamento aparece só na janela dele, sem cobrir a página.
+// Dentro do Jãozin o carregamento aparece só na janela dele, sem cobrir a página.
 // O valor é a função que registra o carregamento na janela; fora dele, null.
 export const CarregandoNoLugar = createContext(null);
 export const useCarregandoNoLugar = () => useContext(CarregandoNoLugar);
 
-/** Enquanto o componente estiver na tela, o app (ou a janela do Jãozinho) conta como carregando. */
+/** Enquanto o componente estiver na tela, o app (ou a janela do Jãozin) conta como carregando. */
 export function useCarregando(ativo = true, texto = 'Carregando…') {
   const local = useContext(CarregandoNoLugar);
   useLayoutEffect(() => (ativo ? (local || registrar)(texto) : undefined), [ativo, texto, local]);
 }
 
-/** Buscas que só mostram carregamento dentro do Jãozinho (no site normal, o botão já avisa). */
+/** Buscas que só mostram carregamento dentro do Jãozin (no site normal, o botão já avisa). */
 export function useCarregandoNoAssistente(ativo, texto) {
   const local = useContext(CarregandoNoLugar);
   useLayoutEffect(() => (ativo && local ? local(texto) : undefined), [ativo, texto, local]);

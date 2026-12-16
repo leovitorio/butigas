@@ -348,9 +348,7 @@ declare p pedidos;
 begin
   select * into p from pedidos where id = p_pedido_id;
   insert into lancamentos (revenda_id, pedido_id, quantidade, valor)
-  values (p.revenda_id, p.id, p.quantidade, case
-    when p.itens is null then p.quantidade * public._comissao_do_tipo('P13')  -- pedido antigo, sem tipo
-    else (select sum((i ->> 'quantidade')::int * public._comissao_do_tipo(i ->> 'tipo')) from jsonb_array_elements(p.itens) i) end)
+  values (p.revenda_id, p.id, p.quantidade, public._comissao(p.valor)) -- a % do valor que o cliente pagou
   on conflict (pedido_id) do nothing;
   perform public._recalcular_bloqueio(p.revenda_id);
 end $$;

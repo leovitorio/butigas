@@ -10,15 +10,12 @@ returns numeric language sql stable security definer set search_path = public as
   select coalesce((select nullif(valor, '')::numeric from config where chave = p_chave), p_padrao)
 $$;
 
--- Comissão (R$) por botijão entregue: a do tipo ou, sem valor próprio, a geral
-create or replace function public._comissao_do_tipo(p_tipo text)
+-- Comissão (R$) de uma entrega: a porcentagem (comissao_percentual) do valor do pedido
+drop function if exists public._comissoes();
+drop function if exists public._comissao_do_tipo(text);
+create or replace function public._comissao(p_valor numeric)
 returns numeric language sql stable security definer set search_path = public as $$
-  select cfg_num('comissao_' || lower(p_tipo), cfg_num('comissao_por_botijao', 2.00))
-$$;
-
-create or replace function public._comissoes()
-returns json language sql stable security definer set search_path = public as $$
-  select json_object_agg(t, public._comissao_do_tipo(t)) from unnest(array['P5','P8','P13','P45']) t
+  select round(coalesce(p_valor, 0) * cfg_num('comissao_percentual', 1) / 100, 2)
 $$;
 
 create or replace function public.cfg_txt(p_chave text, p_padrao text default '')

@@ -156,8 +156,7 @@ Ficam na tabela `config` e podem ser alteradas no SQL Editor ou pelo Table Edito
 
 | chave | padrão |
 |---|---|
-| comissao_por_botijao (tipo sem valor próprio) | 2.00 |
-| comissao_p5, _p8, _p13, _p45 | pela tela **Valores por entrega** |
+| comissao_percentual (% do valor de cada entrega) | 1, pela tela **Comissão** |
 | limite_credito_padrao | 300 |
 | janela_ofertas_min | 3 |
 | escolha_ofertas_min | 10 |

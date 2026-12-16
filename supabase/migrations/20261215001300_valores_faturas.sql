@@ -1,34 +1,35 @@
 -- =====================================================================
--- Butigás · 13 · Valores por entrega e faturas em construção
--- O admin define a comissão de cada tipo de botijão. O valor é fixado no
--- lançamento, quando a entrega é confirmada: mudar depois não altera o que
--- já foi entregue. As chaves ficam em config: comissao_p5, _p8, _p13, _p45;
--- tipo sem valor próprio usa comissao_por_botijao.
+-- Butigás · 13 · Comissão e faturas em construção
+-- O admin define a comissão: uma porcentagem do valor de cada entrega
+-- (config comissao_percentual, 1% no início). O valor é fixado no lançamento,
+-- quando a entrega é confirmada: mudar depois não altera o que já foi entregue.
 -- Pode ser rodada mais de uma vez.
 -- =====================================================================
-create or replace function public.admin_valores_entrega()
+-- A comissão era por tipo de botijão: essas funções saíram
+drop function if exists public.admin_valores_entrega();
+drop function if exists public.admin_definir_valores_entrega(jsonb);
+delete from config where chave in ('comissao_p5', 'comissao_p8', 'comissao_p13', 'comissao_p45');
+
+create or replace function public.admin_comissao()
 returns json language plpgsql stable security definer set search_path = public as $$
 begin
   perform public._exigir_admin();
-  return public._comissoes();
+  return json_build_object('percentual', cfg_num('comissao_percentual', 1));
 end $$;
 
--- p_valores: {"P5": 2.00, "P13": 2.50, ...}. Só muda os tipos enviados.
-create or replace function public.admin_definir_valores_entrega(p_valores jsonb)
+-- De 0 a 30%, com até 2 casas
+create or replace function public.admin_definir_comissao(p_percentual numeric)
 returns json language plpgsql security definer set search_path = public as $$
-declare v record;
 begin
   perform public._exigir_admin();
-  if jsonb_typeof(p_valores) is distinct from 'object' or p_valores = '{}'::jsonb then raise exception 'valor_invalido'; end if;
-  for v in select key, value from jsonb_each_text(p_valores) loop
-    if v.key not in ('P5','P8','P13','P45') then raise exception 'tipo_invalido'; end if;
-    if coalesce(v.value, '') !~ '^[0-9]{1,3}([.][0-9]{1,2})?$' then raise exception 'valor_invalido'; end if;
-    insert into config (chave, valor, descricao)
-    values ('comissao_' || lower(v.key), v.value, 'Comissão (R$) por botijão ' || v.key || ' entregue')
-    on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()
-      where config.valor is distinct from excluded.valor;
-  end loop;
-  return public._comissoes();
+  if p_percentual is null or p_percentual < 0 or p_percentual > 30 or p_percentual <> round(p_percentual, 2) then
+    raise exception 'valor_invalido';
+  end if;
+  insert into config (chave, valor, descricao)
+  values ('comissao_percentual', p_percentual::text, 'Comissão (%) sobre o valor de cada entrega')
+  on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()
+    where config.valor is distinct from excluded.valor;
+  return json_build_object('percentual', cfg_num('comissao_percentual', 1));
 end $$;
 
 -- Entregas ainda sem fatura, somadas por revenda. fechada = false: semana atual, ainda somando;
@@ -57,7 +58,7 @@ begin
      order by x.antes desc, sum(x.valor) desc, r.nome;
 end $$;
 
-revoke execute on function public.admin_valores_entrega(), public.admin_definir_valores_entrega(jsonb),
+revoke execute on function public.admin_comissao(), public.admin_definir_comissao(numeric),
   public.admin_faturas_em_construcao() from public, anon, authenticated;
-grant execute on function public.admin_valores_entrega(), public.admin_definir_valores_entrega(jsonb),
+grant execute on function public.admin_comissao(), public.admin_definir_comissao(numeric),
   public.admin_faturas_em_construcao() to authenticated;

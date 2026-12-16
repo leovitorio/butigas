@@ -250,7 +250,7 @@ async function main() {
   const pEnt = await q1(`select * from pedidos where id=$1`, [pedA]);
   esperar('entregue_em, entregue_por e GPS gravados', pEnt.status === 'entregue' && pEnt.entregue_por === entreg1 && pEnt.entrega_lat === -19.935);
   const lanc = await q1(`select * from lancamentos where pedido_id=$1`, [pedA]);
-  esperar('lançamento criado: 2 botijões × R$ 2,00', lanc && Number(lanc.valor) === 4, lanc);
+  esperar('lançamento criado: 1% de R$ 230,00', lanc && Number(lanc.valor) === 2.3, lanc);
   const acompFim = (await um(su, null, `select acompanhar_pedido($1) as r`, [ac.token_acompanhamento], { role: 'anon' })).r;
   esperar('depois de entregue o acompanhamento não mostra o código', acompFim.status === 'entregue' && acompFim.codigo_entrega === null);
 
@@ -450,7 +450,7 @@ async function main() {
     esperar('marcar como paga desbloqueia', pg2.ok && pg2.bloqueada_financeiro === false, pg2);
 
     // Limite de crédito
-    await su.query(`update revendas set limite_credito = 3 where id=$1`, [R2]);
+    await su.query(`update revendas set limite_credito = 1 where id=$1`, [R2]); // 1% de R$ 120 = R$ 1,20
     const c3 = await clienteComTag(); const p3 = await criarPedido(c3, 2);
     await ofertar(dono2, p3); const a3 = await aceitar(c3, await ofertaDe(p3, R2));
     await um(su, dono2, `select confirmar_entrega($1,$2,null,null)`, [p3, a3.codigo_entrega]);
@@ -1069,35 +1069,34 @@ async function main() {
   }
 
   {
-    console.log('\n18a. Valores por entrega e faturas em construção');
+    console.log('\n18a. Comissão em porcentagem e faturas em construção');
     await limparPendentes();
-    const salvar = (u, v) => um(su, u, `select admin_definir_valores_entrega($1) as r`, [JSON.stringify(v)]).then((x) => x.r);
-    esperar('sem valor próprio, todo tipo usa o valor geral', Object.values((await um(su, admin, `select admin_valores_entrega() as r`)).r).every((v) => Number(v) === 2));
-    const sv = await salvar(admin, { P13: 2.5, P45: 7 });
-    esperar('o admin define o valor por tipo', Number(sv.P13) === 2.5 && Number(sv.P45) === 7 && Number(sv.P5) === 2, sv);
-    for (const ruim of [{ P13: -1 }, { P13: 'x' }, { P13: 1000 }, {}]) await esperarErro('valor ruim é recusado ' + JSON.stringify(ruim), () => salvar(admin, ruim), 'valor_invalido');
-    await esperarErro('tipo desconhecido é recusado', () => salvar(admin, { P99: 1 }), 'tipo_invalido');
-    await esperarErro('revenda não muda os valores', () => salvar(dono1, { P13: 0 }), 'sem_permissao');
+    const salvar = (u, v) => um(su, u, `select admin_definir_comissao($1) as r`, [v]).then((x) => x.r);
+    esperar('a comissão começa em 1%', Number((await um(su, admin, `select admin_comissao() as r`)).r.percentual) === 1);
+    esperar('o admin muda a porcentagem', Number((await salvar(admin, 2.5)).percentual) === 2.5);
+    for (const ruim of [-1, 31, 1.234]) await esperarErro('porcentagem ruim é recusada ' + ruim, () => salvar(admin, ruim), 'valor_invalido');
+    await esperarErro('revenda não muda a comissão', () => salvar(dono1, 0), 'sem_permissao');
+    esperar('a revenda vê a porcentagem no financeiro', Number((await um(su, dono1, `select financeiro_revenda() as r`)).r.comissao_percentual) === 2.5);
     await esperarErro('revenda não vê as faturas em construção das outras', () => como(su, dono1, `select * from admin_faturas_em_construcao()`), 'sem_permissao');
-    await esperarErro('anon não chama a tela de valores', () => como(su, null, `select admin_valores_entrega()`, [], { role: 'anon' }), 'permission denied');
+    await esperarErro('anon não chama a tela de comissão', () => como(su, null, `select admin_comissao()`, [], { role: 'anon' }), 'permission denied');
     const constr = async () => (await como(su, admin, `select * from admin_faturas_em_construcao()`)).filter((x) => x.revenda_id === R1);
     const soma = (l) => l.filter((x) => !x.fechada).reduce((s, x) => s + Number(x.valor_total), 0);
     const c0 = soma(await constr());
     const cv = await clienteComTag();
     const pv = (await um(su, cv.uid, `select criar_pedido($1,$2) as r`, [cv.codigo, JSON.stringify([{ tipo: 'P13', quantidade: 2 }, { tipo: 'P45', quantidade: 1 }])])).r.pedido_id;
-    await ofertar(dono1, pv); const av = await aceitar(cv, await ofertaDe(pv, R1));
+    await ofertar(dono1, pv, 480); const av = await aceitar(cv, await ofertaDe(pv, R1));
     await um(su, dono1, `select confirmar_entrega($1,$2)`, [pv, av.codigo_entrega]);
-    esperar('a comissão soma o valor de cada tipo (2 × 2,50 + 7,00)', Number((await q1(`select valor from lancamentos where pedido_id = $1`, [pv])).valor) === 12);
+    esperar('a comissão é a porcentagem do valor do pedido (2,5% de R$ 480,00)', Number((await q1(`select valor from lancamentos where pedido_id = $1`, [pv])).valor) === 12);
     const c1 = await constr();
     esperar('a entrega entra na fatura em construção', Math.abs(soma(c1) - c0 - 12) < 0.001, c1);
-    await salvar(admin, { P13: 9 });
+    await salvar(admin, 9);
     esperar('mudar o valor não altera o que já foi entregue', soma(await constr()) === soma(c1));
     await su.query(`update lancamentos set criado_em = now() - interval '8 days' where pedido_id = $1`, [pv]);
     const c2 = await constr();
     esperar('semana passada aparece como encerrada, esperando fechar', c2.some((x) => x.fechada && Number(x.valor_total) >= 12), c2);
     await um(su, admin, `select admin_fechar_semana()`);
     esperar('depois de fechar, vira fatura e sai da lista', !(await constr()).some((x) => x.fechada));
-    await su.query(`delete from config where chave in ('comissao_p5','comissao_p8','comissao_p13','comissao_p45')`);
+    await salvar(admin, 1);
   }
 
   {

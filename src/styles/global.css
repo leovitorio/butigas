@@ -572,3 +572,9 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 /* Carregamento único: fundo cheio, para a tela só aparecer pronta */
 .carregando-global { background: var(--fundo); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .carregando-lugar { min-height: 50vh; }
+
+/* Notificações com espaço entre uma e outra */
+.notif-lista { display: grid; gap: 0.45rem; padding: 0.55rem; }
+.notif-lista > li { margin: 0; }
+.notif-item:not(.nao-lida) { background: #fff; border: 1px solid var(--borda); }
+.notif-item.nao-lida { border: 1px solid #cfe0f5; }

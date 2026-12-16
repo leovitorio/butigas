@@ -1,72 +1,74 @@
 import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Percent } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
-import Botijao from '../../components/Botijao.jsx';
 import { Aviso, Carregando, Erro } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo, useRascunho } from '../../lib/aoVivo.js';
-import { TIPOS_BOTIJAO } from '../../lib/botijoes.js';
+import { moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 
-const emTexto = (valores) => Object.fromEntries(TIPOS_BOTIJAO.map((t) => [t.id, Number(valores?.[t.id] ?? 0).toFixed(2).replace('.', ',')]));
-const emNumero = (texto) => (/^\d{1,3}(,\d{1,2})?$/.test(texto) ? Number(texto.replace(',', '.')) : null);
+const emTexto = (n) => String(Number(n ?? 0)).replace('.', ',');
+const emNumero = (texto) => {
+  if (!/^\d{1,2}(,\d{1,2})?$/.test(texto)) return null;
+  const n = Number(texto.replace(',', '.'));
+  return n <= 30 ? n : null;
+};
 
-// /admin/valores — quanto o Butigás cobra da revenda por botijão entregue, em cada tipo
+// /admin/valores — a comissão do Butigás: uma porcentagem do valor de cada entrega
 export default function Valores() {
   const { sb } = useOutletContext();
-  const [salvos, setSalvos] = useState(null);
+  const [salvo, setSalvo] = useState(null);
   const [erro, setErro] = useState(null);
   async function carregar() {
-    try { setSalvos(await rpc(sb, 'admin_valores_entrega')); setErro(null); } catch (e) { setErro(e); }
+    try { setSalvo((await rpc(sb, 'admin_comissao')).percentual); setErro(null); } catch (e) { setErro(e); }
   }
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useAoVivo(sb, ['config'], carregar);
 
   return (
     <div>
-      <div className="cabecalho-pagina"><h1>Valores por entrega</h1></div>
-      {salvos ? <Formulario sb={sb} salvos={salvos} onSalvo={setSalvos} /> : erro ? <Erro erro={erro} onTentar={carregar} /> : <Carregando />}
+      <div className="cabecalho-pagina"><h1>Comissão</h1></div>
+      {salvo != null ? <Formulario sb={sb} salvo={Number(salvo)} onSalvo={setSalvo} /> : erro ? <Erro erro={erro} onTentar={carregar} /> : <Carregando />}
     </div>
   );
 }
 
-function Formulario({ sb, salvos, onSalvo }) {
-  const [valores, setValores] = useRascunho(emTexto(salvos));
+function Formulario({ sb, salvo, onSalvo }) {
+  const [texto, setTexto] = useRascunho(emTexto(salvo));
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
-  const numeros = Object.fromEntries(TIPOS_BOTIJAO.map((t) => [t.id, emNumero(valores[t.id])]));
-  const valido = Object.values(numeros).every((n) => n !== null);
-  const mudou = TIPOS_BOTIJAO.some((t) => numeros[t.id] !== Number(salvos[t.id]));
+  const pct = emNumero(texto);
+  const mudou = pct !== null && pct !== salvo;
 
   async function salvar(e) {
     e.preventDefault(); setOcupado(true); setMsg(null);
     try {
-      const r = await rpc(sb, 'admin_definir_valores_entrega', { p_valores: numeros });
-      onSalvo(r); setValores(emTexto(r));
-      setMsg({ tipo: 'ok', texto: 'Valores salvos. Já valem para as próximas entregas confirmadas.' });
+      const r = await rpc(sb, 'admin_definir_comissao', { p_percentual: pct });
+      onSalvo(Number(r.percentual)); setTexto(emTexto(r.percentual));
+      setMsg({ tipo: 'ok', texto: 'Comissão salva. Já vale para as próximas entregas confirmadas.' });
     } catch (err) { setMsg({ tipo: 'erro', texto: mensagemErro(err) }); } finally { setOcupado(false); }
   }
 
   return (
     <form noValidate className="cartao" onSubmit={salvar}>
-      <p className="suave">Quanto o Butigás cobra da revenda por botijão entregue. A cobrança entra na fatura da semana quando a entrega é confirmada; o que já foi entregue não muda.</p>
-      <div className="valores">
-        {TIPOS_BOTIJAO.map((t) => (
-          <label key={t.id} className="valor-tipo">
-            <Botijao tipo={t.id} altura={64} />
-            <span className="valor-nome"><strong>{t.id} · {t.kg} kg</strong><small className="suave">{t.uso}</small></span>
-            <span className="valor-campo"><span aria-hidden="true">R$</span>
-              <input inputMode="decimal" autoComplete="off" aria-label={`Valor por ${t.id} entregue, em reais`} aria-invalid={numeros[t.id] === null}
-                value={valores[t.id]} onFocus={(e) => e.target.select()}
-                onChange={(e) => { setMsg(null); setValores((v) => ({ ...v, [t.id]: e.target.value.replace('.', ',').replace(/[^\d,]/g, '') })); }} />
-            </span>
-          </label>
-        ))}
-      </div>
-      {!valido && <Aviso tipo="alerta">Use valores de 0 a 999,99. Exemplo: 2,50.</Aviso>}
+      <p className="suave">Quanto o Butigás cobra da revenda sobre o valor de cada entrega, para todos os botijões. A cobrança entra na fatura da semana quando a entrega é confirmada; o que já foi entregue não muda.</p>
+      <label className="comissao-campo">
+        <span className="comissao-icone" aria-hidden="true"><Percent size={26} /></span>
+        <span className="valor-nome"><strong>Comissão por entrega</strong><small className="suave">De 0 a 30%</small></span>
+        <span className="valor-campo">
+          <input inputMode="decimal" autoComplete="off" aria-label="Comissão, em porcentagem" aria-invalid={pct === null}
+            value={texto} onFocus={(e) => e.target.select()}
+            onChange={(e) => { setMsg(null); setTexto(e.target.value.replace('.', ',').replace(/[^\d,]/g, '')); }} />
+          <span aria-hidden="true">%</span>
+        </span>
+      </label>
+      {pct !== null && (
+        <p className="comissao-exemplo">Exemplo: num pedido de {moeda(120)}, a revenda paga <strong>{moeda(Math.round(120 * pct) / 100)}</strong>.</p>
+      )}
+      {pct === null && <Aviso tipo="alerta">Use um valor de 0 a 30, com até 2 casas. Exemplo: 1 ou 2,5.</Aviso>}
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
-      <button className="btn btn-bloco btn-gigante" disabled={ocupado || !valido || !mudou}>
-        {ocupado ? 'Salvando…' : mudou ? 'Salvar valores' : <><Check />Valores salvos</>}
+      <button className="btn btn-bloco btn-gigante" disabled={ocupado || !mudou}>
+        {ocupado ? 'Salvando…' : mudou ? 'Salvar comissão' : <><Check />Comissão salva</>}
       </button>
     </form>
   );

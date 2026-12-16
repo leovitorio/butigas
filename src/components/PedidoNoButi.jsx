@@ -9,7 +9,7 @@ import PedidoEmAndamento from '../pages/cliente/PedidoEmAndamento.jsx';
 import '../pages/cliente/cliente.css';
 
 /**
- * O atendimento do cliente inteiro dentro do Jãozinho: as mesmas telas de /pedir, do botijão à entrega
+ * O atendimento do cliente inteiro dentro do Jãozin: as mesmas telas de /pedir, do botijão à entrega
  * confirmada. soAcompanhar: só mostra o pedido em andamento, sem começar um cadastro.
  */
 export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {

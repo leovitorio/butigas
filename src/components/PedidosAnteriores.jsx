@@ -20,7 +20,7 @@ const STATUS = {
   expirado: ['Sem resposta', 'selo-alerta'],
 };
 
-// Pedidos deste aparelho, na própria conversa do Jãozinho: os 3 últimos e, se a pessoa quiser, todos.
+// Pedidos deste aparelho, na própria conversa do Jãozin: os 3 últimos e, se a pessoa quiser, todos.
 // O em andamento abre o acompanhamento.
 export default function PedidosAnteriores({ onFala, onRolar }) {
   const sb = supabase('cliente');

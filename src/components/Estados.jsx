@@ -3,7 +3,7 @@ import { mensagemErro } from '../lib/erros.js';
 import { useCarregando, useCarregandoNoLugar } from '../lib/carregando.js';
 
 // Avisa o carregamento único do app (CarregandoGlobal) enquanto estiver na tela.
-// Dentro do Jãozinho, o carregamento aparece só na janela dele.
+// Dentro do Jãozin, o carregamento aparece só na janela dele.
 export function Carregando({ texto = 'Carregando…' }) {
   const noLugar = useCarregandoNoLugar();
   useCarregando(true, texto);

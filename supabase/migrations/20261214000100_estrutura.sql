@@ -17,7 +17,8 @@ create table if not exists public.config (
 );
 
 insert into public.config (chave, valor, descricao) values
-  ('comissao_por_botijao',   '2.00', 'Comissão (R$) cobrada por botijão entregue'),
+  ('comissao_por_botijao',   '2.00', 'Não usada: a comissão agora é comissao_percentual'),
+  ('comissao_percentual',    '1',    'Comissão (%) sobre o valor de cada entrega'),
   ('limite_credito_padrao',  '300',  'Limite de crédito padrão (R$) de uma revenda nova'),
   ('janela_ofertas_min',     '3',    'Minutos em que as revendas podem ofertar'),
   ('escolha_ofertas_min',    '10',   'Minutos extras para o cliente escolher depois da janela'),

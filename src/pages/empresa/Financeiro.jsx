@@ -43,8 +43,8 @@ export default function Financeiro() {
       <div className="colunas">
         <div className="cartao">
           <h2>Como pagar</h2>
-          {d.comissoes && (
-            <p>Comissão por botijão entregue: {Object.entries(d.comissoes).map(([t, v]) => `${t} ${moeda(v)}`).join(' · ')}.</p>
+          {d.comissao_percentual != null && (
+            <p>Comissão do Butigás: <strong>{String(Number(d.comissao_percentual)).replace('.', ',')}%</strong> do valor de cada entrega.</p>
           )}
           <p>A fatura fecha toda segunda-feira e vence em 3 dias. Depois de {d.carencia_dias} dias de atraso, os pedidos novos são pausados.</p>
           {d.chave_pix ? (

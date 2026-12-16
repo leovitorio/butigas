@@ -16,7 +16,7 @@ import './assistente.css';
 const ASSUNTOS = {
   pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: qual botijão você precisa?', acao: 'pedido', mais: [] },
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },
-  finalizar: { pergunta: 'Finalizar conversa com o Jãozinho', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozinho. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
+  finalizar: { pergunta: 'Finalizar conversa com o Jãozin', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozin. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
   anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'pagar'] },
   verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome da revenda, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
@@ -47,7 +47,7 @@ const saudacao = () => { const h = new Date().getHours(); return h < 5 ? 'Boa no
 const telefoneOk = (t) => [10, 11].includes(soDigitos(t).length);
 const erroAmigavel = (e) => (/could not find the function/i.test(String(e?.message)) ? 'Poxa, não consegui consultar agora. Me desculpe! Pode tentar de novo daqui a pouquinho?' : mensagemErro(e));
 
-// Jãozinho: assistente flutuante da apresentação
+// Jãozin: assistente flutuante da apresentação
 export default function Assistente() {
   const [guardada] = useState(conversaGuardada);
   const [aberto, setAberto] = useState(guardada.aberto);
@@ -67,7 +67,7 @@ export default function Assistente() {
     return () => clearInterval(t);
   }, []);
   const [pensando, setPensando] = useState(false);
-  // Buscas do Jãozinho: o carregamento cobre só a janela dele, e espera tudo assentar para sair
+  // Buscas do Jãozin: o carregamento cobre só a janela dele, e espera tudo assentar para sair
   const [buscas, setBuscas] = useState([]);
   const [segurando, setSegurando] = useState(false);
   const seq = useRef(0);
@@ -125,11 +125,11 @@ export default function Assistente() {
       <>
         {balao && (
           <div className="assistente-balao">
-            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Jãozinho!</strong>Posso te ajudar a pedir seu gás?</button>
+            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Jãozin!</strong>Posso te ajudar a pedir seu gás?</button>
             <button type="button" className="btn-icone" aria-label="Dispensar a mensagem" onClick={dispensar}><X size={16} /></button>
           </div>
         )}
-        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozinho' : 'Abrir o assistente Jãozinho'} onClick={abrir}><AvatarButi tamanho={74} acenando={balao} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
+        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozin' : 'Abrir o assistente Jãozin'} onClick={abrir}><AvatarButi tamanho={74} acenando={balao} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
       </>
   );
 
@@ -137,23 +137,23 @@ export default function Assistente() {
     <div className="assistente">
       {!aberto && flutuante}
       {conversa.length > 0 || aberto ? (
-      <section ref={painel} hidden={!aberto} tabIndex={-1} className={`assistente-painel ${atendendo ? 'atendendo' : ''}`} role="dialog" aria-label="Assistente Jãozinho" onPointerDown={mexeu} onKeyDown={(e) => { mexeu(); if (e.key === 'Escape') fechar(); }}>
+      <section ref={painel} hidden={!aberto} tabIndex={-1} className={`assistente-painel ${atendendo ? 'atendendo' : ''}`} role="dialog" aria-label="Assistente Jãozin" onPointerDown={mexeu} onKeyDown={(e) => { mexeu(); if (e.key === 'Escape') fechar(); }}>
         <header>
           <span className="assistente-rosto"><AvatarButi tamanho={54} acenando={!conversa.length} /></span>
-          <div><strong>Jãozinho</strong><small>Assistente do Butigás</small></div>
+          <div><strong>Jãozin</strong><small>Assistente do Butigás</small></div>
           {conversa.length > 0 && <button type="button" className="btn-icone" aria-label="Recomeçar a conversa" onClick={() => { setConversa([]); setPensando(false); painel.current?.focus(); }}><RotateCcw size={19} /></button>}
           <button type="button" className="btn-icone" aria-label="Fechar o assistente" onClick={fechar}><X size={22} /></button>
         </header>
         <CarregandoNoLugar.Provider value={registrarBusca}>
         <div ref={rolagem} className="assistente-conversa" role="log" aria-live="polite" aria-busy={buscando}>
-          <p className="fala">{saudacao()}! Eu sou o Jãozinho, do Butigás. É um prazer te atender. Como posso ajudar?</p>
+          <p className="fala">{saudacao()}! Eu sou o Jãozin, do Butigás. É um prazer te atender. Como posso ajudar?</p>
           {conversa.map((id, i) => {
             const a = ASSUNTOS[id];
             const ultima = i === conversa.length - 1;
             return (
               <div key={i} className="assistente-troca">
                 <p className="fala minha">{a.pergunta}</p>
-                {ultima && pensando ? <p className="fala pensando" aria-label="Jãozinho está respondendo"><i /><i /><i /></p> : (
+                {ultima && pensando ? <p className="fala pensando" aria-label="Jãozin está respondendo"><i /><i /><i /></p> : (
                   <>
                     <p className="fala">{a.resposta}</p>
                     {ultima && (a.acao === 'pedido' || a.acao === 'acompanhar') && <PedidoNoButi soAcompanhar={a.acao === 'acompanhar'} onRolar={rolarAte} onFala={perguntar} />}
@@ -166,17 +166,17 @@ export default function Assistente() {
               </div>
             );
           })}
-          {/* As opções aparecem na conversa, logo abaixo da última fala do Jãozinho */}
+          {/* As opções aparecem na conversa, logo abaixo da última fala do Jãozin */}
           {!atendendo && !pensando && opcoes.length > 0 && (
             <div className="assistente-opcoes" role="group" aria-label="Escolha um assunto">
               {opcoes.map((id) => <button type="button" key={id} onClick={() => perguntar(id)}>{ASSUNTOS[id].pergunta}</button>)}
             </div>
           )}
-          {/* No fim de toda conversa: encerrar com o Jãozinho. No meio do pedido, ele continua no servidor. */}
+          {/* No fim de toda conversa: encerrar com o Jãozin. No meio do pedido, ele continua no servidor. */}
           {conversa.length > 0 && !pensando && atual !== 'finalizar' && (
             <div className="assistente-fim">
               <button type="button" className="assistente-finalizar reiniciar" onClick={() => { setConversa([]); setPensando(false); painel.current?.focus(); }}>Reiniciar conversa</button>
-              <button type="button" className="assistente-finalizar" onClick={() => perguntar('finalizar')}>Finalizar conversa com o Jãozinho</button>
+              <button type="button" className="assistente-finalizar" onClick={() => perguntar('finalizar')}>Finalizar conversa com o Jãozin</button>
             </div>
           )}
         </div>

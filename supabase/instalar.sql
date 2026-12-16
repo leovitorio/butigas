@@ -55,7 +55,8 @@ create table if not exists public.config (
 );
 
 insert into public.config (chave, valor, descricao) values
-  ('comissao_por_botijao',   '2.00', 'Comissão (R$) cobrada por botijão entregue'),
+  ('comissao_por_botijao',   '2.00', 'Não usada: a comissão agora é comissao_percentual'),
+  ('comissao_percentual',    '1',    'Comissão (%) sobre o valor de cada entrega'),
   ('limite_credito_padrao',  '300',  'Limite de crédito padrão (R$) de uma revenda nova'),
   ('janela_ofertas_min',     '3',    'Minutos em que as revendas podem ofertar'),
   ('escolha_ofertas_min',    '10',   'Minutos extras para o cliente escolher depois da janela'),
@@ -415,15 +416,12 @@ returns numeric language sql stable security definer set search_path = public as
   select coalesce((select nullif(valor, '')::numeric from config where chave = p_chave), p_padrao)
 $$;
 
--- Comissão (R$) por botijão entregue: a do tipo ou, sem valor próprio, a geral
-create or replace function public._comissao_do_tipo(p_tipo text)
+-- Comissão (R$) de uma entrega: a porcentagem (comissao_percentual) do valor do pedido
+drop function if exists public._comissoes();
+drop function if exists public._comissao_do_tipo(text);
+create or replace function public._comissao(p_valor numeric)
 returns numeric language sql stable security definer set search_path = public as $$
-  select cfg_num('comissao_' || lower(p_tipo), cfg_num('comissao_por_botijao', 2.00))
-$$;
-
-create or replace function public._comissoes()
-returns json language sql stable security definer set search_path = public as $$
-  select json_object_agg(t, public._comissao_do_tipo(t)) from unnest(array['P5','P8','P13','P45']) t
+  select round(coalesce(p_valor, 0) * cfg_num('comissao_percentual', 1) / 100, 2)
 $$;
 
 create or replace function public.cfg_txt(p_chave text, p_padrao text default '')
@@ -1694,9 +1692,7 @@ declare p pedidos;
 begin
   select * into p from pedidos where id = p_pedido_id;
   insert into lancamentos (revenda_id, pedido_id, quantidade, valor)
-  values (p.revenda_id, p.id, p.quantidade, case
-    when p.itens is null then p.quantidade * public._comissao_do_tipo('P13')  -- pedido antigo, sem tipo
-    else (select sum((i ->> 'quantidade')::int * public._comissao_do_tipo(i ->> 'tipo')) from jsonb_array_elements(p.itens) i) end)
+  values (p.revenda_id, p.id, p.quantidade, public._comissao(p.valor)) -- a % do valor que o cliente pagou
   on conflict (pedido_id) do nothing;
   perform public._recalcular_bloqueio(p.revenda_id);
 end $$;
@@ -2100,8 +2096,7 @@ begin
                             where revenda_id = r.id and status in ('aberta','vencida')), 0),
     'limite_credito', r.limite_credito,
     'bloqueada_financeiro', r.bloqueada_financeiro,
-    'comissao_por_botijao', cfg_num('comissao_por_botijao', 2.00),
-    'comissoes', public._comissoes(),
+    'comissao_percentual', cfg_num('comissao_percentual', 1),
     'carencia_dias', cfg_num('carencia_dias', 2),
     'chave_pix', cfg_txt('chave_pix'),
     'nome_recebedor_pix', cfg_txt('nome_recebedor_pix', 'Butigás'),
@@ -3750,36 +3745,37 @@ revoke execute on function public._sinal(text, uuid, uuid, boolean), public._sin
 
 -- >>>>> 20261215001300_valores_faturas.sql
 -- =====================================================================
--- Butigás · 13 · Valores por entrega e faturas em construção
--- O admin define a comissão de cada tipo de botijão. O valor é fixado no
--- lançamento, quando a entrega é confirmada: mudar depois não altera o que
--- já foi entregue. As chaves ficam em config: comissao_p5, _p8, _p13, _p45;
--- tipo sem valor próprio usa comissao_por_botijao.
+-- Butigás · 13 · Comissão e faturas em construção
+-- O admin define a comissão: uma porcentagem do valor de cada entrega
+-- (config comissao_percentual, 1% no início). O valor é fixado no lançamento,
+-- quando a entrega é confirmada: mudar depois não altera o que já foi entregue.
 -- Pode ser rodada mais de uma vez.
 -- =====================================================================
-create or replace function public.admin_valores_entrega()
+-- A comissão era por tipo de botijão: essas funções saíram
+drop function if exists public.admin_valores_entrega();
+drop function if exists public.admin_definir_valores_entrega(jsonb);
+delete from config where chave in ('comissao_p5', 'comissao_p8', 'comissao_p13', 'comissao_p45');
+
+create or replace function public.admin_comissao()
 returns json language plpgsql stable security definer set search_path = public as $$
 begin
   perform public._exigir_admin();
-  return public._comissoes();
+  return json_build_object('percentual', cfg_num('comissao_percentual', 1));
 end $$;
 
--- p_valores: {"P5": 2.00, "P13": 2.50, ...}. Só muda os tipos enviados.
-create or replace function public.admin_definir_valores_entrega(p_valores jsonb)
+-- De 0 a 30%, com até 2 casas
+create or replace function public.admin_definir_comissao(p_percentual numeric)
 returns json language plpgsql security definer set search_path = public as $$
-declare v record;
 begin
   perform public._exigir_admin();
-  if jsonb_typeof(p_valores) is distinct from 'object' or p_valores = '{}'::jsonb then raise exception 'valor_invalido'; end if;
-  for v in select key, value from jsonb_each_text(p_valores) loop
-    if v.key not in ('P5','P8','P13','P45') then raise exception 'tipo_invalido'; end if;
-    if coalesce(v.value, '') !~ '^[0-9]{1,3}([.][0-9]{1,2})?$' then raise exception 'valor_invalido'; end if;
-    insert into config (chave, valor, descricao)
-    values ('comissao_' || lower(v.key), v.value, 'Comissão (R$) por botijão ' || v.key || ' entregue')
-    on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()
-      where config.valor is distinct from excluded.valor;
-  end loop;
-  return public._comissoes();
+  if p_percentual is null or p_percentual < 0 or p_percentual > 30 or p_percentual <> round(p_percentual, 2) then
+    raise exception 'valor_invalido';
+  end if;
+  insert into config (chave, valor, descricao)
+  values ('comissao_percentual', p_percentual::text, 'Comissão (%) sobre o valor de cada entrega')
+  on conflict (chave) do update set valor = excluded.valor, atualizado_em = now()
+    where config.valor is distinct from excluded.valor;
+  return json_build_object('percentual', cfg_num('comissao_percentual', 1));
 end $$;
 
 -- Entregas ainda sem fatura, somadas por revenda. fechada = false: semana atual, ainda somando;
@@ -3808,9 +3804,9 @@ begin
      order by x.antes desc, sum(x.valor) desc, r.nome;
 end $$;
 
-revoke execute on function public.admin_valores_entrega(), public.admin_definir_valores_entrega(jsonb),
+revoke execute on function public.admin_comissao(), public.admin_definir_comissao(numeric),
   public.admin_faturas_em_construcao() from public, anon, authenticated;
-grant execute on function public.admin_valores_entrega(), public.admin_definir_valores_entrega(jsonb),
+grant execute on function public.admin_comissao(), public.admin_definir_comissao(numeric),
   public.admin_faturas_em_construcao() to authenticated;
 
 

@@ -58,3 +58,7 @@
 .valor-nome small { display: block; }
 .valor-campo { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; }
 .valor-campo input { width: 6.2rem; text-align: right; font-weight: 700; }
+.comissao-campo { display: flex; align-items: center; gap: 0.9rem; margin: 1rem 0 0.6rem; padding: 0.8rem 0.9rem; border: 1px solid var(--borda); border-radius: var(--raio-p); cursor: text; }
+.comissao-campo:focus-within { border-color: var(--chama); }
+.comissao-icone { display: grid; place-items: center; width: 52px; height: 52px; flex: 0 0 auto; border-radius: 14px; color: var(--chama); background: var(--chama-clara); }
+.comissao-exemplo { margin: 0 0 1rem; color: var(--texto-suave); }
