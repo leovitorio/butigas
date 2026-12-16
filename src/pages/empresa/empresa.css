@@ -1,12 +1,33 @@
-.pedido-cartao { display: flex; flex-direction: column; gap: 0.6rem; }
-.pedido-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
-.pedido-qtd { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--chama-escura); }
-.pedido-qtd small { font-size: 0.85rem; font-weight: 700; display: block; color: var(--texto-suave); }
-.tempo-restante { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.tempo-restante.acabando { color: var(--vermelho); }
-.oferta-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: end; }
-.oferta-form .campo { margin: 0; }
-.oferta-form .btn { grid-column: 1 / -1; }
+/* Pedidos na sua região: cartões compactos, porque podem ser muitos */
+.pedido-cartao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; padding: 0.75rem 0.9rem; min-width: 0; }
+.pedido-cartao > *, .oferta-form > * { min-width: 0; }
+.grade-cartoes:has(.pedido-cartao) { gap: 0.55rem; }
+.pedido-cabeca { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; }
+.pedido-onde { flex: 1 1 160px; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.45rem; }
+.pedido-onde strong { font-size: 1.02rem; }
+.pedido-itens { flex: 0 0 auto; }
+.tempo-restante { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 99px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--chama-escura); background: var(--chama-clara); }
+.tempo-restante small { font-size: 0.75rem; font-weight: 700; color: var(--texto-suave); margin-left: 0.15rem; }
+.tempo-restante.acabando { color: var(--vermelho); background: var(--vermelho-claro); }
+.pedido-aguarda { font-size: 0.88rem; }
+.pedido-minha { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; font-size: 0.92rem; color: var(--verde); }
+.pedido-minha strong { color: var(--texto); }
+.pedido-minha.expirou { color: var(--texto-suave); }
+/* Oferta numa linha: valor, tempo (rola para o lado) e botão */
+.oferta-form { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.oferta-valor { display: flex; align-items: center; gap: 0.35rem; flex: 0 0 auto; padding-left: 0.65rem; border: 1.5px solid var(--borda); border-radius: var(--raio-p); background: #fff; font-weight: 700; color: var(--texto-suave); }
+.oferta-valor:focus-within { border-color: var(--chama); box-shadow: 0 0 0 3px var(--chama-anel); }
+.oferta-valor input { width: 6.5rem; min-height: 42px; padding: 0.3rem 0.5rem 0.3rem 0; border: none; box-shadow: none; background: none; font-weight: 700; }
+.oferta-valor input:focus { outline: none; box-shadow: none; }
+.pedido-cartao .tempos { flex: 1 1 200px; min-width: 0; display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.pedido-cartao .tempos button { flex: 0 0 auto; min-height: 42px; padding: 0.3rem 0.6rem; }
+.oferta-enviar.btn { min-height: 44px; flex: 0 0 auto; }
+.oferta-erro { flex-basis: 100%; margin: 0; }
+@media (max-width: 599px) {
+  .oferta-form { flex-wrap: wrap; } .oferta-valor { flex: 1 1 0; } .oferta-valor input { width: 100%; }
+  .pedido-onde { flex-basis: 100%; }
+  .pedido-cartao .tempos { order: 3; flex-basis: 100%; }
+}
 .chips { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem; }
 .chips button { min-height: 36px; padding: 0.2rem 0.8rem; border-radius: 999px; border: 1.5px solid var(--borda); background: #fff; color: var(--texto); font: inherit; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: all var(--transicao); }
 .chips button:hover { border-color: #bcc5d3; }

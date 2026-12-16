@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Cylinder, Flame, MapPin, Plus } from 'lucide-react';
+import { Check, Cylinder, Flame, MapPin, Plus, Send, Timer } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
@@ -132,47 +132,42 @@ function CartaoPedido({ sb, p, restante, onEnviado }) {
     } catch (err) { setErro(mensagemErro(err)); } finally { setOcupado(false); }
   }
 
+  const itensTexto = itens.map((i) => `${i.quantidade} × ${i.tipo}`).join(' + ');
   return (
     <div className="cartao pedido-cartao">
+      {/* Uma linha: onde, quanto e quanto tempo falta */}
       <div className="pedido-cabeca">
-        <div>
-          <h3 style={{ margin: 0 }}>{p.bairro}</h3>
+        <div className="pedido-onde">
+          <strong>{p.bairro}</strong>
           <small className="suave">{p.municipio} · {String(p.distancia_km).replace('.', ',')} km</small>
         </div>
-        <div className="pedido-qtd centro">{p.quantidade}<small>{p.quantidade === 1 ? 'botijão' : 'botijões'}</small></div>
+        <span className="selo selo-chama pedido-itens">{itensTexto}</span>
+        {restante > 0
+          ? <span className={`tempo-restante ${restante < 45 ? 'acabando' : ''}`} title={`${p.total_ofertas} de 3 ofertas já enviadas`}><Timer size={16} />{mmss(restante)}<small>{p.total_ofertas}/3</small></span>
+          : p.minha_oferta_status === 'pendente' && <span className="suave pedido-aguarda">Cliente escolhendo…</span>}
       </div>
-      {p.itens && <div className="linha">{p.itens.map((i) => <span key={i.tipo} className="selo selo-chama">{i.quantidade} × {i.tipo}</span>)}</div>}
-      {restante > 0
-        ? <div className={`tempo-restante ${restante < 45 ? 'acabando' : ''}`}>⏱ {mmss(restante)} <small className="suave">para ofertar · {p.total_ofertas}/3 ofertas</small></div>
-        : p.minha_oferta_status === 'pendente' && <div className="suave">Aguardando o cliente escolher…</div>}
 
       {p.minha_oferta_valor != null ? (
-        <Aviso tipo={p.minha_oferta_status === 'expirada' ? 'alerta' : 'ok'}>
-          Sua oferta: {moeda(p.minha_oferta_valor)} em {p.minha_oferta_tempo} min
+        <div className={`pedido-minha ${p.minha_oferta_status === 'expirada' ? 'expirou' : ''}`}>
+          <Check size={16} />Sua oferta: <strong>{moeda(p.minha_oferta_valor)}</strong> em {p.minha_oferta_tempo} min
           {p.minha_oferta_status === 'pendente' ? ' · aguardando o cliente' : p.minha_oferta_status === 'expirada' ? ' · expirou' : ''}
-        </Aviso>
+        </div>
       ) : p.pode_ofertar && restante > 0 ? (
         <form noValidate className="oferta-form" onSubmit={enviar}>
-          <label className="campo"><span>Valor total (R$)</span>
-            <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d,.]/g, ''))} />
+          <label className="oferta-valor"><span>R$</span>
+            <input inputMode="decimal" aria-label="Valor total da oferta, em reais" placeholder="Valor total" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d,.]/g, ''))} />
           </label>
-          <div className="campo tempo-entrega" role="group" aria-label="Tempo estimado de entrega">
-            <span>Tempo estimado de entrega</span>
-            <div className="tempos">
-              {temposAte(maisTempos ? TEMPO_MAX : 60).map((t) => (
-                <button type="button" key={t} className={tempo === t ? 'ativo' : ''} aria-pressed={tempo === t} onClick={() => setTempo(t)}>{t}<small>min</small></button>
-              ))}
-              {!maisTempos && <button type="button" className="tempos-mais" aria-label="Mais de 60 minutos" onClick={() => setMaisTempos(true)}><Plus size={18} /></button>}
-            </div>
+          <div className="tempos" role="group" aria-label="Tempo estimado de entrega, em minutos">
+            {temposAte(maisTempos ? TEMPO_MAX : 60).map((t) => (
+              <button type="button" key={t} className={tempo === t ? 'ativo' : ''} aria-pressed={tempo === t} aria-label={`${t} minutos`} onClick={() => setTempo(t)}>{t}<small>min</small></button>
+            ))}
+            {!maisTempos && <button type="button" className="tempos-mais" aria-label="Mais de 60 minutos" onClick={() => setMaisTempos(true)}><Plus size={16} /></button>}
           </div>
-          {erro && <div className="aviso aviso-erro" style={{ gridColumn: '1 / -1', margin: 0 }}>{erro}</div>}
-          <button className="btn" disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar oferta'}</button>
+          <button className="btn oferta-enviar" disabled={ocupado}><Send size={16} />{ocupado ? 'Enviando…' : 'Ofertar'}</button>
+          {erro && <div className="aviso aviso-erro oferta-erro">{erro}</div>}
         </form>
       ) : (
-        <>
-          <button type="button" className="btn btn-bloco" disabled>Enviar oferta</button>
-          {p.motivo && <small className="suave">{MOTIVO[p.motivo] || ''}</small>}
-        </>
+        p.motivo && <small className="suave">{MOTIVO[p.motivo] || ''}</small>
       )}
     </div>
   );
