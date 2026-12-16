@@ -30,13 +30,13 @@ export default function Modal({ aberto, onFechar, titulo, children, largo = fals
 }
 
 // Confirmação simples com dois botões grandes
-export function Confirmacao({ aberto, titulo, children, textoSim = 'Confirmar', textoNao = 'Voltar', perigo = false, ocupado = false, onSim, onNao }) {
+export function Confirmacao({ aberto, titulo, children, textoSim = 'Confirmar', textoNao = 'Voltar', perigo = false, ocupado = false, bloqueado = false, onSim, onNao }) {
   return (
     <Modal aberto={aberto} onFechar={ocupado ? undefined : onNao} titulo={titulo}>
       {ocupado && <CarregandoTela texto="Aguarde…" />}
       <div className="mb">{children}</div>
       <div className="pilha">
-        <button type="button" className={`btn btn-bloco ${perigo ? 'btn-perigo' : ''}`} onClick={onSim} disabled={ocupado}>
+        <button type="button" className={`btn btn-bloco ${perigo ? 'btn-perigo' : ''}`} onClick={onSim} disabled={ocupado || bloqueado}>
           {ocupado ? <><span className="girando-mini" />Aguarde…</> : textoSim}
         </button>
         <button type="button" className="btn btn-sec btn-bloco" onClick={onNao} disabled={ocupado}>{textoNao}</button>

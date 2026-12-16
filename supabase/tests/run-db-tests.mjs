@@ -1315,12 +1315,14 @@ async function main() {
     esperar('o dono muda nome e WhatsApp do depósito', (await q1(`select nome, telefone_principal t from revendas where id = $1`, [rv.id])).nome === 'Gás do Dono Novo');
     await esperarErro('nome vazio é recusado', () => um(su, rv.user_id, `select definir_dados_revenda(' ', null)`), 'dados_invalidos');
     await esperarErro('atendente não muda os dados', () => um(su, atend1, `select definir_dados_revenda('X', null)`), 'sem_permissao');
-    await esperarErro('atendente não exclui o depósito', () => um(su, atend1, `select excluir_meu_deposito()`), 'sem_permissao');
+    await esperarErro('sem a frase, o dono não exclui', () => um(su, rv.user_id, `select excluir_meu_deposito('excluir')`), 'confirmacao_exclusao');
+    await esperarErro('frase vazia também não', () => um(su, rv.user_id, `select excluir_meu_deposito(null)`), 'confirmacao_exclusao');
+    await esperarErro('atendente não exclui o depósito', () => um(su, atend1, `select excluir_meu_deposito('EXCLUIR MEU DEPOSITO')`), 'sem_permissao');
 
     await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento) values ($1, '2026-01-05', '2026-01-11', 5, '2026-01-14')`, [rv.id]);
-    await esperarErro('com fatura a pagar não exclui', () => um(su, rv.user_id, 'select excluir_meu_deposito()'), 'deposito_com_pendencia');
+    await esperarErro('com fatura a pagar não exclui', () => um(su, rv.user_id, `select excluir_meu_deposito('EXCLUIR MEU DEPOSITO')`), 'deposito_com_pendencia');
     await su.query(`update faturas set valor_total = 0 where revenda_id = $1`, [rv.id]);
-    const ex0 = (await um(su, rv.user_id, 'select excluir_meu_deposito() as r')).r;
+    const ex0 = (await um(su, rv.user_id, `select excluir_meu_deposito('EXCLUIR MEU DEPOSITO') as r`)).r;
     const f0 = await q1(`select r.ativa, f.status from faturas f join revendas r on r.id = f.revenda_id where f.revenda_id = $1`, [rv.id]);
     esperar('fatura em aberto zerada não impede: fica quitada e o depósito sai', ex0.ok && ex0.historico && f0.status === 'paga' && !f0.ativa, f0);
     await su.query(`delete from faturas where revenda_id = $1`, [rv.id]); await su.query(`delete from revendas where id = $1`, [rv.id]);
@@ -1329,14 +1331,14 @@ async function main() {
     await su.query(`update revendas set ativa = true, aguardando_validacao = false where telefone_principal = '5531977770001'`);
     rv.id = (await q1(`select revenda_id from revenda_membros where telefone = '5531977770001'`)).revenda_id;
     esperar('o mesmo número pode cadastrar de novo depois de excluir', r1b.ok && !r1b.ja_cadastrada);
-    const ex = (await um(su, rv.user_id, 'select excluir_meu_deposito() as r')).r;
+    const ex = (await um(su, rv.user_id, `select excluir_meu_deposito('EXCLUIR MEU DEPOSITO') as r`)).r;
     esperar('sem histórico, excluir apaga o depósito e o acesso', ex.ok && !ex.historico && !(await q1(`select 1 x from revendas where id = $1`, [rv.id])) && !(await q1(`select 1 x from revenda_membros where telefone = '5531977770001'`)));
 
     const r3 = await cad('31974441234', 'Gás Com Histórico');
     const rv3 = await q1(`select r.id, m.user_id from revendas r join revenda_membros m on m.revenda_id = r.id where m.telefone = '5531974441234'`);
     await su.query(`update revendas set ativa = true, aguardando_validacao = false where id = $1`, [rv3.id]);
     await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento, status, paga_em) values ($1, '2026-01-05', '2026-01-11', 5, '2026-01-14', 'paga', now())`, [rv3.id]);
-    const ex3 = (await um(su, rv3.user_id, 'select excluir_meu_deposito() as r')).r;
+    const ex3 = (await um(su, rv3.user_id, `select excluir_meu_deposito('EXCLUIR MEU DEPOSITO') as r`)).r;
     const fica = await q1(`select ativa, excluida_em is not null x, (select count(*)::int from faturas where revenda_id = $1) f, (select count(*)::int from revenda_membros where revenda_id = $1) m from revendas where id = $1`, [rv3.id]);
     esperar('com histórico, o depósito é desativado, ninguém entra e as faturas ficam', r3.ok && ex3.historico && !fica.ativa && fica.x && fica.f === 1 && fica.m === 0, fica);
     esperar('depois de excluir, o painel fecha para o dono', (await um(su, rv3.user_id, 'select meu_perfil_empresa() as r')).r === null);

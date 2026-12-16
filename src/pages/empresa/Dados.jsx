@@ -10,6 +10,9 @@ import { mensagemErro } from '../../lib/erros.js';
 import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
 import TrocarEndereco from './TrocarEndereco.jsx';
 
+const FRASE = 'EXCLUIR MEU DEPOSITO';
+// Maiúsculas ou minúsculas, com ou sem acento: o banco confere do mesmo jeito
+const fraseOk = (s) => s.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase() === FRASE;
 const km = (v) => String(Number(v)).replace('.', ',');
 
 // /empresa/dados — o dono vê e muda os dados do depósito, ou exclui o cadastro
@@ -24,6 +27,7 @@ export default function Dados() {
   const [trocando, setTrocando] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [erroExcluir, setErroExcluir] = useState(null);
+  const [frase, setFrase] = useState('');
 
   const telSalvo = mascaraTelefone(String(r.telefone_principal || '').replace(/^55/, ''));
   const mudou = nome.trim() !== r.nome || tel !== telSalvo;
@@ -44,7 +48,8 @@ export default function Dados() {
   async function excluir() {
     setOcupado(true); setErroExcluir(null);
     try {
-      await rpc(sb, 'excluir_meu_deposito');
+      if (!fraseOk(frase)) { setErroExcluir(`Escreva ${FRASE} para confirmar.`); setOcupado(false); return; }
+      await rpc(sb, 'excluir_meu_deposito', { p_confirmacao: frase.trim() });
       await sb.auth.signOut();
       navegar('/', { replace: true });
     } catch (err) { setErroExcluir(mensagemErro(err)); setOcupado(false); }
@@ -77,7 +82,7 @@ export default function Dados() {
         <h2 className="ic-texto"><Trash2 size={20} />Excluir cadastro</h2>
         <p className="suave">O depósito sai do Butigás e ninguém mais entra no painel. Se já houve pedidos ou faturas, esse histórico fica guardado, como pede a lei, mas o depósito não recebe mais nada.</p>
         <p className="suave">Antes, conclua as entregas em andamento e deixe as faturas em dia (fatura sem valor a pagar não impede).</p>
-        <button type="button" className="btn btn-perigo" onClick={() => { setErroExcluir(null); setExcluindo(true); }}><Trash2 size={18} />Excluir meu depósito</button>
+        <button type="button" className="btn btn-perigo" onClick={() => { setErroExcluir(null); setFrase(''); setExcluindo(true); }}><Trash2 size={18} />Excluir meu depósito</button>
       </div>
 
       {trocando && (
@@ -85,9 +90,13 @@ export default function Dados() {
           onSalvo={async () => { await recarregarPerfil(); setTrocando(false); setMsg({ tipo: 'ok', texto: 'Endereço salvo.' }); }} />
       )}
 
-      <Confirmacao aberto={excluindo} titulo="Excluir o depósito?" perigo ocupado={ocupado}
+      <Confirmacao aberto={excluindo} titulo="Excluir o depósito?" perigo ocupado={ocupado} bloqueado={!fraseOk(frase)}
         textoSim="Sim, excluir o depósito" textoNao="Não, voltar" onSim={excluir} onNao={() => setExcluindo(false)}>
         <p>Tem certeza? <strong>{r.nome}</strong> deixa de receber pedidos e todos os membros perdem o acesso. Não dá para desfazer.</p>
+        <label className="campo"><span>Para confirmar, escreva <strong>{FRASE}</strong></span>
+          <input value={frase} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder={FRASE}
+            onChange={(e) => { setErroExcluir(null); setFrase(e.target.value); }} />
+        </label>
         {erroExcluir && <Aviso tipo="erro">{erroExcluir}</Aviso>}
       </Confirmacao>
     </div>
