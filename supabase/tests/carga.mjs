@@ -127,7 +127,7 @@ async function main() {
   await su.query(`
     insert into auth.users (id, email) select md5('lk' || i)::uuid, 'link-' || md5('lk' || i) || '@empresa.butigas.invalid' from generate_series(1, ${N.revendas} * 6) i;
     insert into revenda_membros (revenda_id, user_id, telefone, papel, nome, link_token)
-      select md5('rev' || (1 + (i - 1) / 6))::uuid, md5('lk' || i)::uuid, null, case when i % 6 = 0 then 'atendente' else 'entregador' end, 'Link ' || i, md5('tok' || i)
+      select md5('r' || (1 + (i - 1) / 6))::uuid, md5('lk' || i)::uuid, null, case when i % 6 = 0 then 'atendente' else 'entregador' end, 'Link ' || i, md5('tok' || i)
         from generate_series(1, ${N.revendas} * 6) i;
     analyze revenda_membros;`);
   await su.query(`select set_config('butigas.silencio', '', false)`);
