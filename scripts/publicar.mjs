@@ -15,7 +15,9 @@ const args = process.argv.slice(2);
 const SITE = 'https://leovitorio.github.io/butigas'; // com domínio próprio, troque aqui
 const pastaSite = path.join(raiz, 'dist-site');
 const auto = args.includes('--auto');
-const mensagem = args.filter((a) => a !== '--auto').join(' ').trim();
+// --site: refaz e publica só o site, mesmo sem mudança no código (ex.: mudou uma chave pública no .env.local)
+const soSite = args.includes('--site');
+const mensagem = args.filter((a) => !['--auto', '--site'].includes(a)).join(' ').trim();
 
 function terminar(texto, ok = true) {
   if (auto) {
@@ -132,7 +134,7 @@ if (!add.ok) terminar(`Publicação: não consegui preparar os arquivos.\n${add.
 const lista = (...f) => git('diff', '--cached', '--name-only', '-z', ...f).saida.split('\0').filter(Boolean);
 const mudados = lista();
 
-if (!mudados.length) {
+if (!mudados.length && !soSite) {
   // Sem mudança nova, mas pode haver commit que não subiu da última vez.
   const pendente = git('rev-list', '--count', 'origin/main..main');
   if (pendente.ok && pendente.saida === '0') terminar('');
@@ -158,6 +160,11 @@ const noSite = segredosNoSite();
 if (noSite.length) {
   git('reset');
   terminar(`Publicação BLOQUEADA: segredo dentro do site pronto, nada foi enviado:\n- ${noSite.join('\n- ')}`, false);
+}
+
+if (!mudados.length) { // --site sem mudança no código
+  publicarSite(mensagem || 'Configuração do site');
+  terminar('Site publicado de novo (sem mudança no código).');
 }
 
 const nomes = [...new Set(mudados.map((a) => path.basename(a)))];
