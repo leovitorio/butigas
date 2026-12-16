@@ -11,6 +11,7 @@ import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar } from '../../lib/botijoes.js';
 import { mascaraCep, soDigitos } from '../../lib/formatar.js';
 import { acharNoMapa, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, ruaENumero, simples } from '../../lib/endereco.js';
+import { Concordancia } from '../../components/RodapeLegal.jsx';
 
 const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
 const ETAPAS = ['Botijão', 'Quantidade', 'Nome', 'Endereço', 'Resumo'];
@@ -232,6 +233,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
         <h1 ref={titulo} tabIndex={-1} className="etapa-titulo">{TITULOS[etapa]}</h1>
         {conteudo}
         {etapa === RESUMO && <p className="suave">As revendas abertas perto de você enviam o preço e o prazo, e você escolhe. O pagamento é na entrega.</p>}
+        {etapa === RESUMO && <Concordancia acao="confirmar o pedido" />}
         {erro && <div className="mt"><Erro erro={erro} /></div>}
         <div className="etapa-acoes">
           {etapa > 0 && !revisando && (

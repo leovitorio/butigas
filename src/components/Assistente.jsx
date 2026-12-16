@@ -10,6 +10,7 @@ import { mensagemErro } from '../lib/erros.js';
 import { acharCidade } from '../lib/endereco.js';
 import LogoAnimado from './LogoAnimado.jsx';
 import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.js';
+import { Concordancia } from './RodapeLegal.jsx';
 import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
@@ -262,6 +263,7 @@ function Cadastrar({ onMudou }) {
       <label className="assistente-campo"><span>Cidade</span><input value={cidade} maxLength={80} placeholder="Ex.: Belo Horizonte" onChange={(e) => setCidade(e.target.value)} /></label>
       <CampoWhats valor={tel} onMudar={setTel} />
       <button className="btn btn-bloco" disabled={ocupado}><Send size={18} />{ocupado ? 'Enviando…' : 'Pedir cadastro'}</button>
+      <Concordancia acao="pedir o cadastro" revenda />
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
     </form>
   );

@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import { ClipboardList, Flame, House, Store } from 'lucide-react';
 import MenuLateral from './MenuLateral.jsx';
+import RodapeLegal from './RodapeLegal.jsx';
 
 // Menu das telas de pedido do cliente (a página de apresentação não tem menu lateral)
 export default function MenuSite({ topo, children }) {
@@ -13,6 +14,7 @@ export default function MenuSite({ topo, children }) {
       { para: '/empresa/login', Icone: Store, nome: 'Sou revenda' },
     ]}>
       {children}
+      <RodapeLegal />
     </MenuLateral>
   );
 }

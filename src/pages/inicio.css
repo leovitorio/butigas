@@ -89,7 +89,7 @@
 .ini-revenda p { margin: 0; color: rgba(255, 255, 255, 0.85); }
 .ini-revenda-icone { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: rgba(255, 255, 255, 0.14); }
 @media (max-width: 599px) { .ini-revenda .btn.btn-gigante { width: 100%; padding: 0 0.8rem; font-size: 1.08rem; } }
-.ini-rodape { padding: 1.8rem 0 7rem; text-align: center; font-size: 0.9rem; color: var(--texto-suave); }
+.ini-rodape.rodape-legal { padding: 1.8rem 0 7rem; }
 
 /* As seções surgem ao rolar, onde o navegador permite; nos outros, já aparecem prontas */
 @media (prefers-reduced-motion: no-preference) {

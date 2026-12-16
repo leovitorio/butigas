@@ -7,6 +7,7 @@ import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
 import Assistente from '../components/Assistente.jsx';
 import CenaPedido from '../components/CenaPedido.jsx';
+import RodapeLegal from '../components/RodapeLegal.jsx';
 import { TIPOS_BOTIJAO } from '../lib/botijoes.js';
 import './inicio.css';
 
@@ -102,7 +103,7 @@ export default function Inicio() {
         <Link to="/empresa/login" className="btn btn-gigante inicio-pedir">Entrar como revenda<ArrowRight /></Link>
       </section>
 
-      <footer className="ini-rodape">Butigás · Gás de cozinha da revenda mais perto</footer>
+      <RodapeLegal className="ini-rodape" />
     </div>
     <Assistente />
     </>

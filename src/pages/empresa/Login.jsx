@@ -7,6 +7,7 @@ import { CampoCodigo, CampoTelefone } from '../../components/Campos.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
 import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
+import { Concordancia } from '../../components/RodapeLegal.jsx';
 
 // A revenda entra com o número e o código que a equipe envia pelo WhatsApp.
 // "Receber código" serve para confirmar a empresa no primeiro acesso ou pedir um novo.
@@ -70,6 +71,7 @@ export default function EmpresaLogin() {
           <CampoCodigo valor={cod} onMudar={setCod} rotulo="Código recebido no WhatsApp" autoFocus={Boolean(tel)} />
           {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
           <button className="btn btn-bloco btn-gigante" disabled={Boolean(ocupado)}><LogIn />{ocupado === 'entrar' ? 'Entrando…' : 'Entrar'}</button>
+          <Concordancia acao="entrar" revenda />
         </form>
         <div className="cartao">
           <h2>Ainda não tem o código?</h2>

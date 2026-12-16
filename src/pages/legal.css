@@ -1,0 +1,26 @@
+/* Páginas legais: sumário ao lado no computador, texto em cartões em sequência */
+.legal-topo { margin-bottom: 1.2rem; }
+.legal-topo h1 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.6rem); letter-spacing: -0.035em; margin-bottom: 0.25em; }
+.legal-topo p { margin: 0 0 0.3rem; font-size: 1.08rem; color: var(--texto-suave); }
+.legal-grade { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(1rem, 2.5vw, 2rem); align-items: start; }
+@media (min-width: 960px) { .legal-grade { grid-template-columns: 280px minmax(0, 1fr); } .legal-lado { position: sticky; top: 80px; } }
+.legal-docs { display: grid; gap: 0.3rem; margin-bottom: 1rem; }
+.legal-docs a { display: flex; align-items: center; gap: 0.6rem; min-height: 46px; padding: 0.5rem 0.8rem; border-radius: 12px; font-weight: 700; text-decoration: none; color: var(--texto); background: #fff; border: 1px solid var(--borda); }
+.legal-docs a:hover { border-color: #bcd0ec; color: var(--chama); }
+.legal-docs a.ativo { color: #fff; background: var(--chama); border-color: var(--chama); }
+.legal-sumario { display: none; }
+@media (min-width: 960px) {
+  .legal-sumario { display: grid; gap: 0.1rem; padding: 0.8rem; border-radius: 14px; background: #fff; border: 1px solid var(--borda); }
+  .legal-sumario strong { padding: 0 0.4rem 0.4rem; font-size: 0.85rem; color: var(--texto-suave); }
+  .legal-sumario a { padding: 0.35rem 0.4rem; border-radius: 8px; font-size: 0.9rem; text-decoration: none; color: var(--texto); }
+  .legal-sumario a:hover { background: var(--chama-clara); color: var(--chama); }
+}
+.legal-texto { display: grid; gap: 0.8rem; }
+.legal-texto .cartao + .cartao { margin-top: 0; }
+.legal-texto section { scroll-margin-top: 80px; line-height: 1.65; }
+.legal-texto h2 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.2rem; }
+.legal-texto h2 span { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 10px; font-size: 0.9rem; color: var(--chama); background: var(--chama-clara); }
+.legal-texto h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+.legal-texto ul, .legal-texto ol { margin: 0 0 0.6rem; padding-left: 1.3rem; }
+.legal-texto li + li { margin-top: 0.35rem; }
+.legal-texto p:last-child, .legal-texto ul:last-child { margin-bottom: 0; }
