@@ -1,5 +1,5 @@
 /* Butigás · service worker: instalação do PWA, página offline e Web Push */
-const CACHE = 'butigas-v5';
+const CACHE = 'butigas-v6';
 // '/' no próprio domínio, '/butigas/' no GitHub Pages
 const BASE = new URL('./', self.location).pathname;
 const OFFLINE = `${BASE}offline.html`;
@@ -32,7 +32,9 @@ self.addEventListener('push', (e) => {
   const titulo = d.title || 'Ó o gás! Novo pedido na sua região';
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.body || 'Abra o Butigás para enviar sua oferta.',
-    badge: SELO, // a logo grande à direita saiu: o app instalado já mostra a logo do Butigás no lugar da do Chrome
+    // Sem icon, o Android põe no lugar um círculo com a inicial do site: a logo fica melhor
+    icon: ICONE,
+    badge: SELO,
     tag: d.tag || 'novo-pedido',
     renotify: true,
     requireInteraction: true,
