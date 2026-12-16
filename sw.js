@@ -1,14 +1,16 @@
 /* Butigás · service worker: instalação do PWA, página offline e Web Push */
-const CACHE = 'butigas-v3';
+const CACHE = 'butigas-v4';
 // '/' no próprio domínio, '/butigas/' no GitHub Pages
 const BASE = new URL('./', self.location).pathname;
 const OFFLINE = `${BASE}offline.html`;
 const ICONE = `${BASE}icons/icon-192.png`;
+// Ícone pequeno da barra de status (Android): só o contorno branco do botijão, em fundo transparente
+const SELO = `${BASE}icons/badge-96.png`;
 // Os links do banco começam com "/": aqui ganham o endereço base
 const noSite = (url) => BASE + String(url).replace(/^\//, '');
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, ICONE])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, ICONE, SELO])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -31,7 +33,7 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.body || 'Abra o Butigás para enviar sua oferta.',
     icon: ICONE,
-    badge: ICONE,
+    badge: SELO,
     tag: d.tag || 'novo-pedido',
     renotify: true,
     requireInteraction: true,
