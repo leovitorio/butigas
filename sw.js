@@ -1,16 +1,18 @@
 /* Butigás · service worker: instalação do PWA, página offline e Web Push */
-const CACHE = 'butigas-v6';
+const CACHE = 'butigas-v7';
 // '/' no próprio domínio, '/butigas/' no GitHub Pages
 const BASE = new URL('./', self.location).pathname;
 const OFFLINE = `${BASE}offline.html`;
 const ICONE = `${BASE}icons/icon-192.png`;
 // Ícone pequeno da barra de status (Android): só o contorno branco do botijão, em fundo transparente
+// Imagem transparente no lugar da logo à direita: o Android não põe a letra do site e o espaço fica vazio
+const VAZIO = `${BASE}icons/vazio-192.png`;
 const SELO = `${BASE}icons/badge-96.png`;
 // Os links do banco começam com "/": aqui ganham o endereço base
 const noSite = (url) => BASE + String(url).replace(/^\//, '');
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, ICONE, SELO])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, ICONE, SELO, VAZIO])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -32,8 +34,8 @@ self.addEventListener('push', (e) => {
   const titulo = d.title || 'Ó o gás! Novo pedido na sua região';
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.body || 'Abra o Butigás para enviar sua oferta.',
-    // Sem icon, o Android põe no lugar um círculo com a inicial do site: a logo fica melhor
-    icon: ICONE,
+    // Sem icon, o Android põe um círculo com a inicial do site; com a imagem transparente, o espaço fica vazio
+    icon: VAZIO,
     badge: SELO,
     tag: d.tag || 'novo-pedido',
     renotify: true,
