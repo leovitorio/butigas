@@ -76,3 +76,6 @@
 .menu-notificacoes .interruptor-bola { top: 3px; left: 3px; width: 22px; height: 22px; }
 .menu-notificacoes .interruptor.ligado .interruptor-bola { transform: translateX(20px); }
 .menu-notificacoes + .casca-sair { margin-top: 0.4rem; }
+
+.menu-notif-testar { display: block; margin: 0.35rem 0 0 auto; padding: 0.2rem 0.4rem; font-size: 0.82rem; font-weight: 700; color: var(--chama); background: none; border: none; cursor: pointer; }
+.menu-notif-teste { display: block; margin-top: 0.3rem; font-size: 0.78rem; line-height: 1.3; }
