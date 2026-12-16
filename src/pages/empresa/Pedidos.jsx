@@ -7,7 +7,7 @@ import { useAoVivo } from '../../lib/aoVivo.js';
 import { useIntervalo, useVisivel } from '../../lib/hooks.js';
 import { mmss, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { ativarPush, falarOGas, pushPermitido, pushSuportado } from '../../lib/push.js';
+import { ativarPush, avisarPedidoNovo, pushPermitido, pushSuportado } from '../../lib/push.js';
 import { gravarLocal, lerLocal } from '../../lib/aparelho.js';
 
 const MOTIVO = {
@@ -39,7 +39,7 @@ export default function Pedidos() {
     try {
       const r = await rpc(sb, 'pedidos_disponiveis');
       const novos = r.filter((p) => p.pode_ofertar && !conhecidos.current.has(p.pedido_id));
-      if (conhecidos.current.size > 0 && novos.length) falarOGas();
+      if (conhecidos.current.size > 0 && novos.length) avisarPedidoNovo();
       r.forEach((p) => conhecidos.current.add(p.pedido_id));
       if (conhecidos.current.size === 0) conhecidos.current.add('_');
       recebido.current = Date.now();

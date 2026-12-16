@@ -155,7 +155,7 @@ select vault.create_secret('um-segredo-longo', 'butigas_push_segredo');
 4. Coloque a chave pública também no frontend, em `VITE_VAPID_PUBLIC_KEY`.
 
 No iPhone, o push só funciona com o app instalado na tela de início (iOS 16.4 ou mais novo).
-Com o painel aberto, o app também fala "Ó o gás!" quando chega pedido novo.
+Com o painel aberto, o celular vibra quando chega pedido novo.
 
 ### 1.7 Configurações de negócio
 

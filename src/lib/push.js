@@ -29,14 +29,7 @@ export async function ativarPush(cliente) {
   await rpc(cliente, 'salvar_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
 }
 
-// Fala o bordão quando chega pedido com o painel aberto
-export function falarOGas() {
-  try {
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    if (!('speechSynthesis' in window)) return;
-    const u = new SpeechSynthesisUtterance('Ó o gás!');
-    u.lang = 'pt-BR';
-    u.rate = 1.05;
-    window.speechSynthesis.speak(u);
-  } catch { /* sem som */ }
+// Pedido novo com o painel aberto: o celular vibra (sem voz)
+export function avisarPedidoNovo() {
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* sem vibração */ }
 }
