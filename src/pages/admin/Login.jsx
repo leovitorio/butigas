@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import Marca from '../../components/Marca.jsx';
 import { Erro } from '../../components/Estados.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
-import { usarManifesto } from '../../lib/instalar.js';
 
 export default function AdminLogin() {
   const sb = supabase('admin');
@@ -12,7 +11,6 @@ export default function AdminLogin() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
-  useEffect(() => usarManifesto('admin'), []);
 
   async function entrar(e) {
     e.preventDefault();

@@ -18,12 +18,3 @@ export async function instalarApp() {
   return outcome === 'accepted';
 }
 
-// Troca o app que o navegador oferece para instalar: 'admin' (abre em /admin) ou o normal.
-// Devolve a função que volta ao normal (para usar no useEffect).
-export function usarManifesto(tipo) {
-  const link = document.getElementById('manifesto');
-  if (!link) return () => {};
-  const novo = tipo === 'admin' ? '/manifest-admin.webmanifest' : '/manifest.webmanifest';
-  if (!link.href.endsWith(novo)) link.href = novo;
-  return () => { link.href = '/manifest.webmanifest'; };
-}

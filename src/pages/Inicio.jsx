@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
+  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, LayoutDashboard, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
 } from 'lucide-react';
 import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
@@ -34,7 +34,11 @@ const DUVIDAS = [
   { p: 'Para que serve o código de 4 números?', r: 'Ele prova que o gás chegou na sua casa. Passe ao entregador só quando estiver com o botijão.' },
 ];
 
+// Atalho para o painel: só aparece no aparelho onde o admin está logado (a sessão fica guardada nele)
+const temAdminNoAparelho = () => { try { return Boolean(localStorage.getItem('butigas-admin')); } catch { return false; } };
+
 export default function Inicio() {
+  const [admin] = useState(temAdminNoAparelho);
   return (
     <>
     <div className="pagina inicio">
@@ -42,6 +46,7 @@ export default function Inicio() {
         <Marca />
         <nav className="ini-topo-links" aria-label="Acessos">
           <CompartilharApp />
+          {admin && <Link to="/admin" className="btn btn-texto btn-peq inicio-admin" aria-label="Painel do admin"><LayoutDashboard size={16} /><span className="rotulo-largo">Painel do admin</span><span className="rotulo-curto">Admin</span></Link>}
           <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Depósitos</Link>
         </nav>
       </header>
