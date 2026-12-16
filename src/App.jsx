@@ -21,6 +21,7 @@ const EmpresaDesempenho = lazy(() => import('./pages/empresa/Desempenho.jsx'));
 const EmpresaMembros = lazy(() => import('./pages/empresa/Membros.jsx'));
 const EmpresaFinanceiro = lazy(() => import('./pages/empresa/Financeiro.jsx'));
 const EmpresaCadastro = lazy(() => import('./pages/empresa/Cadastro.jsx'));
+const EmpresaAcesso = lazy(() => import('./pages/empresa/Acesso.jsx'));
 const EmpresaDados = lazy(() => import('./pages/empresa/Dados.jsx'));
 
 const Legal = lazy(() => import('./pages/Legal.jsx'));
@@ -57,6 +58,7 @@ export default function App() {
 
         <Route path="/empresa/login" element={<EmpresaLogin />} />
         <Route path="/empresa/cadastro" element={<EmpresaCadastro />} />
+        <Route path="/empresa/acesso/:token" element={<EmpresaAcesso />} />
         <Route path="/empresa" element={<EmpresaLayout />}>
           <Route path="solicitacoes" element={<EmpresaSolicitacoes />} />
           <Route index element={<EmpresaPedidos />} />

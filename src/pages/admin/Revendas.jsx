@@ -86,7 +86,7 @@ export default function Revendas() {
                   <td><small>Em aberto {moeda(r.nao_faturado)}<br />A receber {moeda(r.em_aberto)}</small></td>
                   <td>
                     {r.membros.map((m) => (
-                      <div key={m.id} className={m.ativo ? '' : 'velho'}><small>{PAPEIS[m.papel]}: {telefoneBonito(m.telefone)}{m.nome ? ` (${m.nome})` : ''}</small></div>
+                      <div key={m.id} className={m.ativo ? '' : 'velho'}><small>{PAPEIS[m.papel]}: {m.telefone ? telefoneBonito(m.telefone) : 'link'}{m.nome ? ` (${m.nome})` : ''}</small></div>
                     ))}
                   </td>
                   <td>
@@ -251,9 +251,9 @@ function EditarRevenda({ sb, revenda, onFechar, onSalvo }) {
           <tbody>
             {r.membros.map((m) => (
               <tr key={m.id} className={m.ativo ? '' : 'velho'}>
-                <td>{telefoneBonito(m.telefone)}<br /><small>{m.nome}</small></td>
+                <td>{m.telefone ? telefoneBonito(m.telefone) : 'Acesso por link'}<br /><small>{m.nome}</small></td>
                 <td>{PAPEIS[m.papel]}</td>
-                <td>{m.ativo && <button type="button" className="btn btn-sec btn-peq" style={{ marginRight: '0.4rem' }} disabled={ocupado} onClick={() => enviarCodigo(m)}><KeyRound size={17} />Enviar código</button>}
+                <td>{m.ativo && m.telefone && <button type="button" className="btn btn-sec btn-peq" style={{ marginRight: '0.4rem' }} disabled={ocupado} onClick={() => enviarCodigo(m)}><KeyRound size={17} />Enviar código</button>}
                   {m.ativo
                   ? <button type="button" className="btn btn-perigo btn-peq" disabled={ocupado} onClick={() => desativar(m)}>Desativar</button>
                   : <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => reativar(m)}>Reativar</button>}

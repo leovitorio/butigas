@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Selecao from '../../components/Selecao.jsx';
-import { Truck, Map, MapPinCheck, MessageCircle, Phone, CircleCheck } from 'lucide-react';
+import { Truck, Map, MapPinCheck, MessageCircle, Phone, CircleCheck, Hand, ThumbsUp } from 'lucide-react';
+import AvisoNotificacoes from './AvisoNotificacoes.jsx';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
@@ -41,7 +42,7 @@ export default function Entregas() {
   useIntervalo(carregar, visivel ? 30000 : null, true);
   useAoVivo(sb, ['pedidos'], carregar, { rede: false }); // só as entregas deste depósito
   const carregarMembros = useCallback(async () => {
-    if (gerencia) await rpc(sb, 'membros_da_revenda').then((m) => setMembros(m.filter((x) => x.ativo))).catch(() => {});
+    if (gerencia) await rpc(sb, 'membros_da_revenda').then((m) => setMembros(m.filter((x) => x.ativo && x.papel === 'entregador'))).catch(() => {});
   }, [sb, gerencia]);
   useEffect(() => { carregarMembros(); }, [carregarMembros]);
   useAoVivo(sb, ['revenda_membros'], carregarMembros, { ativo: gerencia, reserva: 120000 });
@@ -61,20 +62,28 @@ export default function Entregas() {
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
   const abertas = lista.filter((p) => ['oferta_escolhida', 'em_rota'].includes(p.status));
+  const eu = perfil.membro_id;
+  const entregador = perfil.papel === 'entregador';
   const recentes = lista.filter((p) => !['oferta_escolhida', 'em_rota'].includes(p.status));
 
   return (
     <div>
       <h1>{perfil.papel === 'entregador' ? 'Minhas entregas' : 'Entregas do depósito'}</h1>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+      {entregador && <AvisoNotificacoes sb={sb} />}
       {abertas.length === 0 ? (
         <Vazio icone={Truck} titulo="Nenhuma entrega pendente">
-          {perfil.papel === 'entregador' ? 'Quando o dono ou o atendente passar uma entrega para você, ela aparece aqui.' : 'Os pedidos que os clientes aceitarem aparecem aqui.'}
+          {entregador ? 'Quando um cliente aceitar uma oferta, a entrega aparece aqui para você pegar, ou quando o atendente passar uma para você.' : 'Os pedidos que os clientes aceitarem aparecem aqui.'}
         </Vazio>
       ) : (
         <div className="grade-cartoes">
           {abertas.map((p) => {
             const faltam = (new Date(p.prazo_em).getTime() - agora) / 1000;
+            const livre = !p.entregador_membro_id;
+            const minha = p.entregador_membro_id === eu;
+            // Entregador: pega a entrega livre ou aceita a que recebeu antes de seguir com ela
+            const esperaAceite = entregador && (livre || (minha && !p.entregador_aceitou_em));
+            const nomeEnt = p.entregador_nome || (p.entregador_telefone && telefoneBonito(p.entregador_telefone)) || 'Entregador';
             return (
               <div key={p.pedido_id} className="cartao pedido-cartao">
                 <div className="pedido-cabeca entrega-cabeca">
@@ -95,6 +104,14 @@ export default function Entregas() {
                   {p.telefone_cliente && <a className="btn btn-sec" href={`tel:+${p.telefone_cliente}`}><Phone />{telefoneBonito(p.telefone_cliente)}</a>}
                 </div>
                 {gerencia && (
+                  <p className={`entrega-quem ${livre ? '' : p.entregador_aceitou_em ? 'ok' : 'espera'}`}>
+                    {livre ? 'Sem entregador: qualquer entregador pode pegar.'
+                      : p.entregador_aceitou_em ? <>{nomeEnt} aceitou às {hora(p.entregador_aceitou_em)}.</>
+                        : <>Aguardando {nomeEnt} aceitar. Se demorar, troque o entregador.</>}
+                  </p>
+                )}
+                {entregador && livre && <Aviso>Entrega livre: quem pegar primeiro fica com ela.</Aviso>}
+                {gerencia && (
                   <label className="campo" style={{ margin: 0 }}><span>Entregador</span>
                     <Selecao value={p.entregador_membro_id || ''}
                       onChange={(e) => acao('atribuir_entregador', { p_pedido_id: p.pedido_id, p_membro_id: e.target.value || null }, 'Entregador atualizado.')}>
@@ -107,14 +124,19 @@ export default function Entregas() {
                   <a className="btn btn-sec btn-bloco" target="_blank" rel="noreferrer"
                     href={urlWhatsApp(p.entregador_telefone || '', mensagemEntregador(p))}><MessageCircle />Enviar link ao entregador</a>
                 )}
-                {p.status === 'em_rota' && p.chegou_em === null && (
+                {esperaAceite && (
+                  <button type="button" className="btn btn-bloco btn-gigante" onClick={() => acao('aceitar_entrega', { p_pedido_id: p.pedido_id }, livre ? 'Entrega sua! Agora é só levar.' : 'Entrega aceita.')}>
+                    {livre ? <><Hand />Pegar esta entrega</> : <><ThumbsUp />Aceitar entrega</>}
+                  </button>
+                )}
+                {!esperaAceite && p.status === 'em_rota' && p.chegou_em === null && (
                   <button type="button" className="btn btn-bloco" onClick={() => acao('marcar_chegada', { p_pedido_id: p.pedido_id }, 'Chegada registrada. O cliente foi avisado.')}><MapPinCheck />Chegou no local</button>
                 )}
-                {p.status === 'oferta_escolhida' && (
+                {!esperaAceite && p.status === 'oferta_escolhida' && (
                   <button type="button" className="btn btn-bloco" onClick={() => acao('marcar_em_rota', { p_pedido_id: p.pedido_id }, 'Marcado como saiu para entrega.')}><Truck />Saiu para entrega</button>
                 )}
-                {!p.travado && <Link className="btn btn-ok btn-bloco" to={`/empresa/entregas/${p.pedido_id}/confirmar`}><CircleCheck />Confirmar entrega</Link>}
-                <button type="button" className="btn btn-texto" onClick={() => setTrote(p)}>Ninguém pediu? Informar trote</button>
+                {!esperaAceite && !p.travado && <Link className="btn btn-ok btn-bloco" to={`/empresa/entregas/${p.pedido_id}/confirmar`}><CircleCheck />Confirmar entrega</Link>}
+                {!esperaAceite && <button type="button" className="btn btn-texto" onClick={() => setTrote(p)}>Ninguém pediu? Informar trote</button>}
               </div>
             );
           })}
