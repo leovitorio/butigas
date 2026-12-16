@@ -31,7 +31,8 @@ Deno.serve(async (req) => {
     }));
   } else if (corpo?.type === 'INSERT' && corpo?.record?.id) {
     const pedidoId = corpo.record.id;
-    const { data, error } = await sb.rpc('push_destinatarios', { p_pedido_id: pedidoId });
+    // raio_de > 0: a busca se ampliou; avisa só os depósitos do anel novo
+    const { data, error } = await sb.rpc('push_destinatarios', { p_pedido_id: pedidoId, p_raio_de: Number(corpo.record.raio_de) || 0 });
     if (error) return json({ erro: error.message }, 500);
     envios = (data ?? []).map((d: Record<string, string | number>) => ({
       endpoint: String(d.endpoint), p256dh: String(d.p256dh), auth: String(d.auth), ttl: 180,

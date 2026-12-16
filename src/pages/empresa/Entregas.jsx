@@ -38,8 +38,8 @@ export default function Entregas() {
   const carregar = useCallback(async () => {
     try { setLista(await rpc(sb, 'minhas_entregas')); setErro(null); } catch (e) { setErro(e); }
   }, [sb]);
-  useIntervalo(carregar, visivel ? 15000 : null, true);
-  useAoVivo(sb, ['pedidos'], carregar);
+  useIntervalo(carregar, visivel ? 30000 : null, true);
+  useAoVivo(sb, ['pedidos'], carregar, { rede: false }); // só as entregas deste depósito
   const carregarMembros = useCallback(async () => {
     if (gerencia) await rpc(sb, 'membros_da_revenda').then((m) => setMembros(m.filter((x) => x.ativo))).catch(() => {});
   }, [sb, gerencia]);

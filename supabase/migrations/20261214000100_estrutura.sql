@@ -237,7 +237,6 @@ create table if not exists public.lancamentos (
   fatura_id  uuid references public.faturas(id) on delete set null,
   criado_em  timestamptz not null default now()
 );
-create index if not exists lancamentos_nao_faturados_idx on public.lancamentos (revenda_id) where fatura_id is null;
 
 -- ---------------------------------------------------------------------
 -- OTP manual, acessos, push e feed de tempo real

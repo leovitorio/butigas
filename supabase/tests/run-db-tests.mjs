@@ -94,7 +94,7 @@ async function main() {
     { antesReinstalar, depoisReinstalar });
   await su.query(`update config set valor = '2.00' where chave = 'comissao_por_botijao'`);
   const pubs = (await su.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)).rows[0].n;
-  esperar('Realtime com as 5 tabelas, sem duplicar', pubs === 5, pubs);
+  esperar('Realtime só com ofertas, notificações e OTP (os avisos vão pelos canais)', pubs === 3, pubs);
   console.log('');
 
   const q1 = async (sql, p = []) => (await su.query(sql, p)).rows[0];
@@ -1097,6 +1097,40 @@ async function main() {
     await um(su, admin, `select admin_fechar_semana()`);
     esperar('depois de fechar, vira fatura e sai da lista', !(await constr()).some((x) => x.fechada));
     await salvar(admin, 1);
+  }
+
+  {
+    console.log('\n18f. Tempo real por canais (escala)');
+    await limparPendentes();
+    await su.query('delete from realtime.messages');
+    const cl = await clienteComTag();
+    const pe = await criarPedido(cl);
+    await ofertar(dono1, pe);
+    const msgs = (await su.query(`select topic, payload from realtime.messages order by id`)).rows;
+    const de = (topico, assunto) => msgs.filter((x) => x.topic === topico && x.payload.assunto === assunto);
+    esperar('o cliente recebe no canal dele as mudanças do pedido e das ofertas', de('u:' + cl.uid, 'pedidos').length >= 1 && de('u:' + cl.uid, 'ofertas').length >= 1, msgs.map((x) => x.topic + ' ' + x.payload.assunto));
+    const rede = de('rede', 'pedidos')[0];
+    esperar('os depósitos recebem no canal da rede só a posição arredondada e o raio', rede && /^-?\d+\.\d{1,2}$/.test(String(rede.payload.lat)) && Number(rede.payload.raio) > 0 && !('tag_id' in rede.payload) && !('id' in rede.payload), rede);
+    esperar('o admin recebe tudo no canal dele', de('admin', 'ofertas').length >= 1);
+    const ve = async (uid, topico) => (await como(su, uid, `select count(*)::int n from (select set_config('realtime.topic', $1, true)) s, realtime.messages`, [topico])).length && (await como(su, uid, `select set_config('realtime.topic', $1, true), (select count(*)::int from realtime.messages) n`, [topico]))[0].n;
+    esperar('cada um entra só no próprio canal', (await ve(cl.uid, 'u:' + cl.uid)) > 0 && (await ve(cl.uid, 'u:' + dono1)) === 0);
+    esperar('cliente não entra no canal da rede nem no do admin', (await ve(cl.uid, 'rede')) === 0 && (await ve(cl.uid, 'admin')) === 0);
+    esperar('depósito entra no canal da rede, mas não no do admin', (await ve(dono1, 'rede')) > 0 && (await ve(dono1, 'admin')) === 0);
+    esperar('o admin entra no canal dele', (await ve(admin, 'admin')) > 0);
+    const r1antes = await q1(`select ativa, bloqueada_financeiro, atendendo, horarios, tipos_botijao from revendas where id = $1`, [R1]);
+    await su.query(`update revendas set ativa = true, bloqueada_financeiro = false, atendendo = true, horarios = null, tipos_botijao = null where id = $1`, [R1]);
+    await su.query(`insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.exemplo.com/dono1', 'k', 'a') on conflict do nothing`, [dono1]);
+    const pa = await criarPedido(await clienteComTag());
+    const todos = await como(su, null, `select * from push_destinatarios($1)`, [pa], { role: 'service_role' });
+    const km = Number(todos.find((x) => x.endpoint.endsWith('/dono1'))?.distancia_km);
+    const anel = await como(su, null, `select * from push_destinatarios($1, $2)`, [pa, km + 0.1], { role: 'service_role' });
+    esperar('na busca ampliada, o celular avisa só quem está no anel novo', todos.some((x) => x.endpoint.endsWith('/dono1')) && !anel.some((x) => x.endpoint.endsWith('/dono1')), { km, todos: todos.length, anel: anel.length });
+    await su.query(`delete from push_subscriptions where endpoint = 'https://push.exemplo.com/dono1'`);
+    await su.query(`update revendas set ativa = $2, bloqueada_financeiro = $3, atendendo = $4, horarios = $5, tipos_botijao = $6 where id = $1`, [R1, r1antes.ativa, r1antes.bloqueada_financeiro, r1antes.atendendo, r1antes.horarios, r1antes.tipos_botijao]);
+    await su.query(`insert into notificacoes (user_id, tipo, titulo, criado_em) values ($1, 'pedido_novo', 'velho', now() - interval '40 minutes'), ($1, 'pedido_novo', 'recente', now())`, [dono1]);
+    await su.query('select _expirar_pedidos()');
+    const pn = (await su.query(`select titulo from notificacoes where user_id = $1 and tipo = 'pedido_novo' and titulo in ('velho','recente')`, [dono1])).rows.map((x) => x.titulo);
+    esperar('aviso de pedido novo some do sininho depois de 30 min', pn.join() === 'recente', pn);
   }
 
   {

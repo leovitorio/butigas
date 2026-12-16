@@ -28,7 +28,7 @@ export default function Desempenho() {
   const [erro, setErro] = useState(null);
   const carregar = () => rpc(sb, 'desempenho_revenda').then((r) => { setD(r); setErro(null); }).catch(setErro);
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useAoVivo(sb, ['pedidos', 'revenda_membros'], carregar);
+  useAoVivo(sb, ['pedidos', 'revenda_membros'], carregar, { rede: false }); // só as entregas deste depósito
 
   if (erro && !d) return <Erro erro={erro} onTentar={carregar} />;
   if (!d) return <Carregando />;

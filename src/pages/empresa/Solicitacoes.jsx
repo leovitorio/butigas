@@ -63,13 +63,7 @@ export default function Solicitacoes() {
   }, [sb, dias]);
 
   useEffect(() => { carregar(); }, [carregar]);
-  useIntervalo(carregar, visivel ? 15000 : null);
-  useEffect(() => {
-    const canal = sb.channel('feed-solicitacoes')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos_feed' }, () => carregar())
-      .subscribe();
-    return () => { sb.removeChannel(canal); };
-  }, [sb, carregar]);
+  useIntervalo(carregar, visivel ? 60000 : null); // garantia: os avisos chegam pelo canal da rede
 
   useAoVivo(sb, ['pedidos', 'ofertas', 'revendas'], carregar);
 

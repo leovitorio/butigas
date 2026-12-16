@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { supabase, rpc, ErroApp } from '../lib/supabase.js';
+import { supabase, rpc } from '../lib/supabase.js';
 import { useAoVivo } from '../lib/aoVivo.js';
 import { botijoes } from '../lib/botijoes.js';
 import { dataHora, moeda } from '../lib/formatar.js';
@@ -35,13 +35,10 @@ export default function PedidosAnteriores({ onFala, onRolar }) {
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { setLista([]); return; } // nunca pediu aqui: não cria conta à toa
-      const { data, error } = await sb.from('pedidos').select('id, criado_em').order('criado_em', { ascending: false }).limit(MAXIMO);
-      if (error) throw new ErroApp(error.message, error);
-      // Revenda, valor e situação só saem por esta função, para o dono do pedido
-      const mostrar = verTodos ? data : data.slice(0, PRIMEIROS);
-      const detalhes = await Promise.all(mostrar.map((p) => rpc(sb, 'pedido_do_cliente', { p_pedido_id: p.id })));
-      setTotal(data.length);
-      setLista(mostrar.map((p, i) => ({ ...p, ...detalhes[i] }))); setErro(null);
+      // Uma chamada só, já com os detalhes; os 3 mais recentes ou todos (até 50)
+      const r = await rpc(sb, 'meus_pedidos', { p_limite: verTodos ? MAXIMO : PRIMEIROS });
+      setTotal(Math.min(r.total, MAXIMO));
+      setLista(r.itens); setErro(null);
     } catch (e) { setErro(e); }
   }, [sb, todos]);
 

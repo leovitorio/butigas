@@ -30,7 +30,7 @@ export default function Faturas() {
     try { setConstruindo(await rpc(sb, 'admin_faturas_em_construcao')); setErroConstr(null); } catch (e) { setErroConstr(e); }
   }
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useAoVivo(sb, ['faturas', 'lancamentos', 'revendas'], carregar);
+  useAoVivo(sb, ['faturas', 'lancamentos', 'revendas'], carregar, { minimo: 10000 });
 
   const filtradas = useMemo(() => (lista || []).filter((f) =>
     status === 'todas' || (status === 'pendentes' ? f.status !== 'paga' : f.status === status)), [lista, status]);

@@ -50,14 +50,9 @@ export default function Pedidos() {
     } catch (e) { setErro(e); }
   }, [sb]);
 
-  useIntervalo(carregar, visivel ? 10000 : null, true);
+  // Os avisos chegam pelo canal da rede (só pedidos perto deste depósito); a busca periódica é só garantia
+  useIntervalo(carregar, visivel ? 30000 : null, true);
   useIntervalo(() => setTique((t) => t + 1), 1000);
-  useEffect(() => {
-    const canal = sb.channel('feed-pedidos')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedidos_feed' }, () => carregar())
-      .subscribe();
-    return () => { sb.removeChannel(canal); };
-  }, [sb, carregar]);
 
   useAoVivo(sb, ['pedidos', 'ofertas', 'revendas'], carregar); // aceito, cancelado ou com oferta nova
 

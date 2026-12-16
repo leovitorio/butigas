@@ -10,7 +10,8 @@
     "test:db": "node supabase/tests/run-db-tests.mjs",
     "sql:instalar": "node supabase/gerar-instalar.mjs",
     "sql:aplicar": "node supabase/aplicar.mjs",
-    "publicar": "node scripts/publicar.mjs"
+    "publicar": "node scripts/publicar.mjs",
+    "test:carga": "node supabase/tests/carga.mjs"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",

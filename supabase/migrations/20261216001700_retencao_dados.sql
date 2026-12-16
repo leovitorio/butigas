@@ -37,6 +37,7 @@ create or replace function public._limpar_dados_antigos()
 returns json language plpgsql security definer set search_path = public as $$
 declare v_ent int; v_canc int; v_tags int := 0; t record;
 begin
+  perform set_config('butigas.silencio', 'on', true); -- limpeza em lote: sem aviso de tempo real por pedido
   v_ent := public._anonimizar_pedidos(array(
     select id from pedidos where status = 'entregue' and entregue_em < now() - interval '90 days'));
   v_canc := public._anonimizar_pedidos(array(

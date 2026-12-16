@@ -28,7 +28,7 @@ begin
   select * into r from revendas where id = m.revenda_id;
   return json_build_object(
     'membro_id', m.id, 'papel', m.papel, 'telefone', m.telefone, 'nome', m.nome,
-    'revenda', json_build_object('id', r.id, 'nome', r.nome, 'regiao', r.regiao, 'endereco', r.endereco, 'municipio', r.municipio, 'raio_km', r.raio_km,
+    'revenda', json_build_object('id', r.id, 'nome', r.nome, 'regiao', r.regiao, 'endereco', r.endereco, 'municipio', r.municipio, 'raio_km', r.raio_km, 'lat', r.lat, 'lng', r.lng,
                                  'bloqueada_financeiro', r.bloqueada_financeiro,
                                  'tipos_botijao', r.tipos_botijao,
                                  'atendendo', r.atendendo, 'horarios', r.horarios,

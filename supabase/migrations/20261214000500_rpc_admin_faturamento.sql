@@ -494,9 +494,7 @@ begin
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ofertas') then
       alter publication supabase_realtime add table public.ofertas;
     end if;
-    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pedidos_feed') then
-      alter publication supabase_realtime add table public.pedidos_feed;
-    end if;
+    -- pedidos_feed não vai mais para o Realtime: os depósitos recebem o aviso pelo canal "rede" (migration 23)
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'otp_pendentes') then
       alter publication supabase_realtime add table public.otp_pendentes;
     end if;

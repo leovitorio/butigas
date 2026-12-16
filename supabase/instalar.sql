@@ -277,7 +277,6 @@ create table if not exists public.lancamentos (
   fatura_id  uuid references public.faturas(id) on delete set null,
   criado_em  timestamptz not null default now()
 );
-create index if not exists lancamentos_nao_faturados_idx on public.lancamentos (revenda_id) where fatura_id is null;
 
 -- ---------------------------------------------------------------------
 -- OTP manual, acessos, push e feed de tempo real
@@ -1374,7 +1373,7 @@ begin
   select * into r from revendas where id = m.revenda_id;
   return json_build_object(
     'membro_id', m.id, 'papel', m.papel, 'telefone', m.telefone, 'nome', m.nome,
-    'revenda', json_build_object('id', r.id, 'nome', r.nome, 'regiao', r.regiao, 'endereco', r.endereco, 'municipio', r.municipio, 'raio_km', r.raio_km,
+    'revenda', json_build_object('id', r.id, 'nome', r.nome, 'regiao', r.regiao, 'endereco', r.endereco, 'municipio', r.municipio, 'raio_km', r.raio_km, 'lat', r.lat, 'lng', r.lng,
                                  'bloqueada_financeiro', r.bloqueada_financeiro,
                                  'tipos_botijao', r.tipos_botijao,
                                  'atendendo', r.atendendo, 'horarios', r.horarios,
@@ -2507,9 +2506,7 @@ begin
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'ofertas') then
       alter publication supabase_realtime add table public.ofertas;
     end if;
-    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pedidos_feed') then
-      alter publication supabase_realtime add table public.pedidos_feed;
-    end if;
+    -- pedidos_feed não vai mais para o Realtime: os depósitos recebem o aviso pelo canal "rede" (migration 23)
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'otp_pendentes') then
       alter publication supabase_realtime add table public.otp_pendentes;
     end if;
@@ -3738,11 +3735,7 @@ begin
     execute format('drop trigger if exists sinalizar on public.%I', t);
     execute format('create trigger sinalizar after insert or update or delete on public.%I for each row execute function public._sinalizar()', t);
   end loop;
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
-     and not exists (select 1 from pg_publication_tables
-                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sinais') then
-    alter publication supabase_realtime add table public.sinais;
-  end if;
+  -- A tabela sinais não vai para o Realtime: os avisos saem pelos canais privados (migration 23)
 end $$;
 
 revoke execute on function public._sinal(text, uuid, uuid, boolean), public._sinalizar() from public, anon, authenticated;
@@ -4014,6 +4007,7 @@ create or replace function public._limpar_dados_antigos()
 returns json language plpgsql security definer set search_path = public as $$
 declare v_ent int; v_canc int; v_tags int := 0; t record;
 begin
+  perform set_config('butigas.silencio', 'on', true); -- limpeza em lote: sem aviso de tempo real por pedido
   v_ent := public._anonimizar_pedidos(array(
     select id from pedidos where status = 'entregue' and entregue_em < now() - interval '90 days'));
   v_canc := public._anonimizar_pedidos(array(
@@ -4265,3 +4259,496 @@ end $$;
 
 revoke execute on function public._remover_pushes(text[]) from public, anon, authenticated;
 grant execute on function public._remover_pushes(text[]) to service_role;
+
+
+-- >>>>> 20261216002200_desempenho.sql
+-- =====================================================================
+-- Butigás · 22 · Desempenho com milhares de pedidos e depósitos
+-- 1) Índice de pedidos por depósito (Entregas, Desempenho, admin).
+-- 2) Regras de acesso (RLS) calculam "quem sou eu" uma vez por consulta, e não
+--    uma vez por linha: (select função()) vira um valor fixo no plano do Postgres.
+-- 3) meus_pedidos(): a lista do cliente numa chamada só (antes: 1 chamada por pedido).
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create index if not exists pedidos_revenda_idx on public.pedidos (revenda_id, criado_em desc) where revenda_id is not null;
+create index if not exists pedidos_revenda_cancelados_idx on public.pedidos (revenda_id, cancelado_em) where cancelado_por is not null;
+
+-- Conjuntos do usuário atual, lidos sem passar pelas regras (evita o ciclo pedidos <-> ofertas)
+create or replace function public._minhas_tags() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select id from tags where user_id = auth.uid()
+$$;
+create or replace function public._pedidos_que_ofertei() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select pedido_id from ofertas where revenda_id = public._minha_revenda_id()
+$$;
+create or replace function public._pedidos_do_cliente() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select p.id from pedidos p join tags t on t.id = p.tag_id where t.user_id = auth.uid()
+$$;
+revoke execute on function public._minhas_tags(), public._pedidos_que_ofertei(), public._pedidos_do_cliente() from public, anon;
+grant execute on function public._minhas_tags(), public._pedidos_que_ofertei(), public._pedidos_do_cliente() to authenticated;
+
+drop policy if exists config_admin on public.config;
+create policy config_admin on public.config for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+drop policy if exists admins_leitura on public.admins;
+create policy admins_leitura on public.admins for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.is_admin()));
+drop policy if exists prospects_admin on public.prospects;
+create policy prospects_admin on public.prospects for all to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+drop policy if exists revendas_leitura on public.revendas;
+create policy revendas_leitura on public.revendas for select to authenticated
+  using ((select public.is_admin()) or id = (select public._minha_revenda_id()));
+drop policy if exists revendas_admin_update on public.revendas;
+create policy revendas_admin_update on public.revendas for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+drop policy if exists membros_leitura on public.revenda_membros;
+create policy membros_leitura on public.revenda_membros for select to authenticated
+  using ((select public.is_admin()) or revenda_id = (select public._minha_revenda_id()));
+drop policy if exists tags_leitura on public.tags;
+create policy tags_leitura on public.tags for select to authenticated
+  using ((select public.is_admin()) or user_id = (select auth.uid()));
+drop policy if exists tags_admin_update on public.tags;
+create policy tags_admin_update on public.tags for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+drop policy if exists pedidos_leitura on public.pedidos;
+create policy pedidos_leitura on public.pedidos for select to authenticated
+  using (
+    (select public.is_admin())
+    or tag_id in (select public._minhas_tags())
+    or revenda_id = (select public._minha_revenda_id())
+    or id in (select public._pedidos_que_ofertei())
+  );
+drop policy if exists ofertas_leitura on public.ofertas;
+create policy ofertas_leitura on public.ofertas for select to authenticated
+  using (
+    (select public.is_admin())
+    or revenda_id = (select public._minha_revenda_id())
+    or pedido_id in (select public._pedidos_do_cliente())
+  );
+drop policy if exists faturas_leitura on public.faturas;
+create policy faturas_leitura on public.faturas for select to authenticated
+  using ((select public.is_admin()) or (revenda_id = (select public._minha_revenda_id()) and (select public._meu_papel()) = 'dono'));
+drop policy if exists lancamentos_leitura on public.lancamentos;
+create policy lancamentos_leitura on public.lancamentos for select to authenticated
+  using ((select public.is_admin()) or (revenda_id = (select public._minha_revenda_id()) and (select public._meu_papel()) = 'dono'));
+drop policy if exists otp_admin on public.otp_pendentes;
+create policy otp_admin on public.otp_pendentes for select to authenticated using ((select public.is_admin()));
+drop policy if exists acessos_admin on public.acessos;
+create policy acessos_admin on public.acessos for select to authenticated using ((select public.is_admin()));
+drop policy if exists push_proprias on public.push_subscriptions;
+create policy push_proprias on public.push_subscriptions for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists push_apagar_proprias on public.push_subscriptions;
+create policy push_apagar_proprias on public.push_subscriptions for delete to authenticated using (user_id = (select auth.uid()));
+drop policy if exists feed_membros on public.pedidos_feed;
+create policy feed_membros on public.pedidos_feed for select to authenticated
+  using ((select public.is_admin()) or (select public._minha_revenda_id()) is not null);
+drop policy if exists notificacoes_proprias on public.notificacoes;
+create policy notificacoes_proprias on public.notificacoes for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists sinais_leitura on public.sinais;
+create policy sinais_leitura on public.sinais for select to authenticated
+  using (user_id = (select auth.uid())
+         or revenda_id = (select public._minha_revenda_id())
+         or (rede and (select public._minha_revenda_id()) is not null)
+         or (select public.is_admin()));
+
+-- Lista de "Meus pedidos" e do Jãozin: os pedidos deste aparelho, mais novos primeiro, já com os detalhes
+create or replace function public.meus_pedidos(p_limite int default 50)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare v json;
+begin
+  if auth.uid() is null then return json_build_object('total', 0, 'itens', '[]'::json); end if;
+  select json_build_object(
+    'total', (select count(*) from pedidos p join tags t on t.id = p.tag_id where t.user_id = auth.uid()),
+    'itens', coalesce((select json_agg(x.j order by x.criado_em desc) from (
+       select p.criado_em, public.pedido_do_cliente(p.id)::jsonb
+              || jsonb_build_object('criado_em', p.criado_em, 'tags', jsonb_build_object('codigo', t.codigo, 'endereco_completo', t.endereco_completo)) as j
+         from pedidos p join tags t on t.id = p.tag_id
+        where t.user_id = auth.uid()
+        order by p.criado_em desc
+        limit least(greatest(coalesce(p_limite, 50), 1), 100)) x), '[]'::json))
+    into v;
+  return v;
+end $$;
+revoke execute on function public.meus_pedidos(int) from public, anon, authenticated;
+grant execute on function public.meus_pedidos(int) to authenticated;
+
+
+-- >>>>> 20261216002300_tempo_real_canais.sql
+-- =====================================================================
+-- Butigás · 23 · Tempo real em escala: canais em vez de "sinais" na tabela
+-- Antes, cada mudança gravava um sinal e o Realtime conferia, para CADA pessoa
+-- conectada, se ela podia vê-lo (custo cresce com o nº de conectados × mudanças).
+-- Agora o banco manda o aviso por canais privados do Realtime (realtime.send),
+-- e a permissão é conferida uma vez, quando a tela entra no canal:
+--   u:<usuário>  avisos de quem é: cliente, membros do depósito, entregador
+--   admin        tudo, para o painel do admin
+--   rede         pedidos e ofertas abertos, para os depósitos; leva só a posição
+--                arredondada (~1 km) e o raio, e cada depósito decide se é perto dele
+-- A tabela sinais continua sendo gravada (auditoria e testes), mas sai do Realtime.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+
+-- Envia um aviso a um canal privado. Sem Realtime (ex.: banco de teste), não faz nada.
+create or replace function public._canal(p_topico text, p_carga jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is null then return; end if;
+  execute 'select realtime.send($1, ''sinal'', $2, true)' using p_carga, p_topico;
+exception when others then
+  raise warning 'aviso no canal % falhou: %', p_topico, sqlerrm;
+end $$;
+
+drop function if exists public._sinal(text, uuid, uuid, boolean);
+create or replace function public._sinal(p_assunto text, p_user uuid, p_revenda uuid, p_rede boolean default false, p_pedido uuid default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_chave text := '|' || concat_ws(':', p_assunto, coalesce(p_user::text, '-'), coalesce(p_revenda::text, '-'), p_rede, coalesce(p_pedido::text, '-')) || '|';
+  v_feitos text := coalesce(current_setting('butigas.sinais', true), '');
+  v_id bigint;
+  v_carga jsonb := jsonb_build_object('assunto', p_assunto);
+  m record;
+  p record;
+begin
+  if position(v_chave in v_feitos) > 0 then return; end if;
+  perform set_config('butigas.sinais', right(v_feitos, 8000) || v_chave, true);
+  insert into sinais (assunto, user_id, revenda_id, rede) values (p_assunto, p_user, p_revenda, p_rede) returning id into v_id;
+  if v_id % 200 = 0 then delete from sinais where criado_em < now() - interval '1 hour'; end if;
+
+  perform public._canal('admin', v_carga);
+  if p_user is not null then perform public._canal('u:' || p_user, v_carga); end if;
+  if p_revenda is not null then
+    for m in select distinct user_id from revenda_membros where revenda_id = p_revenda and ativo loop
+      if m.user_id is distinct from p_user then perform public._canal('u:' || m.user_id, v_carga); end if;
+    end loop;
+  end if;
+  if p_rede then
+    if p_pedido is not null then
+      select round(coalesce(pe.lat, t.lat)::numeric, 2) as lat, round(coalesce(pe.lng, t.lng)::numeric, 2) as lng, pe.raio_km
+        into p from pedidos pe join tags t on t.id = pe.tag_id where pe.id = p_pedido;
+      perform public._canal('rede', v_carga || jsonb_build_object('lat', p.lat, 'lng', p.lng, 'raio', p.raio_km));
+    else
+      perform public._canal('rede', v_carga);
+    end if;
+  end if;
+end $$;
+
+create or replace function public._sinalizar() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare n jsonb; a jsonb; v_user uuid; v_rev uuid;
+begin
+  -- Rotinas em lote (ex.: limpeza diária) pedem silêncio: nenhum aviso de tempo real
+  if current_setting('butigas.silencio', true) = 'on' then return null; end if;
+  if tg_op <> 'INSERT' then a := to_jsonb(old); end if;
+  if tg_op <> 'DELETE' then n := to_jsonb(new); else n := a; end if;
+  if tg_op = 'UPDATE' and n = a then return null; end if;
+  v_rev := nullif(case when tg_table_name = 'revendas' then n ->> 'id' else n ->> 'revenda_id' end, '')::uuid;
+
+  if tg_table_name = 'pedidos' then
+    select user_id into v_user from tags where id = (n ->> 'tag_id')::uuid;
+    perform public._sinal('pedidos', v_user, v_rev,
+      tg_op <> 'UPDATE' or (n ->> 'status', n ->> 'raio_km', n ->> 'ofertas_ate') is distinct from (a ->> 'status', a ->> 'raio_km', a ->> 'ofertas_ate'),
+      (n ->> 'id')::uuid);
+  elsif tg_table_name = 'ofertas' then
+    select t.user_id into v_user from pedidos p join tags t on t.id = p.tag_id where p.id = (n ->> 'pedido_id')::uuid;
+    perform public._sinal('ofertas', v_user, v_rev, true, (n ->> 'pedido_id')::uuid);
+  elsif tg_table_name = 'tags' then
+    perform public._sinal('tags', (n ->> 'user_id')::uuid, null);
+    if a ->> 'user_id' is distinct from n ->> 'user_id' and a ->> 'user_id' is not null then
+      perform public._sinal('tags', (a ->> 'user_id')::uuid, null);
+    end if;
+  elsif tg_table_name in ('revenda_membros', 'acessos') then
+    perform public._sinal(tg_table_name, (n ->> 'user_id')::uuid, v_rev);
+  elsif tg_table_name = 'config' then
+    perform public._sinal('config', null, null, true);
+  else -- revendas, faturas e lancamentos: o depósito; prospects e otp_pendentes: só o admin
+    perform public._sinal(tg_table_name, null, case when tg_table_name in ('revendas', 'faturas', 'lancamentos') then v_rev end);
+  end if;
+  return null;
+exception when others then
+  raise warning 'sinal de tempo real falhou: %', sqlerrm;
+  return null;
+end $$;
+
+revoke execute on function public._canal(text, jsonb), public._sinal(text, uuid, uuid, boolean, uuid) from public, anon, authenticated;
+
+-- Quem pode entrar em cada canal (conferido uma vez, ao entrar)
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    execute 'drop policy if exists butigas_canais on realtime.messages';
+    execute $p$create policy butigas_canais on realtime.messages for select to authenticated using (
+      realtime.topic() = 'u:' || (select auth.uid())::text
+      or (realtime.topic() = 'admin' and (select public.is_admin()))
+      or (realtime.topic() = 'rede' and (select public._minha_revenda_id()) is not null))$p$;
+  end if;
+end $$;
+
+-- Sinais e feed de pedidos saem do Realtime: os avisos agora vão pelos canais
+do $$
+declare t text;
+begin
+  foreach t in array array['sinais', 'pedidos_feed'] loop
+    if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime drop table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
+
+-- >>>>> 20261216002400_desempenho_rotinas.sql
+-- =====================================================================
+-- Butigás · 24 · Rotinas automáticas leves com milhares de depósitos
+-- 1) Próximo raio da busca numa passada só pelos depósitos (antes: uma por anel).
+-- 2) Rotinas em lote (limpeza diária) não disparam avisos de tempo real.
+-- 3) "Pedido novo" no sininho dos depósitos some depois de 30 min (o pedido já
+--    não está aberto para oferta): o banco não acumula esses avisos.
+-- 4) Notificação no celular também para os depósitos de cada anel novo da busca.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+create index if not exists pedidos_abertos_idx on public.pedidos (raio_atualizado_em) where status = 'aguardando_ofertas';
+create index if not exists notificacoes_pedido_novo_idx on public.notificacoes (criado_em) where tipo = 'pedido_novo';
+
+-- Menor anel da busca que alcança algum depósito ainda fora do raio atual (até 20 km, anda sempre)
+create or replace function public._proximo_raio(p public.pedidos)
+returns numeric language sql stable security definer set search_path = public as $$
+  with alvo as (select t.lat, t.lng from tags t where t.id = p.tag_id),
+  mais_perto as (
+    select min(d.km) as km
+      from revendas r, alvo
+      cross join lateral (select public.distancia_km(r.lat, r.lng, alvo.lat, alvo.lng) as km) d
+     where r.ativa and not r.bloqueada_financeiro and r.atendendo
+       and d.km > p.raio_km and d.km <= r.raio_km
+       and public._vende_tudo(r.tipos_botijao, p.itens) and public._no_horario(r.horarios))
+  select min(x) from unnest(public._raios_busca()) x, mais_perto
+   where x > p.raio_km and (x <= 20 or (mais_perto.km is not null and x >= mais_perto.km))
+$$;
+
+create or replace function public._expandir_raio(p_pedido_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  p pedidos;
+  v_passo int := greatest(cfg_num('passo_raio_seg', 45)::int, 10);
+  v_prox numeric;
+begin
+  select * into p from pedidos where id = p_pedido_id for update;
+  if not found or p.status <> 'aguardando_ofertas' then return false; end if;
+  if now() < p.raio_atualizado_em + make_interval(secs => v_passo) then return false; end if;
+  -- Já tem oferta esperando a escolha do cliente: não amplia
+  if exists (select 1 from ofertas where pedido_id = p.id and status = 'pendente') then return false; end if;
+
+  v_prox := public._proximo_raio(p);
+  if v_prox is null then return false; end if;
+
+  -- O novo anel ganha pelo menos 1 minuto para ofertar
+  update pedidos set raio_km = v_prox, raio_atualizado_em = now(),
+                     ofertas_ate = greatest(ofertas_ate, now() + make_interval(secs => greatest(v_passo, 60)))
+   where id = p.id;
+  insert into pedidos_feed (pedido_id, raio_de, raio_ate) values (p.id, p.raio_km, v_prox);
+  return true;
+end $$;
+
+create or replace function public._expirar_pedidos()
+returns int language plpgsql security definer set search_path = public as $$
+declare r record; n int := 0; v_passo int := greatest(cfg_num('passo_raio_seg', 45)::int, 10);
+begin
+  for r in select id from pedidos
+            where status = 'aguardando_ofertas'
+              and raio_atualizado_em < now() - make_interval(secs => v_passo) loop
+    perform public._expandir_raio(r.id);
+  end loop;
+  for r in select id from pedidos where status = 'aguardando_ofertas' and ofertas_ate < now() loop
+    if public._expirar_pedido(r.id) then n := n + 1; end if;
+  end loop;
+  -- "Pedido novo" no sininho dos depósitos: depois de 30 min o pedido já não aceita oferta
+  delete from notificacoes where tipo = 'pedido_novo' and criado_em < now() - interval '30 minutes';
+  return n;
+end $$;
+
+
+-- Celular dos depósitos: o anel novo também é avisado (raio_de > 0 só avisa quem ficou fora do anel anterior)
+create or replace function public.push_destinatarios(p_pedido_id uuid, p_raio_de numeric default 0)
+returns table (endpoint text, p256dh text, auth text, bairro text, quantidade int, distancia_km numeric, descricao text)
+language sql stable security definer set search_path = public as $$
+  select s.endpoint, s.p256dh, s.auth, t.bairro, p.quantidade, round(d.km::numeric, 1), public._botijoes(p.itens, p.quantidade)
+    from pedidos p
+    join tags t on t.id = p.tag_id
+    join revendas r on r.ativa and not r.bloqueada_financeiro and r.atendendo
+    cross join lateral (select public.distancia_km(r.lat, r.lng, t.lat, t.lng) as km) d
+    join revenda_membros mb on mb.revenda_id = r.id and mb.ativo and mb.papel in ('dono','atendente')
+    join push_subscriptions s on s.user_id = mb.user_id
+   where p.id = p_pedido_id and p.status = 'aguardando_ofertas'
+     and (coalesce(p_raio_de, 0) = 0 or d.km > p_raio_de) and d.km <= least(r.raio_km, p.raio_km)
+     and public._vende_tudo(r.tipos_botijao, p.itens) and public._no_horario(r.horarios)
+$$;
+drop function if exists public.push_destinatarios(uuid);
+revoke execute on function public.push_destinatarios(uuid, numeric) from public, anon, authenticated;
+grant execute on function public.push_destinatarios(uuid, numeric) to service_role;
+
+create or replace function public._push_pedido_novo() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public._chamar_push(jsonb_build_object('type', 'INSERT', 'table', 'pedidos_feed',
+    'record', jsonb_build_object('id', new.pedido_id, 'raio_de', new.raio_de)));
+  return null;
+end $$;
+drop trigger if exists push_pedido_novo on public.pedidos;
+drop trigger if exists push_pedido_novo on public.pedidos_feed;
+create trigger push_pedido_novo after insert on public.pedidos_feed
+  for each row execute function public._push_pedido_novo();
+
+
+
+-- >>>>> 20261216002500_desempenho_admin_semana.sql
+-- =====================================================================
+-- Butigás · 25 · Rotinas e telas do admin rápidas com milhares de depósitos
+-- 1) Ampliação do raio (a cada minuto): mede a distância primeiro e só confere
+--    horário e tipos dos depósitos mais próximos, do mais perto para o mais longe.
+-- 2) Fechamento da semana em lote: uma instrução para todas as faturas e outra
+--    para todas as entregas (antes: uma volta por depósito, com aviso por entrega).
+-- 3) Estatísticas do depósito (mediana, pontualidade) calculadas só para quem
+--    aparece na tela, pelo índice das entregas, e não para todos os pedidos.
+-- 4) Visão geral do admin: "hoje" pelo índice de data do pedido.
+-- Pode ser rodada mais de uma vez.
+-- =====================================================================
+
+-- 1) Próximo anel da busca --------------------------------------------
+create or replace function public._proximo_raio(p public.pedidos)
+returns numeric language sql stable security definer set search_path = public as $$
+  with alvo as (select t.lat, t.lng from tags t where t.id = p.tag_id),
+  -- só a conta de distância (barata) para todos; o resto só para os que estão no alcance
+  perto as materialized (
+    select d.km, r.tipos_botijao, r.horarios
+      from revendas r, alvo
+      cross join lateral (select public.distancia_km(r.lat, r.lng, alvo.lat, alvo.lng) as km) d
+     where r.ativa and not r.bloqueada_financeiro and r.atendendo
+       and abs(r.lat - alvo.lat) <= r.raio_km / 111.0
+       and d.km > p.raio_km and d.km <= r.raio_km),
+  mais_perto as (
+    select km from perto
+     where public._vende_tudo(perto.tipos_botijao, p.itens) and public._no_horario(perto.horarios)
+     order by km limit 1)
+  select min(x) from unnest(public._raios_busca()) x
+    left join mais_perto on true
+   where x > p.raio_km and (x <= 20 or (mais_perto.km is not null and x >= mais_perto.km))
+$$;
+
+-- 2) Fechamento da semana ---------------------------------------------
+create or replace function public._fechar_semana()
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  v_fim date := date_trunc('week', now() at time zone 'America/Sao_Paulo')::date;  -- segunda atual
+  v_ini date := v_fim - 7;
+  v_corte timestamptz := v_fim::timestamp at time zone 'America/Sao_Paulo';
+  v_venc date := public._hoje_brt() + cfg_num('vencimento_dias', 3)::int;
+  v_silencio text := coalesce(current_setting('butigas.silencio', true), '');
+  v_revendas uuid[];
+  v_rev uuid;
+  n int;
+begin
+  -- Uma fatura por depósito com entregas ainda sem fatura (o depósito é avisado)
+  with somas as (
+    select revenda_id, sum(valor) as total
+      from lancamentos
+     where fatura_id is null and criado_em < v_corte
+     group by revenda_id),
+  novas as (
+    insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento)
+    select revenda_id, v_ini, v_fim - 1, total, v_venc from somas
+    on conflict (revenda_id, periodo_inicio)
+      do update set valor_total = faturas.valor_total + excluded.valor_total
+    returning revenda_id)
+  select array_agg(revenda_id) into v_revendas from novas;
+  n := coalesce(array_length(v_revendas, 1), 0);
+  if n = 0 then return 0; end if;
+
+  -- As entregas entram na fatura de uma vez, sem um aviso de tempo real por entrega
+  -- (a tela Financeiro já foi avisada pela fatura acima)
+  perform set_config('butigas.silencio', 'on', true);
+  update lancamentos l set fatura_id = f.id
+    from faturas f
+   where f.periodo_inicio = v_ini and f.revenda_id = l.revenda_id
+     and l.fatura_id is null and l.criado_em < v_corte;
+  perform set_config('butigas.silencio', v_silencio, true);
+
+  foreach v_rev in array v_revendas loop
+    perform public._recalcular_bloqueio(v_rev);
+  end loop;
+  return n;
+end $$;
+
+-- 3) Estatísticas do depósito -----------------------------------------
+-- As últimas 50 entregas de um depósito, pelo índice (revenda, entregue_em)
+create or replace function public._estatisticas_revenda(p_revenda_id uuid)
+returns table (total_entregas int, amostra int, mediana_min numeric, pontualidade_pct numeric, atraso_medio_min numeric)
+language sql stable as $$
+  select (select count(*)::int from public.pedidos c
+           where c.revenda_id = p_revenda_id and c.status = 'entregue'
+             and c.aceito_em is not null and c.entregue_em is not null),
+         count(*)::int,
+         round((percentile_cont(0.5) within group (order by u.tempo_real_min))::numeric, 0),
+         round(100.0 * avg(case when u.tempo_real_min <= u.tempo_prometido_min then 1 else 0 end), 0),
+         round((avg(u.tempo_real_min - u.tempo_prometido_min) filter (where u.tempo_real_min > u.tempo_prometido_min))::numeric, 0)
+    from (select p.tempo_prometido_min, extract(epoch from (p.entregue_em - p.aceito_em)) / 60.0 as tempo_real_min
+            from public.pedidos p
+           where p.revenda_id = p_revenda_id and p.status = 'entregue'
+             and p.aceito_em is not null and p.entregue_em is not null
+           order by p.entregue_em desc
+           limit 50) u
+$$;
+revoke execute on function public._estatisticas_revenda(uuid) from public, anon, authenticated;
+
+-- Mesmas colunas de antes: quem consulta a view filtra por depósito e o banco
+-- calcula só para esses (depósito sem entrega: total 0 e o resto vazio)
+create or replace view public.estatisticas_revenda as
+select r.id as revenda_id, s.total_entregas, s.amostra, s.mediana_min, s.pontualidade_pct, s.atraso_medio_min
+  from public.revendas r
+  cross join lateral public._estatisticas_revenda(r.id) s;
+revoke all on public.estatisticas_revenda from anon, authenticated;
+
+-- 4) Visão geral do admin ---------------------------------------------
+create or replace function public.admin_visao_geral()
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  v json;
+  v_hoje timestamptz := public._hoje_brt()::timestamp at time zone 'America/Sao_Paulo';
+begin
+  perform public._exigir_admin();
+  select json_build_object(
+    'hoje', (select json_build_object(
+               'pedidos', count(*),
+               'entregues', count(*) filter (where status = 'entregue'),
+               'cancelados', count(*) filter (where status = 'cancelado'),
+               'expirados', count(*) filter (where status = 'expirado'))
+             from pedidos where criado_em >= v_hoje and criado_em < v_hoje + interval '1 day'),
+    'revendas_ativas', (select count(*) from revendas where ativa),
+    'revendas_bloqueadas', (select count(*) from revendas where bloqueada_financeiro),
+    'tags_ativas', (select count(*) from tags where status = 'ativa'),
+    'tags_livres', (select count(*) from tags where status = 'livre'),
+    'otp_pendentes', (select count(*) from otp_pendentes where enviado_em is null and tipo is distinct from 'empresa_trocado'
+                        and criado_em > now() - case when tipo in ('empresa', 'empresa_negado') then interval '2 days' else interval '10 minutes' end),
+    'em_andamento', coalesce((select json_agg(x order by x.criado_em) from (
+        select p.id, p.status, p.quantidade, p.itens, p.valor, p.criado_em, p.ofertas_ate, p.aceito_em, p.saiu_em,
+               p.tempo_prometido_min, p.tentativas_codigo, p.travado_em is not null as travado, p.raio_km,
+               t.bairro, t.municipio, r.nome as revenda_nome,
+               (select count(*) from ofertas o where o.pedido_id = p.id) as ofertas
+          from pedidos p join tags t on t.id = p.tag_id left join revendas r on r.id = p.revenda_id
+         where p.status in ('aguardando_ofertas','oferta_escolhida','em_rota')
+         order by p.criado_em limit 200) x), '[]'::json)
+  ) into v;
+  return v;
+end $$;
+
+-- Contagem de botijões pela situação da TAG (tela do admin)
+create index if not exists tags_status_idx on public.tags (status);
+
+-- Estatísticas lidas só pelo índice (sem abrir cada pedido)
+create index if not exists pedidos_entregas_estat_idx on public.pedidos (revenda_id, entregue_em desc)
+  include (aceito_em, tempo_prometido_min)
+  where status = 'entregue' and aceito_em is not null and entregue_em is not null;
+
+-- Soma do que falta faturar lida só pelo índice
+create index if not exists lancamentos_a_faturar_idx on public.lancamentos (revenda_id) include (valor, criado_em) where fatura_id is null;
+drop index if exists public.lancamentos_nao_faturados_idx;

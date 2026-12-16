@@ -6,7 +6,7 @@ import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
 import { Carregando, Erro } from '../../components/Estados.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
-import { useAoVivo } from '../../lib/aoVivo.js';
+import { definirRede, useAoVivo } from '../../lib/aoVivo.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
 import { telefoneBonito } from '../../lib/formatar.js';
 import ConfirmarCadastro from './ConfirmarCadastro.jsx';
@@ -48,7 +48,9 @@ export default function EmpresaLayout() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bloqueio, horários, raio, tipos, papel e entregas pendentes mudam na hora em todas as telas
-  useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'config'], recarregarPerfil, { ativo: perfil !== undefined && !convite && !semSessao });
+  useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'config'], recarregarPerfil, { ativo: perfil !== undefined && !convite && !semSessao, rede: false });
+  // Avisos da rede: só os de pedidos dentro do raio deste depósito fazem a tela buscar de novo
+  useEffect(() => { if (perfil?.revenda) definirRede(sb, { lat: perfil.revenda.lat, lng: perfil.revenda.lng, raio: perfil.revenda.raio_km }); }, [sb, perfil?.revenda?.lat, perfil?.revenda?.lng, perfil?.revenda?.raio_km]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function sair() { await sb.auth.signOut(); navegar('/empresa/login', { replace: true }); }
 

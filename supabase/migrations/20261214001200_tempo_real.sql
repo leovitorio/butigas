@@ -80,11 +80,7 @@ begin
     execute format('drop trigger if exists sinalizar on public.%I', t);
     execute format('create trigger sinalizar after insert or update or delete on public.%I for each row execute function public._sinalizar()', t);
   end loop;
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
-     and not exists (select 1 from pg_publication_tables
-                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sinais') then
-    alter publication supabase_realtime add table public.sinais;
-  end if;
+  -- A tabela sinais não vai para o Realtime: os avisos saem pelos canais privados (migration 23)
 end $$;
 
 revoke execute on function public._sinal(text, uuid, uuid, boolean), public._sinalizar() from public, anon, authenticated;

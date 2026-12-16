@@ -13,7 +13,7 @@ import { useNotificacoes } from '../../lib/notificacoes.js';
 import { useIntervalo, useVisivel } from '../../lib/hooks.js';
 import { botijoes } from '../../lib/botijoes.js';
 import { dataHora, hora, moeda } from '../../lib/formatar.js';
-import { supabase, rpc, ErroApp } from '../../lib/supabase.js';
+import { supabase, rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
 import { Compartilhar } from './PedidoEmAndamento.jsx';
 import './cliente.css';
@@ -53,13 +53,8 @@ export default function MeusPedidos() {
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { setLista([]); setErro(null); return; } // nunca pediu por aqui: não cria conta à toa
-      // A RLS só devolve os pedidos do próprio cliente
-      const { data, error } = await sb.from('pedidos').select('id, criado_em, tags(codigo, endereco_completo)')
-        .order('criado_em', { ascending: false }).limit(20);
-      if (error) throw new ErroApp(error.message, error);
-      // Os detalhes (revenda e código de entrega) só saem por esta função, para o dono do pedido
-      const detalhes = await Promise.all(data.map((p) => rpc(sb, 'pedido_do_cliente', { p_pedido_id: p.id })));
-      setLista(data.map((p, i) => ({ ...p, ...detalhes[i] })));
+      // Uma chamada só: os pedidos deste aparelho já com revenda, valor e código de entrega
+      setLista((await rpc(sb, 'meus_pedidos', { p_limite: 20 })).itens);
       setErro(null);
     } catch (e) { setErro(e); }
   }, [sb]);

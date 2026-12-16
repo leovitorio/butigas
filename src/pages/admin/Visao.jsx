@@ -29,8 +29,8 @@ export default function Visao() {
   async function carregar() {
     try { setDados(await rpc(sb, 'admin_visao_geral')); setErro(null); } catch (e) { setErro(e); }
   }
-  useIntervalo(carregar, visivel ? 15000 : null, true);
-  useAoVivo(sb, ['pedidos', 'ofertas', 'revendas', 'otp_pendentes'], carregar);
+  useIntervalo(carregar, visivel ? 30000 : null, true);
+  useAoVivo(sb, ['pedidos', 'ofertas', 'revendas', 'otp_pendentes'], carregar, { minimo: 3000 });
 
   async function executar() {
     setOcupado(true);

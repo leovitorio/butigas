@@ -29,7 +29,7 @@ export default function Revendas() {
     try { setLista(await rpc(sb, 'admin_revendas')); setErro(null); } catch (e) { setErro(e); }
   }
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'faturas', 'lancamentos'], carregar);
+  useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'faturas', 'lancamentos'], carregar, { minimo: 15000 }); // lista grande: no máximo a cada 15 s
 
   async function alternarAtiva(r) {
     const { error } = await sb.from('revendas').update({ ativa: !r.ativa }).eq('id', r.id);
