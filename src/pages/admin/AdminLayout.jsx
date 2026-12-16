@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { Percent, KeyRound, LayoutDashboard, ReceiptText, Store } from 'lucide-react';
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
@@ -53,10 +53,7 @@ export default function AdminLayout() {
 
   return (
     <MenuLateral rotulo="Menu do painel" classe="pagina-larga" onSair={sair} notificacoes={sb}
-      topo={<>
-        {otps > 0 && <Link to="/admin/otp" className="contador" aria-label={`${otps} códigos OTP aguardando`}>{otps}</Link>}
-        <Sininho n={notif} />
-      </>}
+      topo={<Sininho n={notif} />}
       topoLateral={<Sininho n={notif} semAviso />}
       itens={[
         { para: '/admin', Icone: LayoutDashboard, nome: 'Visão geral', exato: true },
