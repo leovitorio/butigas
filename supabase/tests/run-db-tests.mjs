@@ -1239,6 +1239,11 @@ async function main() {
     esperar('nasce ativa, real, com raio de 20 km e o dono', rv.ativa && !rv.teste && Number(rv.raio_km) === 20 && rv.cnpj === null && rv.papel === 'dono' && rv.tel === '5531966660001', rv);
     const mb = await q1(`select id from revenda_membros where revenda_id = $1`, [id]);
     const cod = (await um(su, admin, `select admin_codigo_membro($1) as r`, [mb.id])).r;
+    const linhaAdm = async () => (await como(su, admin, 'select * from admin_revendas()')).find((x) => x.id === id);
+    esperar('na lista do admin, o depósito novo aparece com o dono que nunca entrou', (await linhaAdm()).dono_nunca_entrou === true && (await linhaAdm()).aguardando_validacao === false);
+    const uDono = (await q1(`select user_id from revenda_membros where revenda_id = $1 and papel = 'dono'`, [id])).user_id;
+    await um(su, uDono, `select registrar_acesso('aparelho-teste-123', 'teste')`);
+    esperar('depois que o dono entra, sai da lista de convite', (await linhaAdm()).dono_nunca_entrou === false);
     esperar('o admin já consegue enviar o código dela', /^[0-9]{6}$/.test(cod.codigo) && cod.telefone === '5531966660001', cod);
     await esperarErro('número repetido é recusado, com ou sem o 9', () => criar(admin, '3166660001'), 'telefone_em_outra_revenda');
     await esperarErro('sem posição no mapa não cadastra', () => criar(admin, '31966660002', { lat: null }), 'localizacao_obrigatoria');

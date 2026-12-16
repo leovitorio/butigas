@@ -32,6 +32,34 @@ export const mensagemCodigo = (nome, telefone, codigo) => [
   `${SITE}/empresa/login/?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
 ].join('\n');
 
+// Convite para o depósito que ainda não entrou: apresenta o app, já leva o código de acesso
+// e termina com o link (a prévia do WhatsApp mostra a logo do Butigás). Sem emojis.
+export const mensagemConvite = (nome, telefone, codigo) => [
+  '*Butigás · Seu depósito no app de gás*',
+  '',
+  `Olá, *${nome}*! Tudo bem?`,
+  '',
+  'O *Butigás* conecta quem precisa de gás de cozinha aos depósitos mais perto. O cliente pede pelo celular, os depósitos da região mandam preço e prazo, e ele escolhe o melhor.',
+  '',
+  'Seu depósito já está cadastrado e pode começar a receber pedidos.',
+  '',
+  '*Por que ser parceiro:*',
+  '• Mais um canal de vendas, sem mudar o que você já faz',
+  '• Pedidos de clientes da sua região, com aviso na hora no celular',
+  '• Você define seus preços, horários, botijões e até onde entrega',
+  '• Sem mensalidade: só uma pequena comissão sobre o que vender pelo app',
+  '• Painel simples para você e sua equipe de atendimento e entrega',
+  '',
+  '*Para começar:*',
+  '1. Toque no link abaixo',
+  `2. Digite o código *${codigo}* e toque em *Entrar*`,
+  '3. Ajuste botijões, valores e horários, e pronto',
+  '',
+  'Qualquer dúvida, é só responder esta mensagem.',
+  '',
+  `${SITE}/empresa/login/?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
+].join('\n');
+
 // Abre o WhatsApp com uma mensagem que depende do banco. A aba abre já no clique:
 // depois da resposta, o navegador a bloquearia como pop-up.
 export async function abrirWhatsAppCom(montar) {

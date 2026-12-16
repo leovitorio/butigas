@@ -40,6 +40,8 @@
 .acoes-icones { display: flex; gap: 0.15rem; flex-wrap: nowrap; }
 .acoes-icones .btn-icone { position: relative; color: var(--chama); }
 .acoes-icones .btn-icone.ligar { color: var(--verde); }
+.acoes-icones .btn-icone.whats { color: #1fa855; }
+.acoes-icones .btn-icone.whats:hover { background: #e8f8ee; }
 .acoes-icones .btn-icone.excluir { color: var(--vermelho); }
 .acoes-icones .btn-icone::after {
   content: attr(data-dica); position: absolute; right: 0; bottom: calc(100% + 2px);

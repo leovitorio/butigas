@@ -9,7 +9,8 @@ import { rpc } from '../../lib/supabase.js';
 import { useAoVivo, useRascunho } from '../../lib/aoVivo.js';
 import { cnpjBonito, moeda, soDigitos, telefoneBonito, telefoneE164 } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { abrirWhatsAppCom, mensagemCodigo } from './mensagens.js';
+import { abrirWhatsAppCom, mensagemCodigo, mensagemConvite } from './mensagens.js';
+import IconeWhatsApp from '../../components/IconeWhatsApp.jsx';
 import NovaRevenda from './NovaRevenda.jsx';
 import RevendaTeste, { erroRevenda } from './RevendaTeste.jsx';
 
@@ -51,6 +52,20 @@ export default function Revendas() {
     } catch (err) { setMsg({ tipo: 'erro', texto: erroRevenda(err) }); }
   }
 
+  // Convite de apresentação para quem ainda não entrou no app (já vai com o código de acesso)
+  async function enviarConvite(r) {
+    setMsg(null);
+    const dono = r.membros.find((m) => m.ativo && m.papel === 'dono' && m.telefone);
+    if (!dono) { setMsg({ tipo: 'erro', texto: `${r.nome} não tem dono ativo com WhatsApp. Abra o lápis e adicione o número.` }); return; }
+    try {
+      await abrirWhatsAppCom(async () => {
+        const c = await rpc(sb, 'admin_codigo_membro', { p_membro_id: dono.id });
+        return { telefone: c.telefone, texto: mensagemConvite(r.nome, c.telefone, c.codigo) };
+      });
+      setMsg({ tipo: 'ok', texto: `Convite de ${r.nome} pronto para ${telefoneBonito(dono.telefone)}, já com o código de acesso. Envie no WhatsApp.` });
+    } catch (err) { setMsg({ tipo: 'erro', texto: erroRevenda(err) }); }
+  }
+
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
 
@@ -75,7 +90,9 @@ export default function Revendas() {
                 <tr key={r.id}>
                   <td><strong>{r.nome}</strong><br /><small className="suave">{r.cnpj ? cnpjBonito(r.cnpj) : 'Sem CNPJ'} · {r.registro_anp ? `ANP ${r.registro_anp}` : 'Sem registro ANP'}<br />{r.municipio} ({r.regiao})</small></td>
                   <td>
-                    {r.ativa ? <span className="selo selo-ok">Ativa</span> : <span className="selo">Inativa</span>}
+                    {r.aguardando_validacao ? <span className="selo selo-alerta">Aguardando 1º acesso</span>
+                      : r.ativa ? <span className="selo selo-ok">Ativa</span> : <span className="selo">Inativa</span>}
+                    {!r.aguardando_validacao && r.dono_nunca_entrou && !r.teste && <><br /><span className="selo selo-alerta">Dono nunca entrou</span></>}
                     {r.teste && <><br /><span className="selo selo-info">Teste</span></>}
                     {!r.teste && (!r.cnpj || !r.registro_anp) && <><br /><span className="selo selo-alerta">Dados pendentes</span></>}
                     {r.bloqueada_financeiro && <><br /><span className="selo selo-erro">Bloqueada</span></>}
@@ -91,6 +108,9 @@ export default function Revendas() {
                   </td>
                   <td>
                     <div className="acoes-icones">
+                      {!r.teste && (r.aguardando_validacao || r.dono_nunca_entrou) && (
+                        <button type="button" className="btn-icone whats" data-dica="Convidar pelo WhatsApp" aria-label={`Enviar convite pelo WhatsApp para ${r.nome}`} onClick={() => enviarConvite(r)}><IconeWhatsApp size={18} /></button>
+                      )}
                       <button type="button" className="btn-icone ligar" data-dica="Enviar código de acesso" aria-label={`Enviar código de acesso para ${r.nome}`} onClick={() => enviarCodigo(r)}><KeyRound size={18} /></button>
                       <button type="button" className="btn-icone" data-dica="Editar e membros" aria-label={`Editar ${r.nome}`} onClick={() => setEditando(r)}><Pencil size={18} /></button>
                       <button type="button" className={`btn-icone ${r.ativa ? '' : 'ligar'}`} data-dica={r.ativa ? 'Desativar' : 'Ativar'} aria-label={`${r.ativa ? 'Desativar' : 'Ativar'} ${r.nome}`} onClick={() => alternarAtiva(r)}>{r.ativa ? <PowerOff size={18} /> : <Power size={18} />}</button>
