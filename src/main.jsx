@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/plus-jakarta-sans';
 import App from './App.jsx';
 import CarregandoGlobal from './components/CarregandoGlobal.jsx';
+import './lib/instalar.js'; // guarda o convite de instalação assim que o navegador oferece
 import { BASE } from './lib/site.js';
 import './styles/global.css';
 

@@ -7,6 +7,7 @@ import { useAoVivo } from '../../lib/aoVivo.js';
 import { useIntervalo, useVisivel } from '../../lib/hooks.js';
 import { mmss, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
+import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../../lib/instalar.js';
 import { ativarPush, avisarPedidoNovo, pushPermitido, pushSuportado } from '../../lib/push.js';
 import { gravarLocal, lerLocal } from '../../lib/aparelho.js';
 
@@ -31,6 +32,8 @@ export default function Pedidos() {
   const [erro, setErro] = useState(null);
   const [pushOk, setPushOk] = useState(pushPermitido());
   const [msgPush, setMsgPush] = useState(null);
+  const [, setInstalacao] = useState(0);
+  useEffect(() => aoMudarInstalacao(() => setInstalacao((n) => n + 1)), []);
   const recebido = useRef(Date.now());
   const conhecidos = useRef(new Set());
   const [, setTique] = useState(0);
@@ -91,6 +94,14 @@ export default function Pedidos() {
         </Aviso>
       )}
       {msgPush && <Aviso tipo={msgPush.tipo}>{msgPush.texto}</Aviso>}
+      {!jaInstalado() && (podeInstalar() || ehIphone()) && (
+        <Aviso>
+          Instale o Butigás neste aparelho: as notificações chegam com o nome e a logo do Butigás, e o app abre direto no painel.{' '}
+          {podeInstalar()
+            ? <button type="button" className="btn btn-peq" onClick={instalarApp}>Instalar app</button>
+            : <strong>No iPhone: toque em Compartilhar e em “Adicionar à Tela de Início”.</strong>}
+        </Aviso>
+      )}
       {erro && <Erro erro={erro} onTentar={carregar} />}
 
       {!lista ? <Carregando texto="Buscando pedidos…" /> : lista.length === 0 ? (
