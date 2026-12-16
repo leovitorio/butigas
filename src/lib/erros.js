@@ -70,6 +70,8 @@ const MENSAGENS = {
   prospect_duplicado: 'Já existe uma empresa com este telefone.',
   prospect_descartado: 'Esta empresa pediu para não ser contatada e não pode ser cadastrada.',
   revenda_inexistente: 'Depósito não encontrado.',
+  abaixo_do_minimo: 'Valor abaixo do mínimo que o dono do depósito definiu.',
+  minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
   entrega_de_outro: 'Outro entregador já pegou esta entrega.',
   muitos_membros: 'Limite de 50 membros ativos. Desative quem não usa mais.',
   deposito_com_entregas: 'Há entregas em andamento. Conclua ou cancele essas entregas antes de excluir o depósito.',

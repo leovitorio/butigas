@@ -120,3 +120,15 @@
 .aviso-notif > div { flex: 1 1 220px; min-width: 0; }
 .aviso-notif p { margin: 0.2rem 0 0; }
 .aviso-notif-ic { color: var(--azul); flex: none; }
+
+/* Valores das ofertas */
+.oferta-minimo { flex: 1 0 100%; order: 5; font-size: 0.82rem; color: var(--texto-suave); }
+.precos-tabela { display: grid; gap: 0.6rem; }
+.preco-linha { display: grid; grid-template-columns: minmax(70px, 0.6fr) 1fr 1fr; gap: 0.6rem; align-items: end; }
+.preco-linha .campo { margin: 0; }
+.preco-tipo { display: flex; flex-direction: column; padding-bottom: 0.55rem; }
+.preco-tipo small { color: var(--texto-suave); }
+.campo-reais { position: relative; }
+.campo-reais > i { position: absolute; left: 0.75rem; bottom: 0.78rem; font-style: normal; font-weight: 700; color: var(--texto-suave); pointer-events: none; }
+.campo-reais input { padding-left: 2.3rem; }
+@media (max-width: 480px) { .preco-linha { grid-template-columns: 1fr 1fr; } .preco-tipo { grid-column: 1 / -1; flex-direction: row; gap: 0.5rem; align-items: baseline; padding: 0; } }

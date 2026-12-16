@@ -104,7 +104,7 @@ export default function Pedidos() {
       ) : (
         <div className="grade-cartoes">
           {lista.map((p) => (
-            <CartaoPedido key={p.pedido_id} sb={sb} p={p} restante={p.segundos_restantes - passou}
+            <CartaoPedido key={p.pedido_id} sb={sb} p={p} restante={p.segundos_restantes - passou} precos={perfil.revenda.precos} atendente={perfil.papel === 'atendente'}
               onEnviado={() => { carregar(); recarregarPerfil(); }} />
           ))}
         </div>
@@ -113,12 +113,19 @@ export default function Pedidos() {
   );
 }
 
-function CartaoPedido({ sb, p, restante, onEnviado }) {
-  // Último preço de cada tipo. Com um tipo que a revenda nunca ofertou, o valor começa em branco
+// Soma de um campo (valor ou minimo) dos valores do dono para os botijões do pedido; nulo se faltar algum tipo
+const somaDe = (precos, itens, campo) => (itens.every((i) => precos?.[i.tipo]?.[campo] != null)
+  ? itens.reduce((s, i) => s + Number(precos[i.tipo][campo]) * i.quantidade, 0) : null);
+const emReais = (n) => n.toFixed(2).replace('.', ',');
+
+function CartaoPedido({ sb, p, restante, onEnviado, precos, atendente }) {
+  // Valor inicial: o que o dono configurou; sem isso, o último preço ofertado neste aparelho
   const itens = p.itens || [{ tipo: 'P13', quantidade: p.quantidade }];
-  const precos = itens.map((i) => lerLocal(`butigas-preco-${i.tipo}`, i.tipo === 'P13' ? lerLocal('butigas-preco-unitario', 120) : null));
-  const [valor, setValor] = useState(precos.every(Boolean)
-    ? precos.reduce((soma, preco, n) => soma + preco * itens[n].quantidade, 0).toFixed(2).replace('.', ',') : '');
+  const doDono = somaDe(precos, itens, 'valor');
+  const minimo = somaDe(precos, itens, 'minimo');
+  const locais = itens.map((i) => lerLocal(`butigas-preco-${i.tipo}`, i.tipo === 'P13' ? lerLocal('butigas-preco-unitario', 120) : null));
+  const [valor, setValor] = useState(doDono != null ? emReais(doDono)
+    : locais.every(Boolean) ? emReais(locais.reduce((soma, preco, n) => soma + preco * itens[n].quantidade, 0)) : '');
   const [tempo, setTempo] = useState(tempoInicial);
   const [maisTempos, setMaisTempos] = useState(tempo > 60);
   const [ocupado, setOcupado] = useState(false);
@@ -128,6 +135,7 @@ function CartaoPedido({ sb, p, restante, onEnviado }) {
     e.preventDefault(); setErro(null);
     const v = Number(String(valor).replace(/\./g, '').replace(',', '.'));
     if (!v || v <= 0) { setErro('Informe o valor total.'); return; }
+    if (atendente && minimo != null && v < minimo) { setErro(`O valor mínimo que o dono definiu é ${moeda(minimo)}.`); return; }
     setOcupado(true);
     try {
       await rpc(sb, 'enviar_oferta', { p_pedido_id: p.pedido_id, p_valor: v, p_tempo_min: tempo });
@@ -163,6 +171,7 @@ function CartaoPedido({ sb, p, restante, onEnviado }) {
           <label className="oferta-valor"><span>R$</span>
             <input inputMode="decimal" aria-label="Valor total da oferta, em reais" placeholder="Valor total" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d,.]/g, ''))} />
           </label>
+          {minimo != null && <small className="oferta-minimo">{atendente ? 'Você pode baixar até' : 'Seu mínimo:'} <strong>{moeda(minimo)}</strong></small>}
           <div className="tempos" role="group" aria-label="Tempo estimado de entrega, em minutos">
             {temposAte(maisTempos ? TEMPO_MAX : 60).map((t) => (
               <button type="button" key={t} className={tempo === t ? 'ativo' : ''} aria-pressed={tempo === t} aria-label={`${t} minutos`} onClick={() => setTempo(t)}>{t}<small>min</small></button>

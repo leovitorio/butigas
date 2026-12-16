@@ -1442,6 +1442,30 @@ async function main() {
   }
 
   {
+    console.log('\n18j. Valores e mínimo das ofertas');
+    await limparPendentes();
+    const def = (u, x) => um(su, u, 'select definir_precos($1) as r', [JSON.stringify(x)]).then((y) => y.r);
+    await def(dono1, { P13: { valor: 120, minimo: 110 }, P45: { valor: 450, minimo: '' } });
+    const pf = (await um(su, dono1, 'select meu_perfil_empresa() as r')).r.revenda.precos;
+    esperar('o dono salva valor e mínimo por tipo, e o painel recebe', Number(pf.P13.valor) === 120 && Number(pf.P13.minimo) === 110 && Number(pf.P45.valor) === 450 && pf.P45.minimo === null, pf);
+    await esperarErro('atendente não muda os valores', () => def(atend1, { P13: { valor: 1, minimo: 1 } }), 'sem_permissao');
+    await esperarErro('mínimo maior que o valor é recusado', () => def(dono1, { P13: { valor: 100, minimo: 120 } }), 'minimo_maior_que_valor');
+    await esperarErro('tipo desconhecido é recusado', () => def(dono1, { P99: { valor: 100 } }), 'dados_invalidos');
+    const cl = await clienteComTag();
+    const p2 = await criarPedido(cl, 2);
+    await esperarErro('atendente não oferta abaixo do mínimo (2 × R$ 110)', () => um(su, atend1, 'select enviar_oferta($1, 219.99, 30)', [p2]), 'abaixo_do_minimo');
+    const ok = (await um(su, atend1, 'select enviar_oferta($1, 220, 30) as r', [p2])).r;
+    esperar('atendente oferta no mínimo', ok.ok);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [p2]);
+    await limparPendentes();
+    const p3 = await criarPedido(cl, 1);
+    esperar('o dono pode ofertar abaixo do mínimo', (await um(su, dono1, 'select enviar_oferta($1, 90, 30) as r', [p3])).r.ok);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [p3]);
+    await def(dono1, null);
+    esperar('sem valores configurados, volta sem limite', (await q1(`select precos from revendas where id = $1`, [R1])).precos === null);
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);
