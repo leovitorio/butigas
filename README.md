@@ -165,6 +165,29 @@ Ficam na tabela `config` e podem ser alteradas no SQL Editor ou pelo Table Edito
 | vencimento_dias / carencia_dias | 3 / 2 |
 | chave_pix | (preencha) |
 
+### 1.8 Pagamento das faturas por Pix (Mercado Pago)
+
+A fatura fecha toda segunda. Depois disso, o dono da revenda toca em **Gerar Pix** no Financeiro, paga pelo app do banco
+e a fatura fica paga sozinha quando o Mercado Pago confirma (sem comprovante). O token do Mercado Pago fica só nos
+secrets das Edge Functions: nunca no `.env`, no site ou no git.
+
+1. Na conta Mercado Pago que vai receber, cadastre uma chave Pix.
+2. Em Mercado Pago Developers > Suas integrações, crie uma aplicação e copie o **Access Token** das credenciais de produção
+   (para testar antes, use o das credenciais de teste).
+3. No terminal, com a Supabase CLI ligada ao projeto:
+
+```
+supabase secrets set MERCADOPAGO_ACCESS_TOKEN=APP_USR-...
+supabase functions deploy gerar-pix-fatura
+supabase functions deploy webhook-mercadopago --no-verify-jwt
+```
+
+4. Recomendado: em Suas integrações > Webhooks, cadastre `https://SEU_REF.supabase.co/functions/v1/webhook-mercadopago`
+   com o evento **Pagamentos**, copie a assinatura secreta e rode `supabase secrets set MERCADOPAGO_WEBHOOK_SECRET=...`.
+
+O webhook não confia no aviso: ele consulta o pagamento na API e só baixa a fatura se o Pix estiver aprovado, for o
+gerado para ela e tiver o valor completo. O Pix vale 24 horas; depois, o botão gera outro.
+
 ## 2. Rodar o app
 
 ```

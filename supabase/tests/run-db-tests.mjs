@@ -1100,6 +1100,32 @@ async function main() {
   }
 
   {
+    console.log('\n18c. Pagamento das faturas por Pix');
+    const fat = (await q1(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento) values ($1, '2026-01-12', '2026-01-18', 10.50, '2026-01-21') returning id`, [R1])).id;
+    const dados = (await um(su, dono1, `select fatura_para_pix($1) as r`, [fat])).r;
+    esperar('o dono pega os dados da fatura para o Pix', Number(dados.valor_total) === 10.5 && dados.pix_id === null, dados);
+    await esperarErro('atendente não gera Pix', () => um(su, atend1, `select fatura_para_pix($1)`, [fat]), 'sem_permissao');
+    await esperarErro('outra revenda não vê a fatura', () => um(su, dono2, `select fatura_para_pix($1)`, [fat]), 'fatura_inexistente');
+    await esperarErro('anon não chama', () => como(su, null, `select fatura_para_pix($1)`, [fat], { role: 'anon' }), 'permission denied');
+    await esperarErro('o site não grava o Pix', () => um(su, dono1, `select _salvar_pix_fatura($1,'1','x','y',now())`, [fat]), 'permission denied');
+    await esperarErro('o site não confirma pagamento', () => um(su, dono1, `select _confirmar_pix_fatura($1,'1',10.5)`, [fat]), 'permission denied');
+    const sr = (sql, p) => como(su, null, sql, p, { role: 'service_role' }).then((x) => x[0]?.r);
+    await sr(`select _salvar_pix_fatura($1,'777','000201pix','QRBASE64', now() + interval '1 day') as r`, [fat]);
+    const salvo = await q1(`select pix_id, pix_copia_cola, pix_qr from faturas where id=$1`, [fat]);
+    esperar('a Edge Function guarda o Pix', salvo.pix_id === '777' && salvo.pix_copia_cola === '000201pix', salvo);
+    esperar('o financeiro mostra que o Pix está valendo', (await um(su, dono1, `select financeiro_revenda() as r`)).r.faturas.find((x) => x.id === fat)?.pix_ativo === true);
+    esperar('Pix de outra cobrança não paga a fatura', (await sr(`select _confirmar_pix_fatura($1,'999',10.5) as r`, [fat])).erro === 'pix_de_outra_cobranca');
+    esperar('valor menor não paga a fatura', (await sr(`select _confirmar_pix_fatura($1,'777',10) as r`, [fat])).erro === 'valor_menor');
+    const pago = await sr(`select _confirmar_pix_fatura($1,'777',10.5) as r`, [fat]);
+    const fp = await q1(`select status, cobranca_gateway_id g, paga_em from faturas where id=$1`, [fat]);
+    esperar('o Pix certo marca a fatura como paga', pago.ok && fp.status === 'paga' && fp.g === 'mercadopago:777' && fp.paga_em, { pago, fp });
+    esperar('aviso repetido não faz nada', (await sr(`select _confirmar_pix_fatura($1,'777',10.5) as r`, [fat])).ja_paga === true);
+    esperar('o dono é avisado do pagamento', (await q1(`select count(*)::int n from notificacoes where tipo='fatura_paga' and corpo like '%10,50%'`)).n >= 1);
+    await esperarErro('fatura paga não gera outro Pix', () => um(su, dono1, `select fatura_para_pix($1)`, [fat]), 'fatura_paga');
+    await su.query(`delete from faturas where id=$1`, [fat]);
+  }
+
+  {
     console.log('\n18b. Cadastro manual de revenda');
     const criar = (u, tel, o = {}) => um(su, u, `select admin_criar_revenda($1,$2,'Rua M, 10 - Centro','Betim',$3,$4,-44.19) as r`, [o.nome ?? 'Gás Manual', tel, o.regiao ?? 'BH', o.lat === undefined ? -19.96 : o.lat]).then((x) => x.r);
     const id = (await criar(admin, '(31) 96666-0001')).revenda_id;

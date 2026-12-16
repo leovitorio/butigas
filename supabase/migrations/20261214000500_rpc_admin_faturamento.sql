@@ -90,7 +90,8 @@ begin
     'chave_pix', cfg_txt('chave_pix'),
     'nome_recebedor_pix', cfg_txt('nome_recebedor_pix', 'Butigás'),
     'faturas', coalesce((select json_agg(f order by f.periodo_inicio desc) from (
-                  select id, periodo_inicio, periodo_fim, valor_total, vencimento, status, paga_em
+                  select id, periodo_inicio, periodo_fim, valor_total, vencimento, status, paga_em,
+                         pix_id is not null and pix_expira_em > now() as pix_ativo
                     from faturas where revenda_id = r.id order by periodo_inicio desc limit 26) f), '[]'::json)
   ) into v;
   return v;

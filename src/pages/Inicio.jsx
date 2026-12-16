@@ -110,7 +110,7 @@ export default function Inicio() {
 }
 
 function Duvida({ p, r, id }) {
-  const [aberta, setAberta] = useState(false);
+  const [aberta, setAberta] = useState(true); // já abertas: a resposta aparece sem precisar tocar
   return (
     <div className={`ini-duvida ${aberta ? 'aberta' : ''}`}>
       <h3><button type="button" aria-expanded={aberta} aria-controls={id} onClick={() => setAberta(!aberta)}>{p}<ChevronDown size={20} /></button></h3>
