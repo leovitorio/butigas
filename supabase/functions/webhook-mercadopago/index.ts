@@ -32,12 +32,21 @@ Deno.serve(async (req) => {
   const tipo = corpo.type || corpo.topic || busca.get('type') || busca.get('topic');
   const dataId = String(corpo.data?.id || busca.get('data.id') || busca.get('id') || '');
   if (tipo !== 'payment' || !/^\d+$/.test(dataId)) return ok({ ok: true, ignorado: true });
-  if (!(await assinaturaValida(req, dataId))) return ok({ ok: false, erro: 'assinatura_invalida' }, 401);
+  if (!(await assinaturaValida(req, dataId))) {
+    console.error('assinatura do aviso não confere: confira o MERCADOPAGO_WEBHOOK_SECRET');
+    return ok({ ok: false, erro: 'assinatura_invalida' }, 401);
+  }
 
   const token = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN');
   if (!token) return ok({ ok: false, erro: 'pix_nao_configurado' }, 500);
   const r = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) return ok({ ok: false, erro: 'pagamento_nao_encontrado' }, 502); // o Mercado Pago tenta de novo
+  if (!r.ok) {
+    console.error('consulta ao Mercado Pago', r.status, 'pagamento', dataId);
+    // Pagamento que não existe (como o da notificação simulada do painel) ou token recusado: não há o que fazer,
+    // responde 200 para o aviso não ficar voltando. Só falha temporária do Mercado Pago pede nova tentativa.
+    if (r.status >= 500) return ok({ ok: false, erro: 'mercadopago_fora' }, 502);
+    return ok({ ok: true, ignorado: true, motivo: r.status === 404 ? 'pagamento_nao_encontrado' : 'consulta_recusada' });
+  }
   const pag = await r.json();
   if (pag.status !== 'approved' || !pag.external_reference) return ok({ ok: true, status: pag.status });
 
