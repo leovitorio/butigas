@@ -1,7 +1,7 @@
 {
   "name": "Butigás",
   "short_name": "Butigás",
-  "description": "Pedidos de gás de cozinha para revendas parceiras.",
+  "description": "Peça gás de cozinha do depósito mais perto de você.",
   "lang": "pt-BR",
   "start_url": "empresa",
   "scope": "./",
