@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import Modal from './Modal.jsx';
+import PassosIphone from './PassosIphone.jsx';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../lib/instalar.js';
 
 // Botão do menu lateral para instalar o app (some quando já está aberto como app)
@@ -20,11 +21,7 @@ export default function InstalarMenu({ rotulo, nomeApp }) {
       <button type="button" className="menu-instalar" onClick={instalar}><Download size={20} /><span>{rotulo}</span></button>
       <Modal aberto={ajuda} onFechar={() => setAjuda(false)} titulo={`Instalar ${nomeApp}`}>
         {ehIphone() ? (
-          <ol className="passos-instalar">
-            <li>No Safari, toque em <strong>Compartilhar</strong> (o quadrado com a seta para cima).</li>
-            <li>Toque em <strong>Adicionar à Tela de Início</strong>.</li>
-            <li>Confirme em <strong>Adicionar</strong>. O ícone <strong>{nomeApp}</strong> aparece na tela inicial.</li>
-          </ol>
+          <PassosIphone comLogin />
         ) : (
           <ol className="passos-instalar">
             <li>No Chrome, toque no menu <strong>⋮</strong> (no canto de cima).</li>

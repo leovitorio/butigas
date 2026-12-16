@@ -10,6 +10,7 @@ import { mensagemErro } from '../../lib/erros.js';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../../lib/instalar.js';
 import { ativarPush, avisarPedidoNovo, pushPermitido, pushSuportado } from '../../lib/push.js';
 import { gravarLocal, lerLocal } from '../../lib/aparelho.js';
+import PassosIphone from '../../components/PassosIphone.jsx';
 
 const MOTIVO = {
   bloqueada_financeiro: 'Depósito bloqueado por pendência financeira.',
@@ -94,7 +95,7 @@ export default function Pedidos() {
           Instale o Butigás neste aparelho: as notificações chegam com o nome e a logo do Butigás, e o app abre com um toque.{' '}
           {podeInstalar()
             ? <button type="button" className="btn btn-peq" onClick={instalarApp}>Instalar app</button>
-            : <strong>No iPhone: toque em Compartilhar e em “Adicionar à Tela de Início”.</strong>}
+            : <PassosIphone comLogin />}
         </Aviso>
       )}
       {erro && <Erro erro={erro} onTentar={carregar} />}

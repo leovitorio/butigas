@@ -11,6 +11,7 @@ import LogoAnimado from './LogoAnimado.jsx';
 import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.js';
 import { excluirMeusDados } from '../lib/meusDados.js';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../lib/instalar.js';
+import PassosIphone from './PassosIphone.jsx';
 import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
@@ -299,11 +300,7 @@ function InstalarApp({ onMudou }) {
   if (!podeInstalar() && ehIphone()) {
     return (
       <div className="assistente-caixa">
-        <ol className="assistente-passos">
-          <li>Toque no botão <strong>Compartilhar</strong> do Safari (o quadrado com a seta para cima).</li>
-          <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
-          <li>Toque em <strong>Adicionar</strong>. Pronto!</li>
-        </ol>
+        <PassosIphone className="assistente-passos" />
       </div>
     );
   }

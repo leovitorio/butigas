@@ -7,7 +7,8 @@ window.addEventListener('appinstalled', () => { aviso = null; ouvintes.forEach((
 
 export const jaInstalado = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
 export const podeInstalar = () => Boolean(aviso);
-export const ehIphone = () => /iPhone|iPad|iPod/i.test(navigator.userAgent);
+export const ehIphone = () => /iPhone|iPad|iPod/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPad com iPadOS se apresenta como Mac
 export function aoMudarInstalacao(f) { ouvintes.add(f); return () => ouvintes.delete(f); }
 
 export async function instalarApp() {
