@@ -12,10 +12,25 @@ function telefoneInternacional(t) {
   return d.startsWith('55') && d.length >= 12 ? d : `55${d}`;
 }
 
-// Mensagem com o código de validação (gerado no banco, vale até pedirem outro)
-export const mensagemCodigo = (nome, telefone, codigo) => `Código de validação de ${nome} no Butigás: *${codigo}*\n\n`
-  + `Acesse ${SITE}/empresa/login?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')} e digite o código.\n`
-  + 'Guarde este código: ele vale para entrar até você pedir outro. Não compartilhe com ninguém.';
+// Mensagem com o código de acesso do depósito (gerado no banco, vale até pedirem outro).
+// Sem emojis (alguns WhatsApp quebram); negrito e itálico funcionam em todos.
+// O link fica por último e sozinho na linha: o WhatsApp mostra a prévia com a logo do Butigás.
+export const mensagemCodigo = (nome, telefone, codigo) => [
+  '*Butigás · Código de acesso*',
+  '',
+  nome ? `Olá, *${nome}*!` : 'Olá!',
+  'Seu código para entrar no painel do depósito é:',
+  '',
+  `*${codigo}*`,
+  '',
+  '*Como entrar:*',
+  '1. Toque no link abaixo',
+  '2. Digite o código e toque em *Entrar*',
+  '',
+  '_O código vale até você pedir outro. Não compartilhe com ninguém._',
+  '',
+  `${SITE}/empresa/login?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
+].join('\n');
 
 // Abre o WhatsApp com uma mensagem que depende do banco. A aba abre já no clique:
 // depois da resposta, o navegador a bloquearia como pop-up.

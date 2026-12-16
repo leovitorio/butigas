@@ -20,6 +20,7 @@ export default function Otp() {
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState(null);
   const [verEnviados, setVerEnviados] = useState(false);
+  const [nomes, setNomes] = useState({}); // telefone -> nome do depósito, para a mensagem
 
   async function carregar() {
     try {
@@ -29,7 +30,15 @@ export default function Otp() {
         .order('criado_em', { ascending: false }).limit(100);
       if (error) throw error;
       setLista(data); setErro(null);
+      buscarNomes(data);
     } catch (e) { setErro(e); }
+  }
+
+  async function buscarNomes(itens) {
+    const tels = [...new Set((itens || []).filter(deEmpresa).map((o) => o.telefone))];
+    if (!tels.length) return;
+    const { data } = await sb.from('revenda_membros').select('telefone, revendas(nome)').in('telefone', tels);
+    if (data) setNomes((n) => ({ ...n, ...Object.fromEntries(data.map((m) => [m.telefone, m.revendas?.nome])) }));
   }
 
   useEffect(() => {
@@ -39,6 +48,7 @@ export default function Otp() {
         // Código novo de empresa substitui o anterior do mesmo número
         const trocado = (o) => deEmpresa(p.new) && deEmpresa(o) && o.telefone === p.new.telefone;
         setLista((l) => [p.new, ...(l || []).filter((o) => !trocado(o))]);
+        buscarNomes([p.new]);
         try { navigator.vibrate?.(200); } catch { /* */ }
       })
       .subscribe();
@@ -100,7 +110,7 @@ export default function Otp() {
             <div className="linha">
               {/* Abrir o WhatsApp com a mensagem pronta já conta como enviado */}
               <a className="btn btn-ok" target="_blank" rel="noreferrer" onClick={() => { if (!o.enviado_em) marcar(o).catch(() => {}); }}
-                href={urlWhatsApp(o.telefone, o.tipo === 'empresa' ? mensagemCodigo('seu depósito', o.telefone, o.codigo) : mensagem(o.codigo))}>{o.enviado_em ? 'Enviar de novo' : 'Enviar no WhatsApp'}</a>
+                href={urlWhatsApp(o.telefone, o.tipo === 'empresa' ? mensagemCodigo(nomes[o.telefone] || null, o.telefone, o.codigo) : mensagem(o.codigo))}>{o.enviado_em ? 'Enviar de novo' : 'Enviar no WhatsApp'}</a>
             </div>
           </div>
         );

@@ -110,6 +110,12 @@ function publicarSite(titulo) {
   const falhou = (r) => terminar(`O código foi publicado, mas o site não.\n${r.erro.split('\n').slice(-3).join('\n')}`, false);
   // O GitHub Pages abre o 404.html nos endereços internos (/pedir, /t/CODIGO): é o próprio app
   fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, '404.html'));
+  // As páginas que vão em links (mensagens do WhatsApp, convites) ganham uma cópia própria:
+  // respondem 200, e o WhatsApp monta a prévia com a logo
+  for (const rota of ['empresa/login', 'empresa/cadastro', 'pedir', 'meus-pedidos', 'privacidade', 'termos', 'termos-revendas']) {
+    fs.mkdirSync(path.join(pastaSite, rota), { recursive: true });
+    fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, rota, 'index.html'));
+  }
   fs.writeFileSync(path.join(pastaSite, '.nojekyll'), '');
   fs.rmSync(path.join(pastaSite, '_redirects'), { force: true });
   // O GitHub Pages lê o domínio próprio deste arquivo
