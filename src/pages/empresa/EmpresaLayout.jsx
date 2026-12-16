@@ -89,7 +89,7 @@ export default function EmpresaLayout() {
         {perfil.revenda.bloqueada_financeiro && (
           <div className="aviso aviso-erro">
             Depósito bloqueado por pendência financeira: você não recebe pedidos novos, mas pode concluir as entregas aceitas.
-            {dono ? ' Veja o Financeiro para pagar.' : ' Avise o dono da revenda.'}
+            {dono ? ' Veja o Financeiro para pagar.' : ' Avise o dono do depósito.'}
           </div>
         )}
         <Outlet context={{ sb, perfil, recarregarPerfil }} />

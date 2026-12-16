@@ -50,9 +50,9 @@ export default function Entrega() {
   let conteudo;
   if (erro && d === undefined) conteudo = <Erro erro={erro} onTentar={carregar} />;
   else if (d === undefined) conteudo = <Carregando />;
-  else if (d === null) conteudo = <Vazio icone={SearchX} titulo="Este link não vale mais">Peça um novo link à revenda.</Vazio>;
+  else if (d === null) conteudo = <Vazio icone={SearchX} titulo="Este link não vale mais">Peça um novo link ao depósito.</Vazio>;
   else if (d.status === 'entregue') conteudo = <div className="cartao"><Vazio icone={CircleCheck} titulo="Entrega confirmada">Obrigado! Pode fechar esta página.</Vazio></div>;
-  else if (!aberta) conteudo = <div className="cartao"><Vazio icone={Ban} titulo="Entrega cancelada">Não precisa mais entregar. Na dúvida, fale com a revenda.</Vazio></div>;
+  else if (!aberta) conteudo = <div className="cartao"><Vazio icone={Ban} titulo="Entrega cancelada">Não precisa mais entregar. Na dúvida, fale com o depósito.</Vazio></div>;
   else {
     const faltam = (new Date(d.prazo_em).getTime() - agora) / 1000;
     const etapa = d.status === 'oferta_escolhida' ? 1 : chegou ? 3 : 2;

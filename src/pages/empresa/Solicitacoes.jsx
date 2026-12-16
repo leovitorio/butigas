@@ -22,11 +22,16 @@ const SITUACAO = {
   expirada: ['Expirou', ''],
   cancelada: ['Cancelada', 'selo-erro'],
 };
+const situacao = (...s) => (x) => s.includes(x.situacao);
+// Funil: Ofertas (dá para ofertar agora) → Ofertadas (você mandou oferta) → Aceitas (o cliente escolheu você)
 const FILTROS = [
   ['todas', 'Todas', null],
-  ['andamento', 'Em andamento', ['aberta', 'busca_perto', 'aguardando_cliente', 'encerrada', 'em_entrega']],
-  ['minhas', 'Entregues por você', ['entregue']],
-  ['perdidas', 'Não atendidas por você', ['nao_escolhida', 'outra', 'expirada', 'cancelada']],
+  ['ofertas', 'Ofertas', situacao('aberta')],
+  ['ofertadas', 'Ofertadas', (x) => x.minha_oferta_valor != null],
+  ['aceitas', 'Aceitas', situacao('em_entrega', 'entregue')],
+  ['andamento', 'Em andamento', situacao('aberta', 'busca_perto', 'aguardando_cliente', 'encerrada', 'em_entrega')],
+  ['minhas', 'Entregues por você', situacao('entregue')],
+  ['perdidas', 'Não atendidas por você', situacao('nao_escolhida', 'outra', 'expirada', 'cancelada')],
 ];
 const PERIODOS = [[1, 'Hoje'], [7, '7 dias'], [30, '30 dias']];
 const km = (n) => `${String(Number(n)).replace('.', ',')} km`;
@@ -81,7 +86,7 @@ export default function Solicitacoes() {
 
   const maximo = Number(dados.raio_maximo);
   const noRaio = dados.itens.filter((s) => s.participei || Number(s.distancia_km) <= raio);
-  const grupo = (g) => (g ? noRaio.filter((s) => g.includes(s.situacao)) : noRaio);
+  const grupo = (g) => (g ? noRaio.filter(g) : noRaio);
   const lista = grupo(FILTROS.find(([k]) => k === filtro)[2]);
   const mudou = raio !== salvo;
 
@@ -97,7 +102,7 @@ export default function Solicitacoes() {
       <section className="cartao raio-cartao mb" aria-label="Raio de entrega">
         <div className="linha-entre">
           <div className="linha raio-titulo"><span className="atendimento-ic"><MapPin size={22} /></span>
-            <div><strong>Raio de entrega</strong><br /><span className="suave">Você recebe os pedidos feitos até esta distância da revenda.</span></div>
+            <div><strong>Raio de entrega</strong><br /><span className="suave">Você recebe os pedidos feitos até esta distância do depósito.</span></div>
           </div>
           <span className="raio-valor">{km(raio)}</span>
         </div>

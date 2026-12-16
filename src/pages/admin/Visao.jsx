@@ -14,7 +14,7 @@ const ROTULO = { aguardando_ofertas: 'Aguardando ofertas', oferta_escolhida: 'Of
 const ACOES = {
   liberar_codigo: { titulo: 'Liberar novas tentativas de código?', texto: 'Zera as tentativas e o entregador poderá digitar o código de novo.' },
   confirmar_entrega: { titulo: 'Confirmar a entrega manualmente?', texto: 'Use só depois de confirmar com o cliente. Gera a comissão normalmente.' },
-  cancelar: { titulo: 'Cancelar este pedido?', texto: 'O pedido será cancelado pelo admin e sai das pendências da revenda.' },
+  cancelar: { titulo: 'Cancelar este pedido?', texto: 'O pedido será cancelado pelo admin e sai das pendências do depósito.' },
 };
 
 export default function Visao() {
