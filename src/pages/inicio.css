@@ -112,6 +112,5 @@
 }
 
 /* Compartilhar o app no WhatsApp */
-.compartilhar-app { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0 0.85rem 0 0.7rem; border-radius: 99px; font-weight: 700; font-size: 0.9rem; text-decoration: none; color: #fff; background: #1f9d55; transition: background var(--transicao), transform var(--transicao); }
+.compartilhar-app { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: #1f9d55; transition: background var(--transicao), transform var(--transicao); }
 .compartilhar-app:hover { color: #fff; background: #17834a; transform: translateY(-1px); }
-@media (max-width: 719px) { .compartilhar-app { width: 40px; padding: 0; justify-content: center; } .compartilhar-texto { display: none; } }
