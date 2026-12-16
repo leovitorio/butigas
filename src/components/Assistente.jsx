@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, MessageCircle, RotateCcw, Search, Send, X } from 'lucide-react';
+import { ArrowRight, MessageCircle, RotateCcw, Search, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
 import PedidosAnteriores from './PedidosAnteriores.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { mascaraTelefone, soDigitos } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
-import { acharCidade } from '../lib/endereco.js';
 import LogoAnimado from './LogoAnimado.jsx';
 import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.js';
-import { Concordancia } from './RodapeLegal.jsx';
 import { excluirMeusDados } from '../lib/meusDados.js';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../lib/instalar.js';
 import './assistente.css';
@@ -24,7 +22,7 @@ const ASSUNTOS = {
   instalar: { pergunta: 'Instalar o app', resposta: 'Ótima ideia! Com o Butigás na tela de início, você pede gás com um toque, sem procurar o site, e os avisos do pedido chegam com o nome e a logo do Butigás.', acao: 'instalar', mais: ['pedir', 'acompanhar'] },
   excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, ele fica guardado até a entrega terminar.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
   verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
-  cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome do depósito, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
+  cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. É só preencher o nome, o WhatsApp e o endereço do depósito. O código de acesso chega no seu WhatsApp e, quando você entra com ele, o depósito já fica ativo.', ir: ['/empresa/cadastro', 'Cadastrar meu depósito'], mais: ['verificar', 'entrar'] },
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
   qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios.', mais: ['pedir', 'pagar'] },
   pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para o depósito, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
@@ -192,7 +190,6 @@ export default function Assistente() {
                     {ultima && a.acao === 'anteriores' && <PedidosAnteriores onFala={perguntar} onRolar={rolar} />}
                     {ultima && a.acao === 'excluir' && <ExcluirDados onMudou={rolar} />}
                     {ultima && a.acao === 'instalar' && <InstalarApp onMudou={rolar} />}
-                    {ultima && a.acao === 'cadastrar' && <Cadastrar onMudou={rolar} />}
                     {a.ir && <Link to={a.ir[0]} className="btn btn-peq">{a.ir[1]}<ArrowRight size={17} /></Link>}
                   </>
                 )}
@@ -258,45 +255,6 @@ function Verificar({ onMudou, onCadastrar }) {
         <p className="assistente-aviso">Ainda não encontrei um depósito com esse número, mas dá para resolver agora mesmo!
           <button type="button" className="btn btn-peq mt" onClick={onCadastrar}>Quero cadastrar<ArrowRight size={17} /></button></p>
       )}
-    </form>
-  );
-}
-
-function Cadastrar({ onMudou }) {
-  const [nome, setNome] = useState('');
-  const [cidade, setCidade] = useState('');
-  const [tel, setTel] = useState('');
-  const [res, setRes] = useState(null);
-  const [ocupado, setOcupado] = useState(false);
-  useCarregandoNoAssistente(ocupado, 'Enviando o seu pedido de cadastro…');
-  async function enviar(e) {
-    e.preventDefault();
-    const falta = !nome.trim() ? 'Por favor, me conta o nome do depósito.' : !cidade.trim() ? 'Em qual cidade fica o depósito?' : !telefoneOk(tel) ? 'Por favor, me passe o WhatsApp com DDD.' : null;
-    if (falta) { setRes({ erro: falta }); onMudou(); return; }
-    setOcupado(true);
-    try {
-      const r = await rpc(supabase('cliente'), 'solicitar_cadastro_revenda', { p_nome: nome.trim(), p_telefone: soDigitos(tel), p_cidade: cidade.trim() });
-      setRes(r.ja_cadastrada ? { ja: true } : { ok: true, fora: !acharCidade(cidade) });
-    } catch (err) { setRes({ erro: erroAmigavel(err) }); } finally { setOcupado(false); onMudou(); }
-  }
-  if (res?.ok || res?.ja) {
-    return (
-      <p className="assistente-aviso ok" role="status">
-        {res.ja ? 'Que ótimo, esse número já é de um depósito do Butigás! É só entrar com ele.'
-          : `Prontinho, muito obrigado! Recebemos o pedido de ${nome.trim()}. Nossa equipe vai fazer o cadastro e mandar o código de acesso no WhatsApp ${tel}. Seja muito bem-vindo!`}
-        {res.fora && ' Por enquanto atendemos BH e Itabira, mas vamos te avisar com carinho quando chegarmos à sua cidade.'}
-        {res.ja && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como depósito<ArrowRight size={17} /></Link>}
-      </p>
-    );
-  }
-  return (
-    <form noValidate className="assistente-caixa" onSubmit={enviar}>
-      <label className="assistente-campo"><span>Nome do depósito</span><input value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></label>
-      <label className="assistente-campo"><span>Cidade</span><input value={cidade} maxLength={80} placeholder="Ex.: Belo Horizonte" onChange={(e) => setCidade(e.target.value)} /></label>
-      <CampoWhats valor={tel} onMudar={setTel} />
-      <button className="btn btn-bloco" disabled={ocupado}><Send size={18} />{ocupado ? 'Enviando…' : 'Pedir cadastro'}</button>
-      <Concordancia acao="pedir o cadastro" revenda />
-      {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
     </form>
   );
 }

@@ -1277,6 +1277,56 @@ async function main() {
   }
 
   {
+    console.log('\n18g. O dono cadastra o próprio depósito');
+    const cad = async (tel, nome = 'Gás do Dono') => (await como(su, null,
+      `select cadastrar_deposito($1,$2,'Rua D, 5 - Centro','Itabira','Itabira',-19.62,-43.22) as r`, [nome, tel], { role: 'anon' }))[0].r;
+    const r1 = await cad('(31) 97777-0001');
+    const rv = await q1(`select r.*, m.user_id, m.papel from revendas r join revenda_membros m on m.revenda_id = r.id where m.telefone = '5531977770001'`);
+    esperar('cadastro sem login cria o depósito aguardando validação, sem pedidos', r1.ok && !r1.ja_cadastrada && rv.aguardando_validacao && !rv.ativa && rv.papel === 'dono', rv);
+    const otp = await q1(`select codigo from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' order by criado_em desc limit 1`);
+    esperar('o código de acesso vai para a lista de códigos a enviar', /^[0-9]{6}$/.test(otp?.codigo || ''), otp);
+    esperar('o admin é avisado do depósito novo', (await q1(`select count(*)::int n from notificacoes where tipo='cadastro_revenda' and titulo like 'Depósito novo%' and corpo like '%Gás do Dono%'`)).n >= 1);
+    esperar('enquanto não valida, o dono não usa o painel', (await um(su, rv.user_id, 'select meu_perfil_empresa() as r')).r === null);
+    const r2 = await cad('31977770001', 'Gás do Dono Certo');
+    esperar('cadastrar de novo antes de validar só corrige os dados', !r2.ja_cadastrada && (await q1(`select count(*)::int n, max(nome) nome from revendas where telefone_principal = '5531977770001'`)).nome === 'Gás do Dono Certo');
+    await esperarErro('sem posição no mapa não cadastra', () => como(su, null, `select cadastrar_deposito('X','31977770002','Rua','Itabira','Itabira',null,null)`, [], { role: 'anon' }), 'localizacao_obrigatoria');
+    await esperarErro('cidade fora da região não cadastra', () => como(su, null, `select cadastrar_deposito('X','31977770002','Rua','Recife','PE',-8.0,-34.9)`, [], { role: 'anon' }), 'dados_invalidos');
+    esperar('número de depósito já ativo só é mandado entrar', (await cad('5531900000001')).ja_cadastrada === true);
+    await su.query(`select pedir_codigo_empresa('31977770001')`);
+    const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531977770001'`)).codigo;
+    esperar('o dono pode pedir outro código antes de validar', (await q1(`select count(*)::int n from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' and codigo = $1`, [cod])).n === 1);
+    const ent = (await como(su, null, `select entrar_com_codigo('31977770001', $1) as r`, [cod], { role: 'anon' }))[0].r;
+    const depois = await q1(`select ativa, aguardando_validacao from revendas where id = $1`, [rv.id]);
+    esperar('entrar com o código valida e ativa o depósito', ent.ok && depois.ativa && !depois.aguardando_validacao, depois);
+    const perfil = (await um(su, rv.user_id, 'select meu_perfil_empresa() as r')).r;
+    esperar('o painel mostra os dados do depósito', perfil?.revenda?.nome === 'Gás do Dono Certo' && perfil.revenda.telefone_principal === '5531977770001', perfil?.revenda);
+
+    await um(su, rv.user_id, `select definir_dados_revenda('Gás do Dono Novo', '(31) 3333-4444')`);
+    esperar('o dono muda nome e WhatsApp do depósito', (await q1(`select nome, telefone_principal t from revendas where id = $1`, [rv.id])).nome === 'Gás do Dono Novo');
+    await esperarErro('nome vazio é recusado', () => um(su, rv.user_id, `select definir_dados_revenda(' ', null)`), 'dados_invalidos');
+    await esperarErro('atendente não muda os dados', () => um(su, atend1, `select definir_dados_revenda('X', null)`), 'sem_permissao');
+    await esperarErro('atendente não exclui o depósito', () => um(su, atend1, `select excluir_meu_deposito()`), 'sem_permissao');
+
+    await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento) values ($1, '2026-01-05', '2026-01-11', 5, '2026-01-14')`, [rv.id]);
+    await esperarErro('com fatura a pagar não exclui', () => um(su, rv.user_id, 'select excluir_meu_deposito()'), 'deposito_com_pendencia');
+    await su.query(`delete from faturas where revenda_id = $1`, [rv.id]);
+    const ex = (await um(su, rv.user_id, 'select excluir_meu_deposito() as r')).r;
+    esperar('sem histórico, excluir apaga o depósito e o acesso', ex.ok && !ex.historico && !(await q1(`select 1 x from revendas where id = $1`, [rv.id])) && !(await q1(`select 1 x from revenda_membros where telefone = '5531977770001'`)));
+
+    const r3 = await cad('31974441234', 'Gás Com Histórico');
+    const rv3 = await q1(`select r.id, m.user_id from revendas r join revenda_membros m on m.revenda_id = r.id where m.telefone = '5531974441234'`);
+    await su.query(`update revendas set ativa = true, aguardando_validacao = false where id = $1`, [rv3.id]);
+    await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento, status, paga_em) values ($1, '2026-01-05', '2026-01-11', 5, '2026-01-14', 'paga', now())`, [rv3.id]);
+    const ex3 = (await um(su, rv3.user_id, 'select excluir_meu_deposito() as r')).r;
+    const fica = await q1(`select ativa, excluida_em is not null x, (select count(*)::int from faturas where revenda_id = $1) f, (select count(*)::int from revenda_membros where revenda_id = $1) m from revendas where id = $1`, [rv3.id]);
+    esperar('com histórico, o depósito é desativado, ninguém entra e as faturas ficam', r3.ok && ex3.historico && !fica.ativa && fica.x && fica.f === 1 && fica.m === 0, fica);
+    esperar('depois de excluir, o painel fecha para o dono', (await um(su, rv3.user_id, 'select meu_perfil_empresa() as r')).r === null);
+    await su.query(`delete from faturas where revenda_id = $1`, [rv3.id]); await su.query(`delete from revendas where id = $1`, [rv3.id]);
+    await su.query(`delete from notificacoes where tipo = 'cadastro_revenda'`);
+    await su.query(`delete from otp_pendentes where telefone like '553197777%'`);
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);

@@ -20,6 +20,8 @@ const EmpresaHorarios = lazy(() => import('./pages/empresa/Horarios.jsx'));
 const EmpresaDesempenho = lazy(() => import('./pages/empresa/Desempenho.jsx'));
 const EmpresaMembros = lazy(() => import('./pages/empresa/Membros.jsx'));
 const EmpresaFinanceiro = lazy(() => import('./pages/empresa/Financeiro.jsx'));
+const EmpresaCadastro = lazy(() => import('./pages/empresa/Cadastro.jsx'));
+const EmpresaDados = lazy(() => import('./pages/empresa/Dados.jsx'));
 
 const Legal = lazy(() => import('./pages/Legal.jsx'));
 const AdminLogin = lazy(() => import('./pages/admin/Login.jsx'));
@@ -54,6 +56,7 @@ export default function App() {
         <Route path="/termos-revendas" element={<Legal />} />
 
         <Route path="/empresa/login" element={<EmpresaLogin />} />
+        <Route path="/empresa/cadastro" element={<EmpresaCadastro />} />
         <Route path="/empresa" element={<EmpresaLayout />}>
           <Route path="solicitacoes" element={<EmpresaSolicitacoes />} />
           <Route index element={<EmpresaPedidos />} />
@@ -64,6 +67,7 @@ export default function App() {
           <Route path="desempenho" element={<EmpresaDesempenho />} />
           <Route path="membros" element={<EmpresaMembros />} />
           <Route path="financeiro" element={<EmpresaFinanceiro />} />
+          <Route path="dados" element={<EmpresaDados />} />
         </Route>
 
         <Route path="/admin/login" element={<AdminLogin />} />

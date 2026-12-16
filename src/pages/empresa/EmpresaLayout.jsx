@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarClock, ClipboardList, Cylinder, Flame, Truck, ChartColumn, Users, Wallet } from 'lucide-react';
+import { CalendarClock, ClipboardList, Cylinder, Flame, Store, Truck, ChartColumn, Users, Wallet } from 'lucide-react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
@@ -13,7 +13,7 @@ import ConfirmarCadastro from './ConfirmarCadastro.jsx';
 import './empresa.css';
 
 const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
-const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro'];
+const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro', '/empresa/dados'];
 
 export default function EmpresaLayout() {
   const sb = supabase('empresa');
@@ -87,6 +87,7 @@ export default function EmpresaLayout() {
         dono && { para: '/empresa/desempenho', Icone: ChartColumn, nome: 'Desempenho' },
         dono && { para: '/empresa/membros', Icone: Users, nome: 'Membros' },
         dono && { para: '/empresa/financeiro', Icone: Wallet, nome: 'Financeiro' },
+        dono && { para: '/empresa/dados', Icone: Store, nome: 'Dados do depósito' },
       ]}>
         {perfil.revenda.bloqueada_financeiro && (
           <div className="aviso aviso-erro">

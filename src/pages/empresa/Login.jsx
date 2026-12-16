@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LogIn, MessageCircle } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { LogIn, MessageCircle, Store } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Marca from '../../components/Marca.jsx';
 import { Aviso, Erro } from '../../components/Estados.jsx';
 import { CampoCodigo, CampoTelefone } from '../../components/Campos.jsx';
@@ -77,7 +77,11 @@ export default function EmpresaLogin() {
           <h2>Ainda não tem o código?</h2>
           <p>Peça aqui para <strong>confirmar sua empresa</strong> no primeiro acesso ou para <strong>receber um novo</strong>. Ao entrar com o código, sua empresa já fica confirmada. O último código vale até você pedir outro.</p>
           <button type="button" className="btn btn-sec btn-bloco" disabled={Boolean(ocupado)} onClick={pedir}><MessageCircle />{ocupado === 'pedir' ? 'Pedindo…' : 'Receber código'}</button>
-          <p className="suave mt">Ainda não é parceiro? Fale com a equipe do Butigás para cadastrar seu depósito.</p>
+        </div>
+        <div className="cartao login-cadastro">
+          <h2>Ainda não está no Butigás?</h2>
+          <p>Cadastre seu depósito em poucos minutos: nome, WhatsApp e endereço. O código de acesso chega no seu WhatsApp e, ao entrar com ele, o depósito é ativado.</p>
+          <Link to="/empresa/cadastro" className="btn btn-bloco"><Store />Cadastrar meu depósito</Link>
         </div>
       </div>
     </div>

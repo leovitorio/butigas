@@ -84,3 +84,14 @@
   .solicitacao-local { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; }
   .solicitacao-acao { justify-self: start; }
 }
+
+/* Cadastrar meu depósito e Dados do depósito */
+.cadastro-deposito { width: 100%; }
+.cadastro-deposito h1 { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.ic-titulo { color: var(--azul, #104fa2); flex: none; }
+.cadastro-feito { width: 100%; text-align: center; }
+.cadastro-feito-ic { color: #1f9d55; margin-bottom: 0.25rem; }
+.cadastro-feito .btn { margin-top: 0.75rem; }
+.cartao-perigo { background: #fff8f8; border-color: #f3d4d4; }
+.cartao-perigo h2 { color: #b52a2a; }
+.login-cadastro { display: flex; flex-direction: column; gap: 0.5rem; }
