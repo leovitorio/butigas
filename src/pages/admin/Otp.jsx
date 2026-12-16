@@ -62,8 +62,8 @@ export default function Otp() {
     <div>
       <div className="cabecalho-pagina"><h1>Códigos OTP para enviar</h1></div>
       <p className="suave">
-        Fase 1 (envio manual): cada código aparece aqui na hora. Toque em “Abrir WhatsApp”, envie a mensagem pronta
-        e marque como enviado. Os códigos de cliente valem {VALIDADE_MIN} minutos e os de empresa, até a empresa pedir outro.
+        Cada código aparece aqui na hora. Toque em “Enviar no WhatsApp”: a mensagem já vai pronta e o código fica marcado
+        como enviado. Os códigos de cliente valem {VALIDADE_MIN} minutos e os de empresa, até a empresa pedir outro.
         Quando um número não pode receber código, o motivo aparece aqui.
       </p>
       <label className="linha mb" style={{ gap: '0.4rem' }}>
@@ -98,9 +98,9 @@ export default function Otp() {
               </small>
             </div>
             <div className="linha">
-              <a className="btn btn-ok" target="_blank" rel="noreferrer"
-                href={urlWhatsApp(o.telefone, o.tipo === 'empresa' ? mensagemCodigo('seu depósito', o.telefone, o.codigo) : mensagem(o.codigo))}>Abrir WhatsApp</a>
-              {!o.enviado_em && <button type="button" className="btn btn-sec" onClick={() => marcar(o)}>Marcar enviado</button>}
+              {/* Abrir o WhatsApp com a mensagem pronta já conta como enviado */}
+              <a className="btn btn-ok" target="_blank" rel="noreferrer" onClick={() => { if (!o.enviado_em) marcar(o).catch(() => {}); }}
+                href={urlWhatsApp(o.telefone, o.tipo === 'empresa' ? mensagemCodigo('seu depósito', o.telefone, o.codigo) : mensagem(o.codigo))}>{o.enviado_em ? 'Enviar de novo' : 'Enviar no WhatsApp'}</a>
             </div>
           </div>
         );
