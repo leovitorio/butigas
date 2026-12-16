@@ -1287,6 +1287,8 @@ async function main() {
     esperar('cadastro sem login cria o depósito aguardando validação, sem pedidos', r1.ok && !r1.ja_cadastrada && rv.aguardando_validacao && !rv.ativa && rv.papel === 'dono', rv);
     const otp = await q1(`select codigo from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' order by criado_em desc limit 1`);
     esperar('o código de acesso vai para a lista de códigos a enviar', /^[0-9]{6}$/.test(otp?.codigo || ''), otp);
+    const avOtp = await q1(`select titulo, corpo, link from notificacoes where tipo = 'otp' and titulo like 'Código pedido:%' order by criado_em desc limit 1`);
+    esperar('o aviso do código diz qual depósito pediu e leva para Códigos', avOtp?.titulo === 'Código pedido: Gás do Dono (cadastro novo)' && avOtp.link === '/admin/otp' && !avOtp.corpo.includes(otp.codigo), avOtp);
     esperar('o admin é avisado do depósito novo', (await q1(`select count(*)::int n from notificacoes where tipo='cadastro_revenda' and titulo like 'Depósito novo%' and corpo like '%Gás do Dono%'`)).n >= 1);
     esperar('enquanto não valida, o dono não usa o painel', (await um(su, rv.user_id, 'select meu_perfil_empresa() as r')).r === null);
     const r2 = await cad('31977770001', 'Gás do Dono Certo');
@@ -1296,6 +1298,12 @@ async function main() {
     esperar('número de depósito já ativo só é mandado entrar', (await cad('5531900000001')).ja_cadastrada === true);
     await su.query(`select pedir_codigo_empresa('31977770001')`);
     const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531977770001'`)).codigo;
+    const nOtp0 = (await q1(`select count(*)::int n from notificacoes where tipo = 'otp'`)).n;
+    await su.query(`update otp_pendentes set criado_em = now() - interval '1 minute', enviado_em = null where telefone = '5531977770001' and tipo = 'empresa'`);
+    esperar('pedir de novo (mesma linha da lista) avisa o admin de novo', (await q1(`select count(*)::int n from notificacoes where tipo = 'otp'`)).n > nOtp0);
+    await su.query(`update otp_pendentes set enviado_em = now() where telefone = '5531977770001'`);
+    const nOtp1 = (await q1(`select count(*)::int n from notificacoes where tipo = 'otp'`)).n;
+    esperar('marcar como enviado não gera aviso', (await q1(`select count(*)::int n from notificacoes where tipo = 'otp'`)).n === nOtp1);
     esperar('o dono pode pedir outro código antes de validar', (await q1(`select count(*)::int n from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' and codigo = $1`, [cod])).n === 1);
     const ent = (await como(su, null, `select entrar_com_codigo('31977770001', $1) as r`, [cod], { role: 'anon' }))[0].r;
     const depois = await q1(`select ativa, aguardando_validacao from revendas where id = $1`, [rv.id]);
