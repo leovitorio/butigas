@@ -127,24 +127,46 @@ export default function CenaPedido() {
             <path d="M2 70q4 4 10 1l1-8q-6-2-11 1z" fill="#c98b62" />
           </g>
           {/* botijão recebido */}
-          <use href="#cp-gas" x="24" y="112" width="40" height="48" className="cp-recebido" />
+          <use href="#cp-gas" x="22" y="110" width="46" height="55" className="cp-recebido" />
         </g>
 
-        {/* motoboy */}
+        {/* motoboy: moto de ~1,8 m e piloto na mesma escala da pessoa (sentado, ~1,40 m do chão ao capacete) */}
         <g className="cp-moto-trilha">
-          <g className="cp-moto" transform="translate(140 432) scale(1.12)">
-            <ellipse cx="0" cy="2" rx="48" ry="5" fill="#04142f" opacity=".3" />
-            <g transform="translate(-30 -16)"><g className="cp-roda"><circle r="16" fill="#142033" /><circle r="8" fill="#9aa6b5" /><path d="M-8 0h16M0 -8v16" stroke="#142033" strokeWidth="2" /></g></g>
-            <g transform="translate(32 -16)"><g className="cp-roda"><circle r="16" fill="#142033" /><circle r="8" fill="#9aa6b5" /><path d="M-8 0h16M0 -8v16" stroke="#142033" strokeWidth="2" /></g></g>
+          <g className="cp-moto" transform="translate(140 432) scale(1.3)">
+            <ellipse cx="0" cy="2" rx="48" ry="4.5" fill="#04142f" opacity=".3" />
+            <g transform="translate(-30 -16)"><g className="cp-roda"><circle r="16" fill="#142033" /><circle r="10.5" fill="#2b3647" /><circle r="6" fill="#9aa6b5" /><path d="M-10 0h20M0 -10v20" stroke="#142033" strokeWidth="2" /></g></g>
+            <g transform="translate(32 -16)"><g className="cp-roda"><circle r="16" fill="#142033" /><circle r="10.5" fill="#2b3647" /><circle r="6" fill="#9aa6b5" /><path d="M-10 0h20M0 -10v20" stroke="#142033" strokeWidth="2" /></g></g>
+            <path d="M-30 -16l14-14M32 -16l-8-30" stroke="#5b6576" strokeWidth="3" strokeLinecap="round" />
             <path d="M-36 -30h40l14-14h10l8 28h-14l-6-8h-40z" fill="#d63939" />
-            <path d="M18 -44l10-14" stroke="#142033" strokeWidth="4" strokeLinecap="round" />
-            <path d="M-48 -36h22v8h-22z" fill="#142033" />
-            <use href="#cp-gas" x="-56" y="-74" width="30" height="38" className="cp-carga" />
-            {/* piloto */}
-            <path d="M-14 -34l6-30q2-8 10-8h6q8 1 8 9l-2 14 14 6-4 8-20-6z" fill="#104fa2" />
-            <path d="M-12 -34h22l4 18h-10l-4-10h-12z" fill="#1d2433" />
-            <circle cx="6" cy="-84" r="13" fill="#fff" /><path d="M6 -84h13a13 13 0 0 1-3 9h-10z" fill="#142033" opacity=".85" />
-            <path d="M-6 -88q12-12 25-2" fill="none" stroke="#104fa2" strokeWidth="4" strokeLinecap="round" />
+            <path d="M-28 -30h30" stroke="#fff" strokeWidth="2" opacity=".5" />
+            <path d="M-34 -34h34q2 0 2 4h-38q0-4 2-4z" fill="#142033" />
+            <path d="M18 -44l8-14" stroke="#142033" strokeWidth="3.5" strokeLinecap="round" />
+            <circle cx="36" cy="-42" r="3.5" fill="#ffe08a" />
+            <path d="M-50 -36h22v6h-22z" fill="#142033" />
+            <use href="#cp-gas" x="-49" y="-63" width="22" height="27" className="cp-carga" />
+            {/* piloto (desenhado na escala da pessoa e encaixado no banco) */}
+            <g transform="translate(-10 -32) scale(0.485)">
+              {/* perna de trás */}
+              <path d="M-2 -6l34-6-8 40" fill="none" stroke="#1d3557" strokeWidth="15" strokeLinejoin="round" strokeLinecap="round" />
+              {/* tronco com jaqueta */}
+              <path d="M-14 2l8-56q4-10 18-8l12 8-6 58z" fill="#104fa2" />
+              <path d="M2 -56l-6 56" stroke="#0b3a78" strokeWidth="3" />
+              <path d="M-12 -20h28" stroke="#fff" strokeWidth="4" opacity=".8" />
+              {/* perna da frente */}
+              <path d="M2 -2l38-6-10 40" fill="none" stroke="#30507f" strokeWidth="15" strokeLinejoin="round" strokeLinecap="round" />
+              <path d="M22 30h20q5 1 4 7H20q-1-6 2-7z" fill="#fff" /><path d="M19 36h28v3H19z" fill="#9aa6b5" />
+              {/* braço até o guidão */}
+              <path d="M14 -50l28 10 30-14" fill="none" stroke="#104fa2" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round" />
+              <circle cx="75" cy="-56" r="6" fill="#c98b62" />
+              {/* pescoço, rosto e capacete */}
+              <path d="M10 -64h10v8h-10z" fill="#b97a54" />
+              <path d="M16 -66q8 0 12-8v-6h-16z" fill="#c98b62" />
+              <circle cx="14" cy="-82" r="18" fill="#fff" />
+              <path d="M-4 -82a18 18 0 0 1 36 0z" fill="#fff" />
+              <path d="M-2 -88q14-16 32-4" fill="none" stroke="#104fa2" strokeWidth="5" strokeLinecap="round" />
+              <path d="M16 -84h16a18 18 0 0 1-4 12h-12z" fill="#142033" opacity=".88" />
+              <path d="M20 -82h8" stroke="#fff" strokeWidth="1.5" opacity=".5" strokeLinecap="round" />
+            </g>
           </g>
         </g>
 
@@ -162,13 +184,16 @@ export default function CenaPedido() {
             <circle cx="96" cy="176" r="10" fill="#fff" opacity=".5" className="cp-toque" />
           </g>
           <g className="cp-tela cp-tela-2">
-            <text x="75" y="80" textAnchor="middle" className="cp-tela-t">Procurando…</text>
+            <text x="75" y="80" textAnchor="middle" className="cp-tela-t cp-procurando">Procurando…</text>
+            <text x="75" y="80" textAnchor="middle" className="cp-tela-t cp-achei">Achei 2 revendas!</text>
+            <g className="cp-lista">
             <rect x="18" y="96" width="114" height="40" rx="10" fill="#fff" stroke="#c4d5ee" />
             <circle cx="34" cy="116" r="7" fill="#104fa2" />
             <text x="48" y="113" className="cp-mini-b">Gás Central</text><text x="48" y="127" className="cp-mini">a 1,2 km · 25 min</text>
             <rect x="18" y="144" width="114" height="40" rx="10" fill="#fff" stroke="#dde2ea" opacity=".7" />
             <circle cx="34" cy="164" r="7" fill="#9aa6b5" />
             <text x="48" y="161" className="cp-mini-b">Gás Bom</text><text x="48" y="175" className="cp-mini">a 3,8 km · 40 min</text>
+            </g>
           </g>
           <g className="cp-tela cp-tela-3">
             <text x="75" y="80" textAnchor="middle" className="cp-tela-t">A caminho!</text>
