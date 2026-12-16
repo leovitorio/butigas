@@ -536,6 +536,7 @@ begin
   return v_id;
 end $$;
 
+drop function if exists public.membros_da_revenda(); -- o retorno ganhou colunas (27)
 create or replace function public.membros_da_revenda()
 returns table (id uuid, telefone text, nome text, papel text, ativo boolean, criado_em timestamptz,
                ultimo_acesso timestamptz, sou_eu boolean)

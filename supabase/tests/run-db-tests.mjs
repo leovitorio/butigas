@@ -224,9 +224,9 @@ async function main() {
   const acompRuim = (await um(su, null, `select acompanhar_pedido('0000') as r`, [], { role: 'anon' })).r;
   esperar('token inválido retorna nulo', acompRuim === null);
 
-  // Entregador só vê o que foi atribuído a ele
+  // Entregador vê as entregas dele e as ainda sem entregador (pode pegar)
   const entEnt0 = await como(su, entreg1, `select * from minhas_entregas()`);
-  esperar('entregador não vê entrega não atribuída', entEnt0.length === 0);
+  esperar('entregador vê a entrega ainda sem entregador, para pegar', entEnt0.length === 1 && entEnt0[0].pedido_id === pedA && entEnt0[0].entregador_membro_id === null);
   const membroEnt = (await q1(`select id from revenda_membros where user_id=$1`, [entreg1])).id;
   await um(su, atend1, `select atribuir_entregador($1,$2)`, [pedA, membroEnt]);
   const entEnt1 = await como(su, entreg1, `select * from minhas_entregas()`);
@@ -1019,11 +1019,13 @@ async function main() {
 
     const pm = await criarPedido(cl); await ofertar(dono1, pm); await aceitar(cl, await ofertaDe(pm, R1));
     const tokenDe = async () => (await q1(`select token_entregador t from pedidos where id = $1`, [pm])).t;
-    const mem = (await su.query(`select id from revenda_membros where revenda_id = $1 and ativo`, [R1])).rows;
+    const linkTemp = (await um(su, dono1, `select criar_link_membro('Moto 2', 'entregador') as r`)).r;
+    const mem = (await su.query(`select id from revenda_membros where revenda_id = $1 and ativo and papel = 'entregador' order by link_token nulls first`, [R1])).rows;
     const t0 = await tokenDe(); await um(su, dono1, `select atribuir_entregador($1,$2)`, [pm, mem[0].id]);
     const t1 = await tokenDe(); await um(su, dono1, `select atribuir_entregador($1,$2)`, [pm, mem[1]?.id ?? null]);
     const t2 = await tokenDe();
     esperar('definir o entregador mantém o link; trocar invalida o antigo', t0 === t1 && t1 !== t2 && (await link('entrega_por_link', t1)) === null);
+    await um(su, dono1, `select atribuir_entregador($1, null)`, [pm]); await su.query(`delete from revenda_membros where id = $1`, [linkTemp.membro_id]);
     await um(su, dono1, `select marcar_em_rota($1)`, [pm]);
     await esperarErro('outra revenda não marca chegada', () => um(su, dono2, `select marcar_chegada($1)`, [pm]), 'pedido_inexistente');
     await um(su, dono1, `select marcar_chegada($1)`, [pm]);
@@ -1333,6 +1335,89 @@ async function main() {
     await su.query(`delete from faturas where revenda_id = $1`, [rv3.id]); await su.query(`delete from revendas where id = $1`, [rv3.id]);
     await su.query(`delete from notificacoes where tipo = 'cadastro_revenda'`);
     await su.query(`delete from otp_pendentes where telefone like '553197777%'`);
+  }
+
+  {
+    console.log('\n18h. Membros por link de acesso');
+    const criar = (u, nome, papel) => um(su, u, `select criar_link_membro($1, $2) as r`, [nome, papel]).then((x) => x.r);
+    const l1 = await criar(dono1, 'Moto do João', 'entregador');
+    esperar('o dono cria um link com nome e perfil', l1.ok && /^[0-9a-f]{32}$/.test(l1.token));
+    const lista = await como(su, dono1, 'select * from membros_da_revenda()');
+    const meu = lista.find((x) => x.id === l1.membro_id);
+    esperar('a lista mostra o link ao dono, com nome e perfil', meu?.por_link && meu.link_token === l1.token && meu.nome === 'Moto do João' && meu.papel === 'entregador' && meu.telefone === null, meu);
+    const daAtend = (await como(su, atend1, 'select * from membros_da_revenda()')).find((x) => x.id === l1.membro_id);
+    esperar('o atendente vê o entregador, mas não o link', daAtend && daAtend.link_token === null);
+    await esperarErro('atendente não cria link', () => criar(atend1, 'X', 'entregador'), 'sem_permissao');
+    await esperarErro('link de dono não existe', () => criar(dono1, 'X', 'dono'), 'papel_invalido');
+    await esperarErro('link sem nome não é criado', () => criar(dono1, ' ', 'atendente'), 'dados_invalidos');
+    const entrar = async (tok) => (await como(su, null, 'select entrar_com_link($1) as r', [tok], { role: 'anon' }))[0].r;
+    const e1 = await entrar(l1.token);
+    const login = await q1(`select u.id, u.email, u.encrypted_password = extensions.crypt($2, u.encrypted_password) ok from auth.users u join revenda_membros m on m.user_id = u.id where m.id = $1`, [l1.membro_id, e1.senha]);
+    esperar('quem abre o link entra direto, com o perfil do link', e1.ok && e1.papel === 'entregador' && login.ok && e1.email === login.email, e1);
+    esperar('link errado não entra', (await entrar('0'.repeat(32))).ok === false && (await entrar('abc')).ok === false);
+    const uLink = login.id;
+    esperar('o membro do link usa o painel com o perfil dele', (await um(su, uLink, 'select meu_perfil_empresa() as r')).r?.papel === 'entregador');
+    esperar('entregador do link não oferta', (await como(su, uLink, `select * from pedidos_disponiveis()`)).every((d) => d.motivo === 'papel'));
+
+    await um(su, dono1, `select renomear_membro($1, 'Moto 1')`, [l1.membro_id]);
+    esperar('o dono renomeia o link', (await q1(`select nome from revenda_membros where id = $1`, [l1.membro_id])).nome === 'Moto 1');
+    await esperarErro('membro de link não vira dono', () => um(su, dono1, `select alterar_papel_membro($1, 'dono')`, [l1.membro_id]), 'papel_invalido');
+    const novo = (await um(su, dono1, `select novo_link_membro($1) as r`, [l1.membro_id])).r;
+    esperar('trocar o link desliga o antigo', novo.token !== l1.token && (await entrar(l1.token)).ok === false && (await entrar(novo.token)).ok === true);
+    await um(su, dono1, `select desativar_membro($1)`, [l1.membro_id]);
+    esperar('membro desativado não entra pelo link', (await entrar(novo.token)).ok === false);
+    await um(su, dono1, `select reativar_membro($1)`, [l1.membro_id]);
+
+    // Entrega passada ao entregador do link: ele recebe o aviso e vê só as dele
+    const la = await criar(dono1, 'Balcão', 'atendente');
+    const uAt = (await q1(`select user_id from revenda_membros where id = $1`, [la.membro_id])).user_id;
+    await limparPendentes();
+    const cl = await clienteComTag();
+    const pe = await criarPedido(cl); await ofertar(dono1, pe); await aceitar(cl, await ofertaDe(pe, R1));
+    await esperarErro('entrega não vai para atendente', () => um(su, uAt, `select atribuir_entregador($1,$2)`, [pe, la.membro_id]), 'membro_inexistente');
+    await um(su, uAt, `select atribuir_entregador($1,$2)`, [pe, l1.membro_id]);
+    const av = await q1(`select titulo, link from notificacoes where user_id = $1 and tipo = 'entregador' order by criado_em desc limit 1`, [uLink]);
+    esperar('o atendente do link passa a entrega e o entregador é avisado', av?.titulo === 'Nova entrega para você' && av.link === '/empresa/entregas', av);
+    const ve = await como(su, uLink, 'select pedido_id from minhas_entregas()');
+    esperar('o entregador vê a entrega dele', ve.some((x) => x.pedido_id === pe));
+    await um(su, uLink, `select marcar_em_rota($1)`, [pe]);
+    esperar('o entregador do link avança a entrega', (await q1(`select status from pedidos where id = $1`, [pe])).status === 'em_rota');
+    esperar('sair para entregar já conta como aceite', (await q1(`select entregador_aceitou_em x from pedidos where id = $1`, [pe])).x !== null);
+    await su.query(`update pedidos set status = 'cancelado', cancelado_em = now(), cancelado_por = 'admin' where id = $1`, [pe]);
+
+    // Entrega livre: todos os entregadores são avisados e o primeiro que pegar fica com ela
+    const l2 = await criar(dono1, 'Moto 2', 'entregador');
+    const uL2 = (await q1(`select user_id from revenda_membros where id = $1`, [l2.membro_id])).user_id;
+    await limparPendentes();
+    const cl2 = await clienteComTag();
+    await su.query("delete from notificacoes where titulo = 'Entrega disponível'");
+    const pl = await criarPedido(cl2); await ofertar(dono1, pl); await aceitar(cl2, await ofertaDe(pl, R1));
+    const livres = await q1(`select count(*)::int n from notificacoes where tipo = 'entregador' and titulo = 'Entrega disponível' and user_id in ($1, $2)`, [uLink, uL2]);
+    esperar('entrega aceita sem entregador avisa todos os entregadores', livres.n === 2, livres);
+    const vePl = async (u) => (await como(su, u, 'select pedido_id, entregador_membro_id from minhas_entregas()')).find((x) => x.pedido_id === pl);
+    esperar('os entregadores veem a entrega livre', (await vePl(uLink)) && (await vePl(uL2)));
+    await um(su, uL2, `select aceitar_entrega($1)`, [pl]);
+    const pg = await q1(`select entregador_membro_id e, entregador_aceitou_em a from pedidos where id = $1`, [pl]);
+    esperar('o entregador pega a entrega livre', pg.e === l2.membro_id && pg.a !== null);
+    esperar('depois de pega, some para o outro entregador', !(await vePl(uLink)));
+    await esperarErro('o outro não pega a entrega já pega', () => um(su, uLink, `select aceitar_entrega($1)`, [pl]), 'entrega_de_outro');
+    await esperarErro('nem avança a entrega dele', () => um(su, uLink, `select marcar_em_rota($1)`, [pl]), 'sem_permissao');
+    await esperarErro('atendente não aceita entrega', () => um(su, uAt, `select aceitar_entrega($1)`, [pl]), 'sem_permissao');
+
+    // O atendente troca o entregador (o anterior demorou): a entrega sai da tela dele e o aceite zera
+    await um(su, uAt, `select atribuir_entregador($1,$2)`, [pl, l1.membro_id]);
+    const tr = await q1(`select entregador_membro_id e, entregador_aceitou_em a from pedidos where id = $1`, [pl]);
+    esperar('trocar o entregador zera o aceite', tr.e === l1.membro_id && tr.a === null, tr);
+    esperar('a entrega some na hora para o entregador anterior', !(await vePl(uL2)));
+    esperar('o anterior é avisado da troca', (await q1(`select count(*)::int n from notificacoes where user_id = $1 and titulo = 'Entrega passada para outro entregador'`, [uL2])).n === 1);
+    await esperarErro('o anterior não avança mais a entrega', () => um(su, uL2, `select marcar_em_rota($1)`, [pl]), 'sem_permissao');
+    await um(su, uLink, `select aceitar_entrega($1)`, [pl]);
+    esperar('o novo entregador aceita a entrega', (await q1(`select entregador_aceitou_em a from pedidos where id = $1`, [pl])).a !== null);
+    await su.query(`update pedidos set status = 'cancelado', cancelado_em = now(), cancelado_por = 'admin' where id = $1`, [pl]);
+    await su.query(`update pedidos set entregador_membro_id = null where entregador_membro_id = $1`, [l2.membro_id]);
+    await su.query(`delete from revenda_membros where id = $1`, [l2.membro_id]);
+    await su.query(`update pedidos set entregador_membro_id = null where entregador_membro_id in ($1, $2)`, [l1.membro_id, la.membro_id]);
+    await su.query(`delete from revenda_membros where id in ($1, $2)`, [l1.membro_id, la.membro_id]);
   }
 
   {
