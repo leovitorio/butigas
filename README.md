@@ -143,8 +143,15 @@ npx web-push generate-vapid-keys
 supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:voce@exemplo.com PUSH_WEBHOOK_SECRET=um-segredo-longo
 ```
 
-3. Em **Database > Webhooks**, crie um webhook na tabela `pedidos`, evento **Insert**, do tipo HTTP POST para
-   `https://SEU_REF.supabase.co/functions/v1/enviar-push`, com o cabeçalho `x-webhook-secret: um-segredo-longo`.
+3. O aviso a cada pedido novo é feito pelo gatilho `push_pedido_novo` (migration 18), com pg_net. Guarde no Vault do banco
+   (SQL Editor) o endereço da função e o mesmo segredo do passo 2:
+
+```
+select vault.create_secret('https://SEU_REF.supabase.co/functions/v1/enviar-push', 'butigas_push_url');
+select vault.create_secret('um-segredo-longo', 'butigas_push_segredo');
+```
+
+   Publique a função com `supabase functions deploy enviar-push --no-verify-jwt`.
 4. Coloque a chave pública também no frontend, em `VITE_VAPID_PUBLIC_KEY`.
 
 No iPhone, o push só funciona com o app instalado na tela de início (iOS 16.4 ou mais novo).
