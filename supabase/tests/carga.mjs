@@ -122,6 +122,25 @@ async function main() {
   await medir('desempenho_revenda', dono, 'select desempenho_revenda()');
   await medir('meu_perfil_empresa', dono, 'select meu_perfil_empresa()');
   await medir('enviar_oferta', dono, 'select enviar_oferta($1, 110, 30)', [aberto]);
+  // Membros por link: 5 entregadores e 1 atendente por depósito (18 mil links)
+  await su.query(`select set_config('butigas.silencio', 'on', false)`);
+  await su.query(`
+    insert into auth.users (id, email) select md5('lk' || i)::uuid, 'link-' || md5('lk' || i) || '@empresa.butigas.invalid' from generate_series(1, ${N.revendas} * 6) i;
+    insert into revenda_membros (revenda_id, user_id, telefone, papel, nome, link_token)
+      select md5('rev' || (1 + (i - 1) / 6))::uuid, md5('lk' || i)::uuid, null, case when i % 6 = 0 then 'atendente' else 'entregador' end, 'Link ' || i, md5('tok' || i)
+        from generate_series(1, ${N.revendas} * 6) i;
+    analyze revenda_membros;`);
+  await su.query(`select set_config('butigas.silencio', '', false)`);
+  const revDono = (await su.query(`select revenda_id from revenda_membros where user_id = $1`, [dono])).rows[0].revenda_id;
+  const entLink = (await su.query(`select user_id from revenda_membros where revenda_id = $1 and papel = 'entregador' and link_token is not null limit 1`, [revDono])).rows[0].user_id;
+  const tok = (await su.query(`select link_token from revenda_membros where user_id = $1`, [entLink])).rows[0].link_token;
+  console.log('Membros por link (18 mil links)');
+  await medir('entrar_com_link (abrir o link)', null, 'select entrar_com_link($1)', [tok], 5, 'anon');
+  await medir('membros_da_revenda (tela Membros)', dono, 'select * from membros_da_revenda()');
+  await medir('contagens_menu (contadores do menu)', dono, 'select contagens_menu()');
+  await medir('minhas_entregas (entregador do link)', entLink, 'select * from minhas_entregas()');
+  await medir('meu_perfil_empresa (entregador do link)', entLink, 'select meu_perfil_empresa()');
+  await medir('criar_link_membro', dono, `select criar_link_membro('Moto nova', 'entregador')`);
   console.log('Cliente');
   await medir('estado_tag', cliente, `select estado_tag('C00000001')`);
   await medir('notificações do sininho (30 últimas)', cliente, 'select * from notificacoes order by criado_em desc limit 30');
