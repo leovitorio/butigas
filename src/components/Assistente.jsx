@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle, RotateCcw, Search, Send, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
@@ -108,7 +108,26 @@ export default function Assistente() {
   const rolar = () => setTimeout(() => rolagem.current?.scrollTo({ top: rolagem.current.scrollHeight, behavior: 'smooth' }), 30);
   useEffect(() => { rolar(); }, [conversa, pensando]);
 
-  function abrir() { setAberto(true); mexeu(); }
+  // Segredo do admin: segurar o Jãozin por 5 segundos abre o login do painel (toque normal abre a conversa)
+  const navegar = useNavigate();
+  const relogioSegredo = useRef(null);
+  const segurou = useRef(false);
+  function comecarSegurar() {
+    segurou.current = false;
+    clearTimeout(relogioSegredo.current);
+    relogioSegredo.current = setTimeout(() => {
+      segurou.current = true;
+      try { navigator.vibrate?.(60); } catch { /* sem vibração */ }
+      navegar('/admin/login');
+    }, 5000);
+  }
+  const pararSegurar = () => clearTimeout(relogioSegredo.current);
+  useEffect(() => () => clearTimeout(relogioSegredo.current), []);
+
+  function abrir() {
+    if (segurou.current) { segurou.current = false; return; } // foi o segredo, não um toque
+    setAberto(true); mexeu();
+  }
   function fechar() { setAberto(false); setTimeout(() => botao.current?.focus(), 0); }
   function dispensar() { setBalao(false); }
   function perguntar(id) { atividade.current = Date.now(); setConversa((c) => [...c, id]); setPensando(true); painel.current?.focus(); }
@@ -132,7 +151,9 @@ export default function Assistente() {
             <button type="button" className="btn-icone" aria-label="Dispensar a mensagem" onClick={dispensar}><X size={16} /></button>
           </div>
         )}
-        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozin' : 'Abrir o assistente Jãozin'} onClick={abrir}><AvatarButi tamanho={74} acenando={balao && !atendendo} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
+        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozin' : 'Abrir o assistente Jãozin'} onClick={abrir}
+          onPointerDown={comecarSegurar} onPointerUp={pararSegurar} onPointerLeave={pararSegurar} onPointerCancel={pararSegurar}
+          onContextMenu={(e) => e.preventDefault()}><AvatarButi tamanho={74} acenando={balao && !atendendo} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
       </>
   );
 

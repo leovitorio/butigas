@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, LockKeyhole, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
+  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
 } from 'lucide-react';
 import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
@@ -43,7 +43,6 @@ export default function Inicio() {
         <nav className="ini-topo-links" aria-label="Acessos">
           <CompartilharApp />
           <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Depósitos</Link>
-          <Link to="/admin/login" className="btn btn-texto btn-peq inicio-admin" aria-label="Administração"><LockKeyhole size={16} /><span className="ini-topo-texto">Administração</span></Link>
         </nav>
       </header>
 
