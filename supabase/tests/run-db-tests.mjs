@@ -1309,7 +1309,16 @@ async function main() {
 
     await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento) values ($1, '2026-01-05', '2026-01-11', 5, '2026-01-14')`, [rv.id]);
     await esperarErro('com fatura a pagar não exclui', () => um(su, rv.user_id, 'select excluir_meu_deposito()'), 'deposito_com_pendencia');
-    await su.query(`delete from faturas where revenda_id = $1`, [rv.id]);
+    await su.query(`update faturas set valor_total = 0 where revenda_id = $1`, [rv.id]);
+    const ex0 = (await um(su, rv.user_id, 'select excluir_meu_deposito() as r')).r;
+    const f0 = await q1(`select r.ativa, f.status from faturas f join revendas r on r.id = f.revenda_id where f.revenda_id = $1`, [rv.id]);
+    esperar('fatura em aberto zerada não impede: fica quitada e o depósito sai', ex0.ok && ex0.historico && f0.status === 'paga' && !f0.ativa, f0);
+    await su.query(`delete from faturas where revenda_id = $1`, [rv.id]); await su.query(`delete from revendas where id = $1`, [rv.id]);
+    const r1b = await cad('31977770001');
+    rv.user_id = (await q1(`select user_id from revenda_membros where telefone = '5531977770001'`)).user_id;
+    await su.query(`update revendas set ativa = true, aguardando_validacao = false where telefone_principal = '5531977770001'`);
+    rv.id = (await q1(`select revenda_id from revenda_membros where telefone = '5531977770001'`)).revenda_id;
+    esperar('o mesmo número pode cadastrar de novo depois de excluir', r1b.ok && !r1b.ja_cadastrada);
     const ex = (await um(su, rv.user_id, 'select excluir_meu_deposito() as r')).r;
     esperar('sem histórico, excluir apaga o depósito e o acesso', ex.ok && !ex.historico && !(await q1(`select 1 x from revendas where id = $1`, [rv.id])) && !(await q1(`select 1 x from revenda_membros where telefone = '5531977770001'`)));
 

@@ -71,7 +71,7 @@ const MENSAGENS = {
   prospect_descartado: 'Esta empresa pediu para não ser contatada e não pode ser cadastrada.',
   revenda_inexistente: 'Depósito não encontrado.',
   deposito_com_entregas: 'Há entregas em andamento. Conclua ou cancele essas entregas antes de excluir o depósito.',
-  deposito_com_pendencia: 'Há comissões ou faturas ainda não pagas. Depois que a fatura da semana fechar e for paga, você pode excluir o depósito.',
+  deposito_com_pendencia: 'Há valor a pagar: comissões da semana ou faturas em aberto. Depois que a fatura fechar e for paga, você pode excluir o depósito.',
   revenda_com_historico: 'Este depósito já tem pedidos ou cobranças, e excluir apagaria esse histórico. Use “Desativar”.',
 };
 

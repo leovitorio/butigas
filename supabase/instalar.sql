@@ -4762,7 +4762,7 @@ drop index if exists public.lancamentos_nao_faturados_idx;
 --    nasce aguardando validação, sem receber pedidos, e recebe um código de acesso.
 -- 2) O primeiro acesso do dono com esse código valida o WhatsApp e ativa o depósito.
 -- 3) Tela "Dados do depósito": o dono muda nome e WhatsApp do depósito.
--- 4) O dono exclui o cadastro. Sem histórico, tudo sai; com pedidos ou faturas,
+-- 4) O dono exclui o cadastro (só sem valor a pagar). Sem histórico, tudo sai; com pedidos ou faturas,
 --    o depósito é desativado e as pessoas perdem o acesso (o histórico fiscal fica).
 -- Pode ser rodada mais de uma vez.
 -- =====================================================================
@@ -4980,10 +4980,14 @@ begin
   if exists (select 1 from pedidos where revenda_id = r.id and status in ('oferta_escolhida','em_rota')) then
     raise exception 'deposito_com_entregas';
   end if;
-  if exists (select 1 from lancamentos where revenda_id = r.id and fatura_id is null)
-     or exists (select 1 from faturas where revenda_id = r.id and status in ('aberta','vencida')) then
+  -- Só bloqueia o que tem valor a pagar: fatura em aberto zerada não impede
+  if coalesce((select sum(valor) from lancamentos where revenda_id = r.id and fatura_id is null), 0) > 0
+     or coalesce((select sum(valor_total) from faturas where revenda_id = r.id and status in ('aberta','vencida')), 0) > 0 then
     raise exception 'deposito_com_pendencia';
   end if;
+  -- Fatura em aberto sem valor: nada a pagar, fica como quitada
+  update faturas set status = 'paga', paga_em = now()
+   where revenda_id = r.id and status in ('aberta','vencida') and valor_total <= 0;
 
   update ofertas set status = 'expirada' where revenda_id = r.id and status = 'pendente';
   v_hist := exists (select 1 from pedidos where revenda_id = r.id)
