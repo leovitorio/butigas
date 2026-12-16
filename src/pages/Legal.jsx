@@ -9,14 +9,14 @@ import './legal.css';
 function Contato() {
   const itens = [
     EMPRESA.email && <>pelo e-mail <a href={`mailto:${EMPRESA.email}`}>{EMPRESA.email}</a></>,
-    EMPRESA.whatsapp && <>pelo WhatsApp {EMPRESA.whatsapp}</>,
+    EMPRESA.whatsapp && <>pelo WhatsApp <a href={`https://wa.me/55${EMPRESA.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{EMPRESA.whatsapp}</a></>,
   ].filter(Boolean);
   if (!itens.length) return <>pelos canais de atendimento informados no site e pelo assistente Jãozin, na página inicial</>;
   return itens.reduce((a, b) => <>{a} ou {b}</>);
 }
 
 function Identificacao() {
-  const id = identificacao();
+  const id = identificacao(true);
   return id ? <>{id}.</> : null;
 }
 
@@ -91,6 +91,7 @@ const TERMOS = [
   ['servico', 'O que é o ' + EMPRESA.marca, <>
     <p>O {EMPRESA.marca} é uma plataforma de intermediação: ajuda você a encontrar revendas de gás de cozinha (GLP) perto de você, receber ofertas de preço e prazo e acompanhar a entrega. <strong>Quem vende, entrega e emite a nota fiscal é a revenda escolhida</strong>, que é autorizada pela Agência Nacional do Petróleo (ANP) e responde pelo produto, pelo preço e pela entrega.</p>
     <p>Ao usar o site, você concorda com estes termos e com a <Link to="/privacidade">política de privacidade</Link>.</p>
+    <p className="suave">Quem oferece a plataforma: <Identificacao /> Atendimento: <Contato />.</p>
   </>],
   ['uso', 'Quem pode usar', <>
     <ul>
@@ -142,6 +143,7 @@ const TERMOS = [
 const TERMOS_REVENDA = [
   ['adesao', 'Adesão', <>
     <p>Estes termos valem entre o {EMPRESA.marca} e a revenda de GLP cadastrada na plataforma. Ao entrar no painel da revenda, você declara ter poderes para representar a empresa e concorda com estes termos e com a <Link to="/privacidade">política de privacidade</Link>.</p>
+    <p className="suave">Quem oferece a plataforma: <Identificacao /></p>
   </>],
   ['requisitos', 'Requisitos', <>
     <ul>

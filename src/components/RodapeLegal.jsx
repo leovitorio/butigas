@@ -8,9 +8,13 @@ export const DOCS = [
   { caminho: '/termos-revendas', Icone: Store, nome: 'Termos para revendas' },
 ];
 
-// Razão social, CNPJ e endereço: só o que já foi preenchido em lib/empresa.js
-export function identificacao() {
-  return [EMPRESA.razaoSocial, EMPRESA.cnpj && `CNPJ ${EMPRESA.cnpj}`, EMPRESA.endereco].filter(Boolean).join(' · ');
+// Quem responde pelo Butigás. O documento (CPF ou CNPJ) só vai nas páginas legais, não no rodapé.
+export function identificacao(comDocumento = false) {
+  return [
+    EMPRESA.razaoSocial || (EMPRESA.responsavel && `Responsável: ${EMPRESA.responsavel}`),
+    comDocumento && (EMPRESA.cnpj ? `CNPJ ${EMPRESA.cnpj}` : EMPRESA.cpf && `CPF ${EMPRESA.cpf}`),
+    EMPRESA.endereco || EMPRESA.cidade,
+  ].filter(Boolean).join(' · ');
 }
 
 /** Links legais e identificação da empresa, para os rodapés do site. */
