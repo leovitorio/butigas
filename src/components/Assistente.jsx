@@ -27,10 +27,6 @@ const ASSUNTOS = {
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
 const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar'];
-const CHAVE = 'butigas-balao-dispensado'; // fechado no X, o balão não volta nesta visita
-
-const jaViu = () => { try { return Boolean(sessionStorage.getItem(CHAVE)); } catch { return false; } };
-const marcarVisto = () => { try { sessionStorage.setItem(CHAVE, '1'); } catch { /* sem armazenamento */ } };
 // A conversa fica guardada nesta aba: ao trocar de tela e voltar, continua de onde parou.
 // Parada há mais de 30 minutos sem ser finalizada, recomeça (o pedido em andamento continua no servidor).
 const CONVERSA = 'butigas-jaozinho-conversa';
@@ -86,9 +82,9 @@ export default function Assistente() {
   const painel = useRef(null);
   const rolagem = useRef(null);
 
-  // O balão aparece depois da abertura do app, sempre que a janela estiver fechada (até a pessoa dispensar no X)
+  // O balão aparece depois da abertura do app e sempre que a página inicial é aberta ou atualizada.
+  // Fechado no X, some só até a próxima vez que a pessoa voltar à inicial.
   useEffect(() => {
-    if (jaViu()) return undefined;
     let t;
     const mostrar = () => { t = setTimeout(() => setBalao(true), 700); };
     if (window.butigasPronto && !document.getElementById('abertura')) mostrar();
@@ -111,7 +107,7 @@ export default function Assistente() {
 
   function abrir() { setAberto(true); mexeu(); }
   function fechar() { setAberto(false); setTimeout(() => botao.current?.focus(), 0); }
-  function dispensar() { marcarVisto(); setBalao(false); }
+  function dispensar() { setBalao(false); }
   function perguntar(id) { atividade.current = Date.now(); setConversa((c) => [...c, id]); setPensando(true); painel.current?.focus(); }
   // Depois da despedida, a conversa some e a janela fecha
   const despedindo = conversa.at(-1) === 'finalizar' && !pensando;
