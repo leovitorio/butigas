@@ -221,9 +221,9 @@ export default function CenaPedido() {
           </g>
         </g>
         <g className="cp-ok">
-          <rect x="440" y="128" width="150" height="40" rx="14" fill="#fff" />
-          <circle cx="462" cy="148" r="11" fill="#1f9254" /><path d="M456 148l4 4 8-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-          <text x="480" y="153" className="cp-fala-t">Entregue em casa</text>
+          <rect x="428" y="128" width="184" height="40" rx="14" fill="#fff" />
+          <circle cx="450" cy="148" r="11" fill="#1f9254" /><path d="M444 148l4 4 8-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+          <text x="468" y="153" className="cp-fala-t">Entregue em casa</text>
         </g>
       </svg>
       <figcaption>
