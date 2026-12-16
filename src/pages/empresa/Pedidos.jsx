@@ -9,7 +9,6 @@ import { mmss, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { ativarPush, falarOGas, pushPermitido, pushSuportado } from '../../lib/push.js';
 import { gravarLocal, lerLocal } from '../../lib/aparelho.js';
-import Atendimento from './Atendimento.jsx';
 
 const MOTIVO = {
   bloqueada_financeiro: 'Depósito bloqueado por pendência financeira.',
@@ -74,7 +73,6 @@ export default function Pedidos() {
         <h1 style={{ margin: 0 }}>Pedidos na sua região</h1>
         <span className="selo selo-chama">{perfil.pendentes}/{perfil.max_pendentes} entregas pendentes</span>
       </div>
-      <Atendimento perfil={perfil} />
       <p className="suave ic-texto"><MapPin size={16} />Mostrando pedidos de até {String(Number(perfil.revenda.raio_km)).replace('.', ',')} km.{' '}
         <Link to="/empresa/solicitacoes">{perfil.papel === 'dono' ? 'Mudar o raio' : 'Ver solicitações'}</Link></p>
       {perfil.revenda.tipos_botijao ? (
