@@ -3,7 +3,7 @@
   "short_name": "Butigás",
   "description": "Peça gás de cozinha do depósito mais perto de você.",
   "lang": "pt-BR",
-  "start_url": "empresa",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

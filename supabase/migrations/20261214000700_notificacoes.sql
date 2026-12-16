@@ -143,6 +143,8 @@ begin
 
   if new.status is distinct from old.status then
     if new.status = 'oferta_escolhida' then
+      perform public._notificar(t.user_id, 'aceito', 'Pedido confirmado',
+        coalesce(v_rev, 'O depósito') || ' vai levar o seu gás em até ' || new.tempo_prometido_min || ' min. Tenha o código de entrega em mãos.', v_link_cli);
       perform public._notificar_revenda(new.revenda_id, array['dono','atendente'], 'oferta_aceita',
         'Sua oferta foi aceita!',
         public._botijoes(new.itens, new.quantidade) || ' em ' || coalesce(t.bairro, 'bairro não informado')

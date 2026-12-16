@@ -12,6 +12,7 @@ import LogoAnimado from './LogoAnimado.jsx';
 import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.js';
 import { Concordancia } from './RodapeLegal.jsx';
 import { excluirMeusDados } from '../lib/meusDados.js';
+import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../lib/instalar.js';
 import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
@@ -20,6 +21,7 @@ const ASSUNTOS = {
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },
   finalizar: { pergunta: 'Finalizar conversa com o Jãozin', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozin. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
   anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'excluir'] },
+  instalar: { pergunta: 'Instalar o app', resposta: 'Ótima ideia! Com o Butigás na tela de início, você pede gás com um toque, sem procurar o site, e os avisos do pedido chegam com o nome e a logo do Butigás.', acao: 'instalar', mais: ['pedir', 'acompanhar'] },
   excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, espere a entrega primeiro.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
   verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome do depósito, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
@@ -140,7 +142,12 @@ export default function Assistente() {
   }, [despedindo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const atual = conversa.at(-1);
-  const opcoes = atual ? ASSUNTOS[atual].mais : INICIAIS;
+  // "Instalar o app" só aparece se ainda não está instalado e o aparelho permite instalar
+  const [, setInstalacao] = useState(0);
+  useEffect(() => aoMudarInstalacao(() => setInstalacao((n) => n + 1)), []);
+  const daParaInstalar = !jaInstalado() && (podeInstalar() || ehIphone());
+  const opcoes = (atual ? ASSUNTOS[atual].mais : [...INICIAIS.slice(0, 1), ...(daParaInstalar ? ['instalar'] : []), ...INICIAIS.slice(1)])
+    .filter((id) => id !== 'instalar' || daParaInstalar);
   const atendendo = ['pedir', 'acompanhar'].includes(atual); // a tela do pedido ocupa o painel
 
   const flutuante = (
@@ -184,6 +191,7 @@ export default function Assistente() {
                     {ultima && a.acao === 'verificar' && <Verificar onMudou={rolar} onCadastrar={() => perguntar('cadastrar')} />}
                     {ultima && a.acao === 'anteriores' && <PedidosAnteriores onFala={perguntar} onRolar={rolar} />}
                     {ultima && a.acao === 'excluir' && <ExcluirDados onMudou={rolar} />}
+                    {ultima && a.acao === 'instalar' && <InstalarApp onMudou={rolar} />}
                     {ultima && a.acao === 'cadastrar' && <Cadastrar onMudou={rolar} />}
                     {a.ir && <Link to={a.ir[0]} className="btn btn-peq">{a.ir[1]}<ArrowRight size={17} /></Link>}
                   </>
@@ -313,6 +321,33 @@ function ExcluirDados({ onMudou }) {
       <button type="button" className="btn btn-bloco btn-perigo" disabled={ocupado} onClick={apagar}>Sim, apagar meus dados</button>
       <small className="suave">Não dá para desfazer. Os pedidos somem de “Meus pedidos”.</small>
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
+    </div>
+  );
+}
+
+// Instala o Butigás na tela de início (Android e computador: pelo convite do navegador; iPhone: passo a passo)
+function InstalarApp({ onMudou }) {
+  const [res, setRes] = useState(null);
+  async function instalar() {
+    const aceitou = await instalarApp();
+    setRes(aceitou ? 'ok' : 'depois'); onMudou();
+  }
+  if (res === 'ok') return <p className="assistente-aviso ok" role="status">Prontinho, o Butigás está na sua tela de início! É só tocar no ícone do botijão quando precisar de gás.</p>;
+  if (res === 'depois') return <p className="assistente-aviso">Tudo bem! Quando quiser, é só me pedir de novo.</p>;
+  if (!podeInstalar() && ehIphone()) {
+    return (
+      <div className="assistente-caixa">
+        <ol className="assistente-passos">
+          <li>Toque no botão <strong>Compartilhar</strong> do Safari (o quadrado com a seta para cima).</li>
+          <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+          <li>Toque em <strong>Adicionar</strong>. Pronto!</li>
+        </ol>
+      </div>
+    );
+  }
+  return (
+    <div className="assistente-caixa">
+      <button type="button" className="btn btn-bloco" onClick={instalar} disabled={!podeInstalar()}>Instalar o Butigás</button>
     </div>
   );
 }

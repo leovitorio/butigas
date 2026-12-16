@@ -13,6 +13,7 @@ const TIPOS = {
   pedido_novo: [Flame, 'azul'],
   oferta_aceita: [CircleCheck, 'verde'],
   oferta_recusada: [CircleX, 'cinza'],
+  aceito: [PackageCheck, 'azul'],
   em_rota: [Truck, 'azul'],
   chegou: [MapPinCheck, 'verde'],
   entregador: [Truck, 'azul'],

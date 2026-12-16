@@ -1100,6 +1100,23 @@ async function main() {
   }
 
   {
+    console.log('\n18e. Avisos do pedido no celular do cliente');
+    await limparPendentes();
+    const cl = await clienteComTag();
+    const ep = 'https://push.exemplo.com/aparelho-unico';
+    await um(su, cl.uid, `select salvar_push($1,'chave','seg')`, [ep]);
+    await um(su, dono1, `select salvar_push($1,'chave','seg')`, [ep]);
+    esperar('o mesmo aparelho guarda os avisos do cliente e do depósito', (await q1(`select count(*)::int n from push_subscriptions where endpoint=$1`, [ep])).n === 2);
+    const pe = await criarPedido(cl); await ofertar(dono1, pe); await aceitar(cl, await ofertaDe(pe, R1));
+    const n = await q1(`select id, titulo, corpo from notificacoes where user_id=$1 and tipo='aceito' order by criado_em desc limit 1`, [cl.uid]);
+    esperar('o cliente recebe "Pedido confirmado" com o prazo', n && n.titulo === 'Pedido confirmado' && /até 30 min/.test(n.corpo), n);
+    const dest = await como(su, null, `select * from push_da_notificacao($1)`, [n.id], { role: 'service_role' });
+    esperar('a função de envio acha o aparelho do cliente', dest.length === 1 && dest[0].endpoint === ep && dest[0].link.startsWith('/t/'), dest);
+    await esperarErro('o site não lê os avisos para envio', () => um(su, cl.uid, `select * from push_da_notificacao($1)`, [n.id]), 'permission denied');
+    await su.query(`delete from push_subscriptions where endpoint=$1`, [ep]);
+  }
+
+  {
     console.log('\n18d. Retenção dos dados dos clientes (LGPD)');
     await limparPendentes();
     const cl = await clienteComTag();

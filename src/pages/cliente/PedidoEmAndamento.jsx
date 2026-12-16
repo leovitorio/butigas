@@ -10,6 +10,7 @@ import { botijoes } from '../../lib/botijoes.js';
 import { hora, mmss, moeda, urlWhatsApp } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { SITE_ABERTO } from '../../lib/site.js';
+import AvisosPedido from '../../components/AvisosPedido.jsx';
 
 // Acompanha o pedido do cliente: ofertas ao vivo, pedido confirmado e fim
 export default function PedidoEmAndamento({ sb, pedidoId, codigo, onNovoPedido, onFim }) {
@@ -44,9 +45,9 @@ export default function PedidoEmAndamento({ sb, pedidoId, codigo, onNovoPedido, 
   if (erro && !pedido) return <Erro erro={erro} onTentar={carregar} />;
   if (!pedido) return <Carregando />;
 
-  if (aguardando) return <Ofertas sb={sb} pedido={pedido} ofertas={ofertas} agora={agora} onAtualizar={carregar} />;
+  if (aguardando) return <><AvisosPedido sb={sb} /><Ofertas sb={sb} pedido={pedido} ofertas={ofertas} agora={agora} onAtualizar={carregar} /></>;
   if (pedido.status === 'oferta_escolhida' || pedido.status === 'em_rota') {
-    return <PedidoAtivo sb={sb} pedido={pedido} agora={agora} onAtualizar={carregar} />;
+    return <><AvisosPedido sb={sb} /><PedidoAtivo sb={sb} pedido={pedido} agora={agora} onAtualizar={carregar} /></>;
   }
   return <Final sb={sb} pedido={pedido} codigo={codigo} onNovoPedido={onNovoPedido} onFim={onFim} />;
 }

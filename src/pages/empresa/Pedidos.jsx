@@ -96,7 +96,7 @@ export default function Pedidos() {
       {msgPush && <Aviso tipo={msgPush.tipo}>{msgPush.texto}</Aviso>}
       {!jaInstalado() && (podeInstalar() || ehIphone()) && (
         <Aviso>
-          Instale o Butigás neste aparelho: as notificações chegam com o nome e a logo do Butigás, e o app abre direto no painel.{' '}
+          Instale o Butigás neste aparelho: as notificações chegam com o nome e a logo do Butigás, e o app abre com um toque.{' '}
           {podeInstalar()
             ? <button type="button" className="btn btn-peq" onClick={instalarApp}>Instalar app</button>
             : <strong>No iPhone: toque em Compartilhar e em “Adicionar à Tela de Início”.</strong>}

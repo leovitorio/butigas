@@ -28,13 +28,15 @@ begin
    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v')
      and pg_has_role(c.relowner, 'usage');
   if v_tabelas is null then return; end if;  -- banco novo
-  for i in 1..15 loop
+  -- Até 40 tentativas. Cada uma espera 4 s: mais que o detector de impasse do Postgres (1 s), que assim
+  -- desfaz o impasse com o app lendo em outra ordem e a tentativa seguinte pega as tabelas.
+  for i in 1..40 loop
     begin
       perform set_config('lock_timeout', '4s', true);
       execute 'lock table ' || v_tabelas || ' in access exclusive mode';
       v_ok := true;
     exception when lock_not_available or deadlock_detected then
-      perform pg_sleep(0.1 + random() * 0.3);
+      perform pg_sleep(0.1 + random() * 0.4);
     end;
     exit when v_ok;
   end loop;

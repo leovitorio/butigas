@@ -51,3 +51,11 @@
   .menu-aberto .casca-veu { display: block; position: fixed; inset: 0; z-index: 1050; background: rgba(11, 24, 46, 0.45); backdrop-filter: blur(3px); animation: fundoEntra 0.2s ease-out; }
   .casca > .casca-conteudo { margin-left: 0; }
 }
+
+/* Celular: o botão do menu fica à direita, depois do sininho, e a gaveta abre pela direita */
+@media (max-width: 899px) {
+  .casca-topo-marca { order: 1; }
+  .casca-topo-acoes { order: 2; }
+  .casca .casca-abrir { order: 3; margin-right: -0.35rem; }
+  .casca-lateral { left: auto; right: 0; border-right: none; border-left: 1px solid var(--borda); border-radius: 22px 0 0 22px; transform: translateX(105%); }
+}

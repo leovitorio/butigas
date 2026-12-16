@@ -191,3 +191,4 @@
 /* Segurar o botão não abre menu de imagem nem seleciona texto no celular */
 .assistente-botao { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .assistente-botao svg { pointer-events: none; }
+.assistente-passos { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; font-size: 0.93rem; }
