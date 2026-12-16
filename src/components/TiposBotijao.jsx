@@ -3,13 +3,16 @@ import Botijao from './Botijao.jsx';
 import { TIPOS_BOTIJAO } from '../lib/botijoes.js';
 import './tipos-botijao.css';
 
-/** Cartões com a imagem de cada tipo; dá para marcar vários. marcados: lista de códigos ("P13"). */
-export default function TiposBotijao({ marcados, onAlternar, destacarComum }) {
+/**
+ * Cartões com a imagem de cada tipo; dá para marcar vários. marcados: lista de códigos ("P13").
+ * rodape(tipo): conteúdo extra dentro do cartão marcado (ex.: valores do depósito).
+ */
+export default function TiposBotijao({ marcados, onAlternar, destacarComum, rodape }) {
   return (
     <div className="tipos" role="group" aria-label="Tipos de botijão">
       {TIPOS_BOTIJAO.map((t) => {
         const ativo = marcados.includes(t.id);
-        return (
+        const botao = (
           <button key={t.id} type="button" role="checkbox" aria-checked={ativo} aria-label={`${t.id}, ${t.kg} kg. ${t.uso}`}
             className={ativo ? 'ativo' : ''} onClick={() => onAlternar(t.id)}>
             {destacarComum && t.comum && <span className="tipo-comum">Mais pedido</span>}
@@ -18,6 +21,14 @@ export default function TiposBotijao({ marcados, onAlternar, destacarComum }) {
             <strong>{t.id} · {t.kg} kg</strong>
             <small>{t.uso}</small>
           </button>
+        );
+        if (!rodape) return botao;
+        // Com rodapé, o cartão é a caixa toda: o botão marca o tipo e os campos ficam embaixo
+        return (
+          <div key={t.id} className={`tipo-item${ativo ? ' ativo' : ''}`}>
+            {botao}
+            {ativo && <div className="tipo-rodape">{rodape(t)}</div>}
+          </div>
         );
       })}
     </div>

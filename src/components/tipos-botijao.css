@@ -10,3 +10,9 @@
 .tipo-comum { position: absolute; top: 0.6rem; left: 0.6rem; padding: 0.12rem 0.5rem; border-radius: 99px; font-size: 0.72rem; font-weight: 800; color: #fff; background: var(--chama); }
 .tipo-marca { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-content: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; background: #fff; border: 1.5px solid var(--borda-forte); }
 .tipos .ativo .tipo-marca { background: var(--chama); border-color: var(--chama); }
+
+/* Cartão com rodapé (valores do depósito): a caixa é o .tipo-item */
+.tipos .tipo-item { display: flex; flex-direction: column; min-width: 0; background: #fff; border: 1.5px solid var(--borda); border-radius: var(--raio); transition: border-color var(--transicao), box-shadow var(--transicao), background var(--transicao); }
+.tipos .tipo-item.ativo { border-color: var(--chama); background: var(--chama-clara); box-shadow: 0 0 0 4px var(--chama-anel); }
+.tipos .tipo-item > button, .tipos .tipo-item > button.ativo { border: none; background: none; box-shadow: none; }
+.tipo-rodape { display: flex; flex-direction: column; gap: 0.45rem; padding: 0 0.7rem 0.8rem; }
