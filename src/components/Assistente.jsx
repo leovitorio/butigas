@@ -146,7 +146,7 @@ export default function Assistente() {
   const [, setInstalacao] = useState(0);
   useEffect(() => aoMudarInstalacao(() => setInstalacao((n) => n + 1)), []);
   const daParaInstalar = !jaInstalado() && (podeInstalar() || ehIphone());
-  const opcoes = (atual ? ASSUNTOS[atual].mais : [...INICIAIS.slice(0, 1), ...(daParaInstalar ? ['instalar'] : []), ...INICIAIS.slice(1)])
+  const opcoes = (atual ? ASSUNTOS[atual].mais : [...INICIAIS, ...(daParaInstalar ? ['instalar'] : [])])
     .filter((id) => id !== 'instalar' || daParaInstalar);
   const atendendo = ['pedir', 'acompanhar'].includes(atual); // a tela do pedido ocupa o painel
 
@@ -202,7 +202,7 @@ export default function Assistente() {
           {/* As opções aparecem na conversa, logo abaixo da última fala do Jãozin */}
           {!atendendo && !pensando && opcoes.length > 0 && (
             <div className="assistente-opcoes" role="group" aria-label="Escolha um assunto">
-              {opcoes.map((id) => <button type="button" key={id} onClick={() => perguntar(id)}>{ASSUNTOS[id].pergunta}</button>)}
+              {opcoes.map((id) => <button type="button" key={id} className={id === 'instalar' ? 'destaque' : undefined} onClick={() => perguntar(id)}>{ASSUNTOS[id].pergunta}</button>)}
             </div>
           )}
           {/* No fim de toda conversa: encerrar com o Jãozin. No meio do pedido, ele continua no servidor. */}

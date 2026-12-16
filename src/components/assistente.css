@@ -192,3 +192,6 @@
 .assistente-botao { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .assistente-botao svg { pointer-events: none; }
 .assistente-passos { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; font-size: 0.93rem; }
+/* "Instalar o app": última opção, com as cores invertidas para chamar atenção */
+.assistente-opcoes button.destaque { color: #fff; background: var(--chama); border-color: var(--chama); }
+.assistente-opcoes button.destaque:hover { background: var(--chama-escura); border-color: var(--chama-escura); }
