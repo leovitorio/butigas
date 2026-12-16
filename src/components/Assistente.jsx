@@ -27,7 +27,7 @@ const ASSUNTOS = {
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
 const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar'];
-const CHAVE = 'butigas-buti-visto'; // o balão de boas-vindas aparece uma vez por visita
+const CHAVE = 'butigas-balao-dispensado'; // fechado no X, o balão não volta nesta visita
 
 const jaViu = () => { try { return Boolean(sessionStorage.getItem(CHAVE)); } catch { return false; } };
 const marcarVisto = () => { try { sessionStorage.setItem(CHAVE, '1'); } catch { /* sem armazenamento */ } };
@@ -86,9 +86,13 @@ export default function Assistente() {
   const painel = useRef(null);
   const rolagem = useRef(null);
 
-  useEffect(() => { // espera a animação de abertura do app terminar
+  // O balão aparece depois da abertura do app, sempre que a janela estiver fechada (até a pessoa dispensar no X)
+  useEffect(() => {
     if (jaViu()) return undefined;
-    const t = setTimeout(() => setBalao(true), 5500);
+    let t;
+    const mostrar = () => { t = setTimeout(() => setBalao(true), 700); };
+    if (window.butigasPronto && !document.getElementById('abertura')) mostrar();
+    else window.addEventListener('butigas-pronto', () => setTimeout(mostrar, 600), { once: true });
     return () => clearTimeout(t);
   }, []);
   useEffect(() => { if (aberto) painel.current?.focus(); }, [aberto]);
@@ -105,7 +109,7 @@ export default function Assistente() {
   const rolar = () => setTimeout(() => rolagem.current?.scrollTo({ top: rolagem.current.scrollHeight, behavior: 'smooth' }), 30);
   useEffect(() => { rolar(); }, [conversa, pensando]);
 
-  function abrir() { marcarVisto(); setBalao(false); setAberto(true); mexeu(); }
+  function abrir() { setAberto(true); mexeu(); }
   function fechar() { setAberto(false); setTimeout(() => botao.current?.focus(), 0); }
   function dispensar() { marcarVisto(); setBalao(false); }
   function perguntar(id) { atividade.current = Date.now(); setConversa((c) => [...c, id]); setPensando(true); painel.current?.focus(); }
@@ -123,13 +127,13 @@ export default function Assistente() {
 
   const flutuante = (
       <>
-        {balao && (
+        {balao && !atendendo && (
           <div className="assistente-balao">
-            <button type="button" className="assistente-ola" onClick={abrir}><strong>Oi, eu sou o Jãozin!</strong>Posso te ajudar a pedir seu gás?</button>
+            <button type="button" className="assistente-ola" onClick={abrir}><strong>Olá, como posso ajudar?</strong>Sou o Jãozin, do Butigás.</button>
             <button type="button" className="btn-icone" aria-label="Dispensar a mensagem" onClick={dispensar}><X size={16} /></button>
           </div>
         )}
-        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozin' : 'Abrir o assistente Jãozin'} onClick={abrir}><AvatarButi tamanho={74} acenando={balao} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
+        <button ref={botao} type="button" className="assistente-botao" aria-label={atendendo ? 'Voltar ao seu pedido com o Jãozin' : 'Abrir o assistente Jãozin'} onClick={abrir}><AvatarButi tamanho={74} acenando={balao && !atendendo} />{atendendo && <span className="assistente-marca" aria-hidden="true"><MessageCircle size={14} /></span>}</button>
       </>
   );
 

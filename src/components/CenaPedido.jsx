@@ -46,71 +46,93 @@ export default function CenaPedido() {
         <rect x="0" y="410" width="640" height="60" fill="#0b2c5c" opacity=".55" />
         <path d="M0 440H640" stroke="#fff" strokeOpacity=".5" strokeWidth="4" strokeDasharray="26 22" className="cp-faixa" />
 
-        {/* revenda */}
+        {/* revenda: porta de 2,10 m = 150 unidades (1 m ≈ 71) */}
         <g className="cp-revenda">
-          <rect x="22" y="250" width="170" height="142" rx="6" fill="#fff" />
-          <path d="M14 250h186l-10-34H24z" fill="#104fa2" />
-          <path d="M24 216h22l-4 34H14zM68 216h22l2 34H64zM112 216h22l6 34h-26zM156 216h22l12 34h-26z" fill="#fff" opacity=".9" />
-          <rect x="40" y="186" width="134" height="30" rx="8" fill="#0b3a78" />
-          <text x="107" y="207" textAnchor="middle" className="cp-placa">REVENDA</text>
-          <rect x="36" y="270" width="78" height="60" rx="4" fill="#dbe7f7" />
-          <use href="#cp-gas" x="42" y="292" width="20" height="24" /><use href="#cp-gas" x="64" y="292" width="20" height="24" /><use href="#cp-gas" x="86" y="292" width="20" height="24" />
-          <rect x="128" y="290" width="48" height="102" rx="3" fill="#104fa2" opacity=".85" />
-          <circle cx="168" cy="342" r="3" fill="#fff" />
-          <g className="cp-pino">
+          <rect x="18" y="206" width="186" height="186" rx="6" fill="#fff" />
+          <path d="M10 206h202l-10-36H20z" fill="#104fa2" />
+          <path d="M20 170h24l-4 36H10zM68 170h24l2 36H64zM116 170h24l6 36h-26zM164 170h24l14 36h-26z" fill="#fff" opacity=".9" />
+          <rect x="40" y="132" width="142" height="32" rx="8" fill="#0b3a78" />
+          <text x="111" y="154" textAnchor="middle" className="cp-placa">REVENDA</text>
+          <rect x="32" y="234" width="84" height="70" rx="4" fill="#dbe7f7" />
+          <use href="#cp-gas" x="38" y="270" width="22" height="27" /><use href="#cp-gas" x="62" y="270" width="22" height="27" /><use href="#cp-gas" x="86" y="270" width="22" height="27" />
+          <rect x="132" y="242" width="56" height="150" rx="3" fill="#104fa2" opacity=".85" />
+          <circle cx="178" cy="322" r="3.5" fill="#fff" />
+          <g transform="translate(4 -62)"><g className="cp-pino">
             <path d="M107 120c-16 0-28 12-28 27 0 21 28 45 28 45s28-24 28-45c0-15-12-27-28-27z" fill="#fff" />
             <circle cx="107" cy="147" r="10" fill="#104fa2" />
-          </g>
+          </g></g>
+        </g>
+        {/* a busca do Jãozin chegando à revenda */}
+        <g className="cp-busca">
+          <circle cx="111" cy="250" r="50" /><circle cx="111" cy="250" r="50" /><circle cx="111" cy="250" r="50" />
         </g>
 
-        {/* casa */}
-        <g className="cp-casa">
-          <path d="M440 262l90-72 90 72z" fill="#fff" opacity=".95" />
-          <rect x="452" y="258" width="156" height="134" fill="#f4f7fb" />
-          <rect x="470" y="286" width="44" height="40" rx="3" fill="#bcd3f0" /><path d="M492 286v40M470 306h44" stroke="#fff" strokeWidth="3" />
-          <rect x="540" y="300" width="46" height="92" rx="3" fill="#0b3a78" /><circle cx="577" cy="348" r="3" fill="#fff" />
-        </g>
-        {/* busca: ondas saindo da casa */}
-        <g className="cp-busca">
-          <circle cx="530" cy="300" r="60" /><circle cx="530" cy="300" r="60" /><circle cx="530" cy="300" r="60" />
+        {/* casa: na mesma escala (porta de 150) */}
+        <g className="cp-casa" transform="translate(-12 0)">
+          <path d="M426 212l112-92 112 92z" fill="#fff" opacity=".95" />
+          <rect x="442" y="206" width="192" height="186" fill="#f4f7fb" />
+          <rect x="458" y="240" width="64" height="62" rx="3" fill="#bcd3f0" /><path d="M490 240v62M458 271h64" stroke="#fff" strokeWidth="3" />
+          <rect x="560" y="242" width="58" height="150" rx="3" fill="#0b3a78" /><circle cx="607" cy="322" r="3.5" fill="#fff" />
         </g>
         {/* caminho da revenda até a casa */}
         <path className="cp-rota" d="M150 425C260 455 380 400 520 425" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 14" />
 
-        {/* pessoa: pede pelo celular, depois recebe o botijão */}
-        <g className="cp-pessoa" transform="translate(432 228) scale(1.25)">
-          <ellipse cx="0" cy="131" rx="30" ry="5" fill="#04142f" opacity=".25" />
-          <path d="M-15 72h13l-1 56h-11zM2 72h13l-1 56H3z" fill="url(#cp-jeans)" />
-          <path d="M-17 126h17v6h-20q-2-5 3-6zM2 126h17q5 1 3 6H2z" fill="#1d2433" />
-          <path d="M-21 28q0-12 12-14h18q12 2 12 14l-3 46h-36z" fill="url(#cp-blusa)" />
-          <path d="M-6 16q6 8 12 0" fill="none" stroke="#c8d3e2" strokeWidth="2" />
-          <rect x="-5" y="4" width="10" height="13" rx="3" fill="url(#cp-pele)" />
-          {/* braço esquerdo, solto */}
-          <path d="M-19 24q-9 20-7 46" fill="none" stroke="url(#cp-blusa)" strokeWidth="11" strokeLinecap="round" />
-          <circle cx="-26" cy="72" r="5" fill="url(#cp-pele)" />
+        {/* pessoa: 1,70 m na escala da casa; pede pelo celular e depois recebe o botijão */}
+        <g className="cp-pessoa" transform="translate(466 271) scale(0.74)">
+          <ellipse cx="0" cy="164" rx="40" ry="6" fill="#04142f" opacity=".28" />
+          {/* pernas (calça jeans) */}
+          <path d="M-19 84h17l-2 72h-13zM2 84h17l-3 72H4z" fill="url(#cp-jeans)" />
+          <path d="M-12 100q2 24 0 52M10 100q-2 24 0 52" stroke="#16294a" strokeWidth="1.5" opacity=".5" fill="none" />
+          {/* tênis */}
+          <path d="M-22 154h20v8h-24q-1-7 4-8zM3 154h20q6 1 5 8H3z" fill="#fff" />
+          <path d="M-26 161h24v3h-24zM3 161h25v3H3z" fill="#9aa6b5" />
+          {/* camiseta */}
+          <path d="M-24 30q2-14 16-16h16q14 2 16 16l4 24-9 3-2-10 1 39h-36l1-39-2 10-9-3z" fill="url(#cp-blusa)" />
+          <path d="M-8 14q8 9 16 0" fill="#c9a389" />
+          <path d="M-8 14q8 10 16 0" fill="none" stroke="#c7d3e3" strokeWidth="2.5" />
+          <path d="M-17 50q-1 20 1 36M17 52q1 18-1 34" stroke="#c7d3e3" strokeWidth="1.4" fill="none" />
+          <path d="M-14 66h28" stroke="#104fa2" strokeWidth="5" opacity=".9" />
+          {/* pescoço */}
+          <path d="M-6 2h12v14q-6 4-12 0z" fill="#b97a54" />
+          {/* braço esquerdo, solto, com a mão */}
+          <path d="M-27 50q-6 18-4 34" fill="none" stroke="url(#cp-pele)" strokeWidth="9" strokeLinecap="round" />
+          <ellipse cx="-31" cy="88" rx="5" ry="6.5" fill="#c98b62" />
           {/* cabeça */}
-          <ellipse cx="0" cy="-10" rx="14" ry="16" fill="url(#cp-pele)" />
-          <path d="M-15 -12q-2-20 15-21 17 1 15 21-4-11-15-12-11 1-15 12z" fill="#2a1b14" />
-          <path d="M-14 -10q-3 10 1 16" fill="none" stroke="#2a1b14" strokeWidth="3" strokeLinecap="round" />
-          <path d="M-9 -9h5M4 -9h5" stroke="#3b2a20" strokeWidth="1.6" strokeLinecap="round" />
-          <circle cx="-6" cy="-4.5" r="1.7" fill="#1d1410" /><circle cx="6" cy="-4.5" r="1.7" fill="#1d1410" />
-          <path d="M0 -3v5" stroke="#a5694a" strokeWidth="1.4" strokeLinecap="round" />
-          <path className="cp-boca" d="M-5 5q5 4 10 0" fill="none" stroke="#7a3b2a" strokeWidth="1.8" strokeLinecap="round" />
-          <ellipse cx="-13.5" cy="-3" rx="2" ry="3.5" fill="#b97a54" />
+          <path d="M-14 -14q0-20 14-20t14 20v8q0 16-14 18-14-2-14-18z" fill="url(#cp-pele)" />
+          <ellipse cx="-14.5" cy="-6" rx="3" ry="4.5" fill="#b97a54" />
+          <ellipse cx="14.5" cy="-6" rx="3" ry="4.5" fill="#c98b62" />
+          {/* cabelo cacheado */}
+          <g fill="#2a1b14">
+            <circle cx="-12" cy="-26" r="8" /><circle cx="-2" cy="-31" r="9" /><circle cx="10" cy="-28" r="8.5" /><circle cx="17" cy="-18" r="7" />
+            <circle cx="-18" cy="-16" r="7" /><circle cx="-19" cy="-5" r="5.5" /><circle cx="19" cy="-7" r="5" /><circle cx="4" cy="-22" r="7" />
+          </g>
+          <path d="M-12 -17q12-8 25 0" fill="#2a1b14" />
+          {/* rosto */}
+          <path d="M-9 -12q3-2 6 0M3 -12q3-2 6 0" stroke="#2a1b14" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+          <g className="cp-olhos">
+            <ellipse cx="-6" cy="-6" rx="2.6" ry="2.2" fill="#fff" /><ellipse cx="6" cy="-6" rx="2.6" ry="2.2" fill="#fff" />
+            <circle cx="-5.5" cy="-5.8" r="1.6" fill="#3b2416" /><circle cx="6.5" cy="-5.8" r="1.6" fill="#3b2416" />
+            <circle cx="-5" cy="-6.4" r=".55" fill="#fff" /><circle cx="7" cy="-6.4" r=".55" fill="#fff" />
+          </g>
+          <path d="M0 -4q-2 5 0 6q1.5 .5 2-.5" stroke="#a0603f" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+          <ellipse cx="-9" cy="1" rx="3" ry="1.8" fill="#e07b6a" opacity=".35" /><ellipse cx="9" cy="1" rx="3" ry="1.8" fill="#e07b6a" opacity=".35" />
+          <path className="cp-boca" d="M-4 5q4 3 8 0" fill="none" stroke="#8a3b2e" strokeWidth="1.8" strokeLinecap="round" />
+          {/* luz do celular no rosto */}
+          <ellipse cx="4" cy="6" rx="16" ry="12" fill="url(#cp-brilho)" opacity=".35" className="cp-cel-reflexo" />
           {/* braço direito com o celular */}
           <g className="cp-braco-cel">
-            <path d="M19 24q8 18 0 30q-6 6-12-8" fill="none" stroke="url(#cp-blusa)" strokeWidth="11" strokeLinecap="round" />
-            <rect x="-2" y="26" width="12" height="20" rx="2.5" fill="#142033" />
-            <rect x="-0.5" y="28" width="9" height="15" rx="1.5" fill="#9fd0ff" className="cp-cel-luz" />
-            <circle cx="5" cy="46" r="5" fill="url(#cp-pele)" />
+            <path d="M25 50q8 18-2 26q-8 5-16-4" fill="none" stroke="url(#cp-pele)" strokeWidth="9" strokeLinecap="round" />
+            <rect x="-2" y="48" width="15" height="25" rx="3" fill="#142033" transform="rotate(-8 5 60)" />
+            <rect x="0" y="50.5" width="11" height="20" rx="2" fill="#9fd0ff" className="cp-cel-luz" transform="rotate(-8 5 60)" />
+            <path d="M2 70q4 4 10 1l1-8q-6-2-11 1z" fill="#c98b62" />
           </g>
           {/* botijão recebido */}
-          <use href="#cp-gas" x="20" y="92" width="34" height="40" className="cp-recebido" />
+          <use href="#cp-gas" x="24" y="112" width="40" height="48" className="cp-recebido" />
         </g>
 
         {/* motoboy */}
         <g className="cp-moto-trilha">
-          <g className="cp-moto" transform="translate(150 432)">
+          <g className="cp-moto" transform="translate(140 432) scale(1.12)">
             <ellipse cx="0" cy="2" rx="48" ry="5" fill="#04142f" opacity=".3" />
             <g transform="translate(-30 -16)"><g className="cp-roda"><circle r="16" fill="#142033" /><circle r="8" fill="#9aa6b5" /><path d="M-8 0h16M0 -8v16" stroke="#142033" strokeWidth="2" /></g></g>
             <g transform="translate(32 -16)"><g className="cp-roda"><circle r="16" fill="#142033" /><circle r="8" fill="#9aa6b5" /><path d="M-8 0h16M0 -8v16" stroke="#142033" strokeWidth="2" /></g></g>

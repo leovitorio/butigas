@@ -37,12 +37,11 @@
 .ato-2 .cp-pino { animation: cp-pula 0.9s ease-in-out 0.8s infinite alternate; }
 @keyframes cp-pula { to { transform: translateY(-8px); } }
 .cp-rota { stroke-dashoffset: 0; opacity: 0; }
-.ato-2 .cp-rota, .ato-3 .cp-rota { opacity: 0.85; }
 
 /* Ato 3: o motoboy sai da revenda e vai até a casa */
 .cp-moto-trilha { transform: translateX(0); }
-.ato-3 .cp-moto-trilha { transform: translateX(185px); transition: transform 2.8s cubic-bezier(0.45, 0, 0.3, 1); }
-.ato-4 .cp-moto-trilha { transform: translateX(185px); transition: none; }
+.ato-3 .cp-moto-trilha { transform: translateX(225px); transition: transform 2.8s cubic-bezier(0.45, 0, 0.3, 1), opacity 0.45s ease; }
+.ato-4 .cp-moto-trilha { transform: translateX(225px); transition: none; }
 .ato-1 .cp-moto-trilha { transition: none; }
 .cp-roda > * { transition: none; }
 .cp-roda { transform-box: fill-box; transform-origin: center; }
@@ -61,7 +60,10 @@
 .ato-4 .cp-carga { opacity: 0; }
 .cp-ok { opacity: 0; transform: translateY(10px); }
 .ato-4 .cp-ok { opacity: 1; transform: none; transition-delay: 0.5s; }
-.ato-4 .cp-boca { d: path('M-6 3q6 7 12 0'); }
+.ato-4 .cp-boca { d: path('M-5 4q5 6 10 0'); }
+.cp-olhos { transform-box: fill-box; transform-origin: center; animation: cp-pisca 4s infinite; }
+@keyframes cp-pisca { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(0.1); } }
+.ato-4 .cp-cel-reflexo { opacity: 0; }
 
 /* Passos embaixo da cena: dá para tocar e ver cada um */
 .cena-passos { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
@@ -73,3 +75,12 @@
 .cena-passos .atual .cena-passo-ic { background: #fff; color: var(--chama); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.2); }
 @media (max-width: 420px) { .cena-passos button { font-size: 0.7rem; } }
 @media (prefers-reduced-motion: reduce) { .cena-pedido * { animation: none !important; transition: none !important; } }
+
+/* Uma etapa por vez: cada ato mostra só o que importa nele */
+.cp-revenda, .cp-casa, .cp-pessoa, .cp-moto-trilha, .cp-rota { opacity: 0; }
+.ato-1 .cp-casa, .ato-1 .cp-pessoa { opacity: 1; }
+.ato-2 .cp-revenda { opacity: 1; }
+.ato-3 .cp-revenda, .ato-3 .cp-moto-trilha, .ato-3 .cp-casa { opacity: 1; }
+.ato-3 .cp-rota { opacity: 0.85; }
+.ato-4 .cp-casa, .ato-4 .cp-pessoa, .ato-4 .cp-moto-trilha { opacity: 1; }
+.cp-moto-trilha { transition-property: opacity, transform; }
