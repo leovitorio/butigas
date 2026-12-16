@@ -1100,6 +1100,48 @@ async function main() {
   }
 
   {
+    console.log('\n18d. Retenção dos dados dos clientes (LGPD)');
+    await limparPendentes();
+    const cl = await clienteComTag();
+    await su.query(`update auth.users set is_anonymous = true where id = $1`, [cl.uid]);
+    const pe = await criarPedido(cl);
+    await ofertar(dono1, pe); const ac = await aceitar(cl, await ofertaDe(pe, R1));
+    await esperarErro('com pedido em andamento, não apaga', () => um(su, cl.uid, `select excluir_meus_dados()`), 'pedido_em_andamento');
+    await um(su, dono1, `select confirmar_entrega($1,$2,-19.93,-43.93)`, [pe, ac.codigo_entrega]);
+    const lim = async () => (await q1(`select _limpar_dados_antigos() as r`)).r;
+    await lim();
+    esperar('entrega recente continua com os dados', (await q1(`select codigo_entrega from pedidos where id=$1`, [pe])).codigo_entrega !== null);
+    await su.query(`update pedidos set entregue_em = now() - interval '91 days' where id=$1`, [pe]);
+    const r1 = await lim();
+    const pa = await q1(`select lat, entrega_lat, codigo_entrega, token_acompanhamento, token_entregador, bairro, valor, itens, status from pedidos where id=$1`, [pe]);
+    esperar('90 dias depois da entrega, o pedido fica sem dados pessoais', r1.pedidos_entregues >= 1 && pa.lat === null && pa.entrega_lat === null && pa.codigo_entrega === null && pa.token_acompanhamento === null && pa.token_entregador === null, pa);
+    esperar('e mantém bairro, valor, botijões e situação', pa.bairro && Number(pa.valor) === 120 && pa.itens && pa.status === 'entregue', pa);
+    esperar('a comissão do pedido continua lá', (await q1(`select count(*)::int n from lancamentos where pedido_id=$1`, [pe])).n === 1);
+    const pc = await criarPedido(cl); await um(su, cl.uid, `select cancelar_pedido($1,'cliente_desistiu')`, [pc]);
+    await su.query(`update pedidos set cancelado_em = now() - interval '31 days', lat = -19.9 where id=$1`, [pc]);
+    await lim();
+    esperar('cancelado há 30 dias também é anonimizado', (await q1(`select lat, token_acompanhamento from pedidos where id=$1`, [pc])).token_acompanhamento === null);
+    esperar('o endereço do cliente ativo fica guardado', (await q1(`select endereco_completo from tags where codigo=$1`, [cl.codigo])).endereco_completo !== null);
+    await su.query(`update pedidos set criado_em = now() - interval '13 months' where tag_id = (select id from tags where codigo=$1)`, [cl.codigo]);
+    await su.query(`update tags set ativada_em = now() - interval '13 months' where codigo=$1`, [cl.codigo]);
+    await lim();
+    const tg = await q1(`select endereco_completo, nome_cliente, lat, status from tags where codigo=$1`, [cl.codigo]);
+    esperar('12 meses sem pedir: o endereço guardado é apagado', tg.endereco_completo === null && tg.lat === null && tg.status === 'ativa', tg);
+
+    const c2 = await clienteComTag();
+    await su.query(`update auth.users set is_anonymous = true where id = $1`, [c2.uid]);
+    const p2 = await criarPedido(c2); await ofertar(dono1, p2); const a2 = await aceitar(c2, await ofertaDe(p2, R1));
+    await um(su, dono1, `select confirmar_entrega($1,$2,-19.93,-43.93)`, [p2, a2.codigo_entrega]);
+    await esperarErro('anon não apaga dados', () => como(su, null, `select excluir_meus_dados()`, [], { role: 'anon' }), 'permission denied');
+    await esperarErro('revenda não usa o botão do cliente', () => um(su, dono1, `select excluir_meus_dados()`), 'sem_permissao');
+    const ex = (await um(su, c2.uid, `select excluir_meus_dados() as r`)).r;
+    const t2 = await q1(`select status, user_id, endereco_completo, telefone_cliente from tags where codigo=$1`, [c2.codigo]);
+    const p2d = await q1(`select codigo_entrega, lat, valor from pedidos where id=$1`, [p2]);
+    esperar('Excluir meus dados apaga na hora endereço, pedidos e a conta do aparelho', ex.ok && ex.conta_apagada && t2.status === 'livre' && t2.user_id === null && t2.endereco_completo === null && t2.telefone_cliente === null && p2d.codigo_entrega === null && Number(p2d.valor) === 120, { ex, t2, p2d });
+    esperar('a conta anônima saiu do banco', (await q1(`select count(*)::int n from auth.users where id=$1`, [c2.uid])).n === 0);
+  }
+
+  {
     console.log('\n18c. Pagamento das faturas por Pix');
     const fat = (await q1(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento) values ($1, '2026-01-12', '2026-01-18', 10.50, '2026-01-21') returning id`, [R1])).id;
     const dados = (await um(su, dono1, `select fatura_para_pix($1) as r`, [fat])).r;

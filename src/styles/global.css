@@ -603,3 +603,10 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .rodape-legal nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.2rem; }
 .rodape-legal a { font-weight: 700; font-size: 0.92rem; }
 .rodape-legal small { color: var(--texto-suave); }
+
+/* Meus pedidos: seus dados */
+.meus-dados { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1rem; }
+.meus-dados > div { flex: 1 1 240px; }
+.meus-dados h2 { margin: 0 0 0.2rem; font-size: 1.1rem; }
+.meus-dados p { margin: 0; }
+.meus-dados-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: var(--chama); background: var(--chama-clara); }

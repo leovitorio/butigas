@@ -8,6 +8,7 @@ import Botijao from '../components/Botijao.jsx';
 import Assistente from '../components/Assistente.jsx';
 import CenaPedido from '../components/CenaPedido.jsx';
 import RodapeLegal from '../components/RodapeLegal.jsx';
+import CompartilharApp from '../components/CompartilharApp.jsx';
 import { TIPOS_BOTIJAO } from '../lib/botijoes.js';
 import './inicio.css';
 
@@ -40,6 +41,7 @@ export default function Inicio() {
       <header className="cabecalho">
         <Marca />
         <nav className="ini-topo-links" aria-label="Acessos">
+          <CompartilharApp />
           <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Revendas</Link>
           <Link to="/admin/login" className="btn btn-texto btn-peq inicio-admin" aria-label="Administração"><LockKeyhole size={16} /><span className="ini-topo-texto">Administração</span></Link>
         </nav>

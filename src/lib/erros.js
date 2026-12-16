@@ -53,6 +53,7 @@ const MENSAGENS = {
   localizacao_obrigatoria: 'Localize a revenda no mapa antes de cadastrar.',
   fatura_inexistente: 'Fatura não encontrada ou já paga.',
   fatura_paga: 'Esta fatura já está paga.',
+  pedido_em_andamento: 'Você tem um pedido em andamento. Espere a entrega (ou cancele o pedido) e tente de novo.',
   pix_nao_configurado: 'O pagamento por Pix ainda não foi ligado pelo Butigás. Tente mais tarde.',
   pix_falhou: 'Não conseguimos gerar o Pix agora. Tente de novo em instantes.',
   acao_invalida: 'Ação inválida.',

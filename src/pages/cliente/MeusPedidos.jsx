@@ -1,4 +1,9 @@
 import { useCallback, useState } from 'react';
+import { ShieldCheck, Trash2 } from 'lucide-react';
+import { Aviso } from '../../components/Estados.jsx';
+import { Confirmacao } from '../../components/Modal.jsx';
+import { excluirMeusDados } from '../../lib/meusDados.js';
+import { mensagemErro } from '../../lib/erros.js';
 import { ArrowRight, Flame, PackageOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import MenuSite from '../../components/MenuSite.jsx';
@@ -30,6 +35,15 @@ export default function MeusPedidos() {
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState(null);
   const notif = useNotificacoes(sb, Boolean(lista?.length));
+  const [excluir, setExcluir] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  async function apagar() {
+    setOcupado(true); setMsg(null);
+    try { await excluirMeusDados(sb); setLista([]); setMsg({ tipo: 'ok', texto: 'Pronto: apagamos o seu nome, o endereço e os dados dos seus pedidos. Quando quiser, é só pedir de novo.' }); }
+    catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); setExcluir(false); }
+  }
 
   const carregar = useCallback(async () => {
     try {
@@ -54,6 +68,7 @@ export default function MeusPedidos() {
   return (
     <MenuSite topo={lista?.length > 0 && <Sininho n={notif} />}>
       <h1>Meus pedidos</h1>
+      {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       {erro && !lista && <Erro erro={erro} onTentar={carregar} />}
       {!lista ? !erro && <Carregando /> : lista.length === 0 ? (
         <Vazio icone={PackageOpen} titulo="Nenhum pedido neste aparelho">
@@ -76,6 +91,19 @@ export default function MeusPedidos() {
           ))}
         </div>
       )}
+      {lista?.length > 0 && (
+        <div className="cartao meus-dados">
+          <span className="meus-dados-ic"><ShieldCheck size={22} /></span>
+          <div>
+            <h2>Seus dados</h2>
+            <p className="suave">Guardamos o seu nome e endereço só para as entregas. Eles saem sozinhos 90 dias depois de cada entrega, mas você pode apagar tudo agora.</p>
+          </div>
+          <button type="button" className="btn btn-sec" onClick={() => setExcluir(true)}><Trash2 size={18} />Excluir meus dados</button>
+        </div>
+      )}
+      <Confirmacao aberto={excluir} titulo="Excluir os seus dados?" textoSim="Sim, excluir meus dados" perigo ocupado={ocupado} onSim={apagar} onNao={() => setExcluir(false)}>
+        Vamos apagar o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Os pedidos somem desta tela e não dá para desfazer.
+      </Confirmacao>
     </MenuSite>
   );
 }

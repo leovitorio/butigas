@@ -11,6 +11,7 @@ import { acharCidade } from '../lib/endereco.js';
 import LogoAnimado from './LogoAnimado.jsx';
 import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.js';
 import { Concordancia } from './RodapeLegal.jsx';
+import { excluirMeusDados } from '../lib/meusDados.js';
 import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
@@ -18,7 +19,8 @@ const ASSUNTOS = {
   pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: qual botijão você precisa?', acao: 'pedido', mais: [] },
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },
   finalizar: { pergunta: 'Finalizar conversa com o Jãozin', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozin. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
-  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'pagar'] },
+  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'excluir'] },
+  excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, espere a entrega primeiro.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
   verificar: { pergunta: 'Minha revenda está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp da revenda.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro minha revenda?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Me conta o nome da revenda, a cidade e o WhatsApp, que a nossa equipe cadastra e te manda o código de acesso.', acao: 'cadastrar', mais: ['verificar', 'entrar'] },
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como revenda'], mais: ['verificar', 'pedir'] },
@@ -27,7 +29,7 @@ const ASSUNTOS = {
   demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada revenda mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
-const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar'];
+const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar', 'excluir'];
 // A conversa fica guardada nesta aba: ao trocar de tela e voltar, continua de onde parou.
 // Parada há mais de 30 minutos sem ser finalizada, recomeça (o pedido em andamento continua no servidor).
 const CONVERSA = 'butigas-jaozinho-conversa';
@@ -160,6 +162,7 @@ export default function Assistente() {
                     {ultima && (a.acao === 'pedido' || a.acao === 'acompanhar') && <PedidoNoButi soAcompanhar={a.acao === 'acompanhar'} onRolar={rolarAte} onFala={perguntar} />}
                     {ultima && a.acao === 'verificar' && <Verificar onMudou={rolar} onCadastrar={() => perguntar('cadastrar')} />}
                     {ultima && a.acao === 'anteriores' && <PedidosAnteriores onFala={perguntar} onRolar={rolar} />}
+                    {ultima && a.acao === 'excluir' && <ExcluirDados onMudou={rolar} />}
                     {ultima && a.acao === 'cadastrar' && <Cadastrar onMudou={rolar} />}
                     {a.ir && <Link to={a.ir[0]} className="btn btn-peq">{a.ir[1]}<ArrowRight size={17} /></Link>}
                   </>
@@ -266,5 +269,29 @@ function Cadastrar({ onMudou }) {
       <Concordancia acao="pedir o cadastro" revenda />
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
     </form>
+  );
+}
+
+// Apaga os dados do cliente na própria conversa, com uma confirmação
+function ExcluirDados({ onMudou }) {
+  const [res, setRes] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  useCarregandoNoAssistente(ocupado, 'Apagando os seus dados…');
+  async function apagar() {
+    setOcupado(true);
+    try {
+      const sb = supabase('cliente');
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) await excluirMeusDados(sb);
+      setRes({ ok: true });
+    } catch (e) { setRes({ erro: erroAmigavel(e) }); } finally { setOcupado(false); onMudou(); }
+  }
+  if (res?.ok) return <p className="assistente-aviso ok" role="status">Prontinho! Apaguei o seu nome, o endereço e os dados dos seus pedidos neste aparelho. Quando precisar de gás, estou aqui.</p>;
+  return (
+    <div className="assistente-caixa">
+      <button type="button" className="btn btn-bloco btn-perigo" disabled={ocupado} onClick={apagar}>Sim, apagar meus dados</button>
+      <small className="suave">Não dá para desfazer. Os pedidos somem de “Meus pedidos”.</small>
+      {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
+    </div>
   );
 }

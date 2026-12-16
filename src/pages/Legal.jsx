@@ -69,11 +69,15 @@ const PRIVACIDADE = [
     <p>O site guarda no navegador apenas o necessário para funcionar: a sessão de acesso, o identificador anônimo do aparelho, o endereço do último pedido (para sugerir no próximo) e a conversa com o assistente. Não usamos cookies de publicidade nem de rastreamento. Você pode apagar esses dados limpando os dados do site no navegador.</p>
   </>],
   ['prazo', 'Por quanto tempo guardamos', <>
+    <p>Guardamos os seus dados pessoais só pelo tempo em que eles são úteis para a entrega, e a limpeza é automática, todos os dias:</p>
     <ul>
-      <li>Pedidos, entregas, faturas e pagamentos: por até 5 anos, por obrigações fiscais e de defesa do consumidor.</li>
-      <li>Notificações: apagadas automaticamente 30 dias depois de lidas, ou em 90 dias.</li>
-      <li>Registros de códigos de acesso: apagados em 2 dias.</li>
-      <li>Os demais dados, enquanto a conta ou o cadastro existir, ou até você pedir a exclusão, quando a lei permitir.</li>
+      <li><strong>Durante a entrega</strong>: a revenda escolhida vê o seu nome e o endereço. Assim que o pedido termina, ela deixa de ver.</li>
+      <li><strong>90 dias depois da entrega</strong> (ou 30 dias depois de um pedido cancelado ou sem resposta): apagamos do pedido a localização, o código de entrega e os links de acompanhamento. Fica só o que não identifica você: bairro, cidade, botijões, valor e datas, que usamos nas faturas das revendas e na pontualidade.</li>
+      <li><strong>12 meses sem pedir</strong>: apagamos o nome e o endereço guardados para sugerir no próximo pedido.</li>
+      <li><strong>Quando você quiser</strong>: o botão <strong>Excluir meus dados</strong>, em “Meus pedidos” (ou pedindo ao assistente Jãozin), apaga tudo isso na hora. Só espere terminar um pedido em andamento.</li>
+      <li>Registros financeiros das revendas (comissões e faturas): 5 anos, por obrigação fiscal. Eles não têm dados de quem pediu.</li>
+      <li>Notificações: apagadas 30 dias depois de lidas, ou em 90 dias. Registros de códigos de acesso: apagados em 2 dias.</li>
+      <li>Endereços bloqueados por trotes ficam guardados enquanto o bloqueio valer.</li>
     </ul>
   </>],
   ['seguranca', 'Como protegemos', <>
@@ -81,7 +85,7 @@ const PRIVACIDADE = [
   </>],
   ['direitos', 'Seus direitos', <>
     <p>Você pode, a qualquer momento: confirmar se tratamos seus dados, acessá-los, corrigir dados incompletos ou errados, pedir anonimização, bloqueio ou exclusão de dados desnecessários, pedir a portabilidade, saber com quem compartilhamos, retirar o consentimento e se opor a um tratamento (art. 18 da LGPD). Revendas que não queiram mais ser contatadas também podem pedir, e não serão contatadas de novo.</p>
-    <p>Para exercer esses direitos, fale com a gente <Contato />. Respondemos em até 15 dias. Você também pode reclamar à ANPD (gov.br/anpd).</p>
+    <p>Para apagar os seus dados na hora, use o botão <strong>Excluir meus dados</strong> em “Meus pedidos”. Para os demais direitos, fale com a gente <Contato />. Respondemos em até 15 dias. Você também pode reclamar à ANPD (gov.br/anpd).</p>
   </>],
   ['idade', 'Idade mínima', <><p>O {EMPRESA.marca} é destinado a maiores de 18 anos.</p></>],
   ['mudancas', 'Mudanças nesta política', <><p>Podemos atualizar esta política. A data da última atualização fica no topo da página e, em mudanças importantes, avisaremos no próprio app.</p></>],
