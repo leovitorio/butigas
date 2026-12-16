@@ -9,21 +9,14 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import dns from 'node:dns';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-// Domínio próprio: o site passa para ele assim que o DNS aponta para o GitHub Pages.
-// Até lá (ou se o DNS sair do ar), continua no endereço do GitHub, sem derrubar o site.
+// Domínio próprio (o DNS já aponta para o GitHub Pages). O arquivo CNAME vai sempre junto:
+// sem ele, o GitHub tira o domínio e o site sai do ar.
 const DOMINIO = 'butigas.com.br';
-const IPS_GITHUB = ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'];
-async function dominioPronto() {
-  const r = new dns.promises.Resolver({ timeout: 4000, tries: 2 });
-  r.setServers(['8.8.8.8', '1.1.1.1']);
-  try { return (await r.resolve4(DOMINIO)).some((ip) => IPS_GITHUB.includes(ip)); } catch { return false; }
-}
-const comDominio = await dominioPronto();
-const SITE = comDominio ? `https://${DOMINIO}` : 'https://leovitorio.github.io/butigas';
+const comDominio = true;
+const SITE = `https://${DOMINIO}`;
 const pastaSite = path.join(raiz, 'dist-site');
 const auto = args.includes('--auto');
 // --site: refaz e publica só o site, mesmo sem mudança no código (ex.: mudou uma chave pública no .env.local)
