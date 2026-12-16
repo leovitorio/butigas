@@ -103,3 +103,10 @@
 .ini-topo-links { display: flex; align-items: center; gap: 0.2rem; }
 @media (max-width: 420px) { .ini-topo-links .btn { padding-left: 0.45rem; padding-right: 0.45rem; font-size: 0.82rem; gap: 0.25rem; } }
 @media (max-width: 379px) { .ini-topo-texto { display: none; } }
+
+/* Celular: botões grandes, mas sem exagero */
+@media (max-width: 599px) {
+  .inicio-acoes { gap: 0.6rem; margin-top: 1.2rem; }
+  .inicio-acoes .btn-gigante, .ini-revenda .btn.btn-gigante { min-height: 52px; padding: 0 1rem; font-size: 1.02rem; border-radius: 14px; }
+  .inicio-acoes .btn-gigante svg, .ini-revenda .btn.btn-gigante svg { width: 1.1em; height: 1.1em; }
+}
