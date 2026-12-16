@@ -52,17 +52,14 @@ export default function Revendas() {
     } catch (err) { setMsg({ tipo: 'erro', texto: erroRevenda(err) }); }
   }
 
-  // Convite de apresentação para quem ainda não entrou no app (já vai com o código de acesso)
+  // Convite de apresentação para quem ainda não entrou no app (sem código: ele pede o dele pelo link)
   async function enviarConvite(r) {
     setMsg(null);
     const dono = r.membros.find((m) => m.ativo && m.papel === 'dono' && m.telefone);
     if (!dono) { setMsg({ tipo: 'erro', texto: `${r.nome} não tem dono ativo com WhatsApp. Abra o lápis e adicione o número.` }); return; }
     try {
-      await abrirWhatsAppCom(async () => {
-        const c = await rpc(sb, 'admin_codigo_membro', { p_membro_id: dono.id });
-        return { telefone: c.telefone, texto: mensagemConvite(r.nome, c.telefone, c.codigo) };
-      });
-      setMsg({ tipo: 'ok', texto: `Convite de ${r.nome} pronto para ${telefoneBonito(dono.telefone)}, já com o código de acesso. Envie no WhatsApp.` });
+      await abrirWhatsAppCom(async () => ({ telefone: dono.telefone, texto: mensagemConvite(r.nome, dono.telefone) }));
+      setMsg({ tipo: 'ok', texto: `Convite de ${r.nome} pronto para ${telefoneBonito(dono.telefone)}. Quando ele pedir o código pelo link, você recebe o aviso.` });
     } catch (err) { setMsg({ tipo: 'erro', texto: erroRevenda(err) }); }
   }
 

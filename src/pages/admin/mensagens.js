@@ -32,9 +32,10 @@ export const mensagemCodigo = (nome, telefone, codigo) => [
   `${SITE}/empresa/login/?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
 ].join('\n');
 
-// Convite para o depósito que ainda não entrou: apresenta o app, já leva o código de acesso
+// Convite para o depósito que ainda não entrou: apresenta o app e leva o link de entrada.
+// Sem código: no link, o dono toca em "Receber código" e pede o dele.
 // e termina com o link (a prévia do WhatsApp mostra a logo do Butigás). Sem emojis.
-export const mensagemConvite = (nome, telefone, codigo) => [
+export const mensagemConvite = (nome, telefone) => [
   '*Butigás · Seu depósito no app de gás*',
   '',
   `Olá, *${nome}*! Tudo bem?`,
@@ -51,9 +52,10 @@ export const mensagemConvite = (nome, telefone, codigo) => [
   '• Painel simples para você e sua equipe de atendimento e entrega',
   '',
   '*Para começar:*',
-  '1. Toque no link abaixo',
-  `2. Digite o código *${codigo}* e toque em *Entrar*`,
-  '3. Ajuste botijões, valores e horários, e pronto',
+  '1. Toque no link abaixo (seu número já vem preenchido)',
+  '2. Toque em *Receber código* e aguarde o código no seu WhatsApp',
+  '3. Digite o código e toque em *Entrar*',
+  '4. Ajuste botijões, valores e horários, e pronto',
   '',
   'Qualquer dúvida, é só responder esta mensagem.',
   '',
