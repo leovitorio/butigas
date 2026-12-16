@@ -20,7 +20,11 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Logo do Butigás: botijão azul com uma chama. Ó o gás! Gás de cozinha do depósito mais perto de você." />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link id="manifesto" rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // O painel do admin é instalado como outro app (Butigás Admin), que abre direto em /admin
+      if (location.pathname.startsWith('/admin')) document.getElementById('manifesto').href = '/manifest-admin.webmanifest';
+    </script>
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Butigás</title>

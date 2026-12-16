@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { Percent, KeyRound, LayoutDashboard, ReceiptText, Store } from 'lucide-react';
 import MenuLateral from '../../components/MenuLateral.jsx';
+import { usarManifesto } from '../../lib/instalar.js';
 import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
 import { Carregando, Erro } from '../../components/Estados.jsx';
@@ -26,6 +27,7 @@ export default function AdminLayout() {
     } catch (e) { setErro(e); setEstado('erro'); }
   }
   useEffect(() => { verificar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => usarManifesto('admin'), []); // o navegador oferece instalar o Butigás Admin
 
   // Contador de códigos OTP aguardando envio manual
   async function contarOtps() {
@@ -53,6 +55,7 @@ export default function AdminLayout() {
 
   return (
     <MenuLateral rotulo="Menu do painel" classe="pagina-larga" onSair={sair} notificacoes={sb}
+      instalar={{ rotulo: 'Baixar app do admin', nomeApp: 'Butigás Admin' }}
       topo={<Sininho n={notif} />}
       topoLateral={<Sininho n={notif} semAviso />}
       itens={[

@@ -79,3 +79,9 @@
 
 .menu-notif-testar { display: block; margin: 0.35rem 0 0 auto; padding: 0.2rem 0.4rem; font-size: 0.82rem; font-weight: 700; color: var(--chama); background: none; border: none; cursor: pointer; }
 .menu-notif-teste { display: block; margin-top: 0.3rem; font-size: 0.78rem; line-height: 1.3; }
+
+.menu-instalar { display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 44px; margin-top: auto; padding: 0.55rem 0.8rem;
+  border: 1.5px dashed var(--chama); border-radius: 12px; background: var(--chama-clara); color: var(--chama); font: inherit; font-weight: 700; font-size: 0.93rem; cursor: pointer; }
+.menu-instalar:hover { background: #fff; }
+.menu-instalar + .menu-notificacoes { margin-top: 0.6rem; }
+.passos-instalar { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; line-height: 1.4; }

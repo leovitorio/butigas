@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { LogOut, Menu, X } from 'lucide-react';
 import Marca from './Marca.jsx';
 import NotificacoesMenu from './NotificacoesMenu.jsx';
+import InstalarMenu from './InstalarMenu.jsx';
 import './menu-lateral.css';
 
 /**
@@ -14,7 +15,7 @@ import './menu-lateral.css';
  * notificacoes: cliente do Supabase da área; mostra o interruptor das notificações no celular.
  * topoSempre: mantém a barra do topo também em telas largas; senão as ações vão para o menu (topoLateral).
  */
-export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, topoLateral, onSair, notificacoes, classe = 'pagina', children }) {
+export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, topoLateral, onSair, notificacoes, instalar, classe = 'pagina', children }) {
   const [aberto, setAberto] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { setAberto(false); }, [pathname]);
@@ -56,6 +57,7 @@ export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, top
             );
           })}
         </nav>
+        {instalar && <InstalarMenu {...instalar} />}
         {notificacoes && <NotificacoesMenu sb={notificacoes} />}
         {onSair && <button type="button" className="btn btn-texto casca-sair" onClick={onSair}><LogOut size={20} />Sair</button>}
       </aside>

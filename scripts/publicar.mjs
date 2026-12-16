@@ -112,7 +112,7 @@ function publicarSite(titulo) {
   fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, '404.html'));
   // As páginas que vão em links (mensagens do WhatsApp, convites) ganham uma cópia própria:
   // respondem 200, e o WhatsApp monta a prévia com a logo
-  for (const rota of ['empresa/login', 'empresa/cadastro', 'pedir', 'meus-pedidos', 'privacidade', 'termos', 'termos-revendas']) {
+  for (const rota of ['empresa', 'empresa/login', 'empresa/cadastro', 'admin', 'admin/login', 'pedir', 'meus-pedidos', 'privacidade', 'termos', 'termos-revendas']) {
     fs.mkdirSync(path.join(pastaSite, rota), { recursive: true });
     fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, rota, 'index.html'));
   }
