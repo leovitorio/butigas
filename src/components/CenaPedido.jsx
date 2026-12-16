@@ -77,8 +77,8 @@ export default function CenaPedido() {
         {/* caminho da revenda até a casa */}
         <path className="cp-rota" d="M150 425C260 455 380 400 520 425" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 14" />
 
-        {/* pessoa: 1,70 m na escala da casa; pede pelo celular e depois recebe o botijão */}
-        <g className="cp-pessoa" transform="translate(466 271) scale(0.74)">
+        {/* pessoa: ~86% da altura da porta (1,80 m para 2,10 m); pede pelo celular e depois recebe o botijão */}
+        <g className="cp-pessoa" transform="translate(466 288.7) scale(0.63)">
           <ellipse cx="0" cy="164" rx="40" ry="6" fill="#04142f" opacity=".28" />
           {/* pernas (calça jeans) */}
           <path d="M-19 84h17l-2 72h-13zM2 84h17l-3 72H4z" fill="url(#cp-jeans)" />
