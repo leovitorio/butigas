@@ -48,16 +48,24 @@ Deno.serve(async (req) => {
 
   let enviados = 0;
   const expiradas: string[] = [];
+  const falhas: { servico: string; status: number | string }[] = [];
   await Promise.all(envios.map(async (d) => {
     try {
       await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, d.payload, { TTL: d.ttl, urgency: 'high' });
       enviados++;
     } catch (e) {
-      const status = (e as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) expiradas.push(d.endpoint);
+      const status = (e as { statusCode?: number }).statusCode ?? 'erro';
+      falhas.push({ servico: new URL(d.endpoint).hostname, status });
+      // 404/410: inscrição vencida; 403: feita com outra chave (não volta a funcionar)
+      if (status === 403 || status === 404 || status === 410) expiradas.push(d.endpoint);
+      else console.error('push falhou', status, (e as Error).message);
     }
   }));
 
-  if (expiradas.length) await sb.from('push_subscriptions').delete().in('endpoint', expiradas);
-  return json({ enviados, removidas: expiradas.length });
+  let removidas = 0;
+  if (expiradas.length) {
+    const { data, error } = await sb.rpc('_remover_pushes', { p_endpoints: [...new Set(expiradas)] });
+    if (error) console.error('não removeu as inscrições vencidas', error.message); else removidas = data ?? 0;
+  }
+  return json({ enviados, removidas, falhas });
 });
