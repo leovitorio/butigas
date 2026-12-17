@@ -306,11 +306,12 @@ function EditarRevenda({ sb, revenda, onFechar, onSalvo }) {
               <tr key={m.id} className={m.ativo ? '' : 'velho'}>
                 <td>{m.telefone ? telefoneBonito(m.telefone) : 'Acesso por link'}<br /><small>{m.nome}</small></td>
                 <td>{PAPEIS[m.papel]}</td>
-                <td>{m.ativo && m.telefone && <button type="button" className="btn btn-sec btn-peq" style={{ marginRight: '0.4rem' }} disabled={ocupado} onClick={() => enviarCodigo(m)}><KeyRound size={17} />Enviar código</button>}
+                <td><div className="botoes-linha">
+                  {m.ativo && m.telefone && <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => enviarCodigo(m)}><KeyRound size={17} />Enviar código</button>}
                   {m.ativo
-                  ? <button type="button" className="btn btn-perigo btn-peq" disabled={ocupado} onClick={() => desativar(m)}>Desativar</button>
-                  : <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => reativar(m)}>Reativar</button>}
-                </td>
+                    ? <button type="button" className="btn btn-perigo btn-peq" disabled={ocupado} onClick={() => desativar(m)}>Desativar</button>
+                    : <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => reativar(m)}>Reativar</button>}
+                </div></td>
               </tr>
             ))}
           </tbody>

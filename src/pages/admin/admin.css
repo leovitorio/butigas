@@ -102,3 +102,6 @@
   .dep-cartao .acoes-icones .btn-icone { width: 32px; min-width: 32px; }
 }
 .sem-quebra { white-space: nowrap; }
+/* Botões lado a lado com a mesma altura */
+.botoes-linha { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.4rem; }
+.botoes-linha > .btn { margin: 0; }
