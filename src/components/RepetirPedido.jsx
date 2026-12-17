@@ -8,7 +8,7 @@ import { Carregando } from './Estados.jsx';
 
 const ABERTOS = ['aguardando_ofertas', 'oferta_escolhida', 'em_rota'];
 
-// "Pedir de novo" no Jãozin: acha o último gás entregue neste aparelho e abre o pedido no resumo,
+// "Pedir de novo" no Jãozin: acha o último gás entregue neste aparelho (ou, sem nenhum, o último pedido) e abre o resumo,
 // com os mesmos botijões e o endereço guardado. Tudo na própria conversa.
 export default function RepetirPedido({ onFala, onRolar }) {
   const sb = supabase('cliente');
@@ -25,7 +25,8 @@ export default function RepetirPedido({ onFala, onRolar }) {
         const { data: { session } } = await sb.auth.getSession();
         const lista = session ? (await rpc(sb, 'meus_pedidos', { p_limite: 20 })).itens : [];
         if (lista.some((p) => ABERTOS.includes(p.status))) { setRes({ aberto: true }); return; }
-        const ultimo = lista.find((p) => p.status === 'entregue');
+        // Referência: o último gás entregue; sem nenhum entregue, o último pedido (cancelado ou sem resposta)
+        const ultimo = lista.find((p) => p.status === 'entregue') || lista[0];
         if (!ultimo) { setRes({ nada: true }); return; }
         setRes({ ultimo });
         // Um instante para a pessoa ler o que vai ser repetido, e o resumo abre na conversa
@@ -45,13 +46,13 @@ export default function RepetirPedido({ onFala, onRolar }) {
   }
   if (res.nada) {
     return (
-      <p className="assistente-aviso">Ainda não encontrei um gás entregue neste aparelho para repetir. Que tal fazer o pedido agora? É rapidinho!
+      <p className="assistente-aviso">Ainda não encontrei nenhum pedido neste aparelho para repetir. Que tal fazer o pedido agora? É rapidinho!
         <button type="button" className="btn btn-peq mt" onClick={() => onFala?.('pedir')}>Quero pedir gás</button></p>
     );
   }
   const u = res.ultimo;
   return (
     <p className="assistente-aviso ok" role="status"><span>Achei! O seu último pedido foi <b>{botijoes(u)}</b>
-      {u.revenda_nome ? <> com <b>{u.revenda_nome}</b></> : null} em {dataCurta(u.criado_em)}. Já estou preparando o mesmo pedido, é só conferir e confirmar.</span></p>
+      {u.status === 'entregue' && u.revenda_nome ? <> com <b>{u.revenda_nome}</b></> : null} em {dataCurta(u.criado_em)}. Já estou preparando o mesmo pedido, é só conferir e confirmar.</span></p>
   );
 }

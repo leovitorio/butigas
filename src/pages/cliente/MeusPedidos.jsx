@@ -72,7 +72,7 @@ export default function MeusPedidos() {
   useEffect(() => {
     if (repetiu.current || params.get('pedir') !== 'novo' || !lista) return;
     repetiu.current = true;
-    const ultimo = lista.find((p) => p.status === 'entregue');
+    const ultimo = lista.find((p) => p.status === 'entregue') || lista[0]; // sem entregue: o último pedido
     if (!abertos.length && ultimo) navegar('/pedir', { replace: true, state: pedirDeNovo(ultimo) });
   }, [lista]); // eslint-disable-line react-hooks/exhaustive-deps
 
