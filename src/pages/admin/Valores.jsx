@@ -51,7 +51,7 @@ function Formulario({ sb, salvo, onSalvo }) {
 
   return (
     <form noValidate className="cartao" onSubmit={salvar}>
-      <p className="suave">Quanto o Butigás cobra do depósito sobre o valor de cada entrega, para todos os botijões. A cobrança entra na fatura da semana quando a entrega é confirmada; o que já foi entregue não muda.</p>
+      <p className="suave">Quanto o Butigás cobra do depósito sobre o valor de cada entrega, para todos os itens (gás e água). A cobrança entra na fatura da semana quando a entrega é confirmada; o que já foi entregue não muda.</p>
       <label className="comissao-campo">
         <span className="comissao-icone" aria-hidden="true"><Percent size={26} /></span>
         <span className="valor-nome"><strong>Comissão por entrega</strong><small className="suave">De 0 a 30%</small></span>

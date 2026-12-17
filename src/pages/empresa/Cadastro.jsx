@@ -72,7 +72,7 @@ export default function Cadastro() {
               <h1>Cadastro recebido!</h1>
               <p>Vamos enviar o <strong>código de acesso</strong> para o WhatsApp <strong>{telefoneBonito(feito.tel)}</strong>.</p>
               <p>Quando ele chegar, entre com o número e o código: <strong>seu depósito é ativado na hora</strong> e já pode receber pedidos.</p>
-              <p className="suave">Depois de entrar, ajuste os botijões que você vende, os horários e o raio de entrega.</p>
+              <p className="suave">Depois de entrar, ajuste o que você vende (gás e água), os horários e o raio de entrega.</p>
             </>
           )}
           <Link to={login} className="btn btn-bloco btn-gigante"><LogIn />Entrar com o código</Link>

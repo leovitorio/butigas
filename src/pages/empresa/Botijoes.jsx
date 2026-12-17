@@ -56,10 +56,10 @@ export default function Botijoes() {
   const ex = precos.P13?.valor != null && tipos.includes('P13') ? precos.P13 : null;
   return (
     <div>
-      <h1>Botijões e valores</h1>
+      <h1>Produtos e valores</h1>
       <div className="cartao">
         {!salvos && <Aviso>Você ainda não escolheu os tipos, por isso recebe pedidos de todos. Desmarque os que não vende e salve.</Aviso>}
-        <p className="suave">Marque os botijões que você vende: só chegam os pedidos que você consegue atender inteiros. Em cada um, o <strong>valor</strong> já vem preenchido nas ofertas, e o atendente pode baixar até o <strong>mínimo</strong> (em branco, sem limite).</p>
+        <p className="suave">Marque o que você vende, gás e água: só chegam os pedidos que você consegue atender inteiros. Em cada item, o <strong>valor</strong> já vem preenchido nas ofertas, e o atendente pode baixar até o <strong>mínimo</strong> (em branco, sem limite).</p>
         <TiposBotijao marcados={tipos} onAlternar={alternar} rodape={(t) => (
           <>
             <label className="campo campo-reais"><span>Valor</span><i>R$</i>

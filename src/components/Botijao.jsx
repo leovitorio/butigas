@@ -11,6 +11,7 @@ const FORMAS = {
 /** Ilustração do botijão de cada tipo, todos apoiados na mesma linha para comparar o tamanho. */
 export default function Botijao({ tipo = 'P13', altura = 150 }) {
   const id = useId().replace(/:/g, '');
+  if (tipo === 'AGUA20') return <Galao id={id} altura={altura} />;
   const { l, a, r } = FORMAS[tipo] || FORMAS.P13;
   const x = 60 - l / 2;
   const base = 158;
@@ -45,6 +46,34 @@ export default function Botijao({ tipo = 'P13', altura = 150 }) {
       <path d={`M${x} ${meio - 13}h${l}M${x} ${meio + 13}h${l}`} stroke="#fff" strokeOpacity=".28" strokeWidth="1.2" />
       <rect x={x + l * 0.17} y={topo + r * 0.6} width={l * 0.07} height={a - r * 1.2} rx={l * 0.035} fill="#fff" opacity=".35" />
       <text x="60" y={meio + 6} textAnchor="middle" fill="#fff" fontSize="17" fontWeight="800" style={{ fontFamily: 'var(--fonte)' }}>{tipo}</text>
+    </svg>
+  );
+}
+
+/** Galão de água mineral de 20 L, na mesma escala e na mesma linha dos botijões. */
+function Galao({ id, altura }) {
+  const base = 158;
+  return (
+    <svg className="botijao" viewBox="0 0 120 166" height={altura} role="img" aria-label="Galão de água mineral de 20 litros">
+      <defs>
+        <linearGradient id={`${id}a`}>
+          <stop offset="0" stopColor="#5fb2e8" /><stop offset=".3" stopColor="#cdeafb" /><stop offset=".55" stopColor="#8fcdf2" /><stop offset="1" stopColor="#3f93cf" />
+        </linearGradient>
+        <linearGradient id={`${id}t`}>
+          <stop offset="0" stopColor="#0b3a78" /><stop offset=".4" stopColor="#2f7be0" /><stop offset="1" stopColor="#0a3269" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="60" cy="159" rx="34" ry="4.5" fill="#142033" opacity=".14" />
+      {/* corpo do galão, com os anéis */}
+      <path d={`M28 ${base}a6 6 0 0 1-6-6V62q0-14 14-20l10-5V30h28v7l10 5q14 6 14 20v90a6 6 0 0 1-6 6z`} fill={`url(#${id}a)`} stroke="#2f7fc0" strokeOpacity=".45" strokeWidth="1.2" />
+      <path d="M22 84h76M22 118h76" stroke="#2f7fc0" strokeOpacity=".35" strokeWidth="2.4" />
+      {/* tampa */}
+      <rect x="42" y="20" width="36" height="12" rx="3" fill={`url(#${id}t)`} />
+      <rect x="45" y="16" width="30" height="6" rx="2" fill="#0a3269" />
+      {/* brilho e rótulo */}
+      <rect x="30" y="66" width="6" height="78" rx="3" fill="#fff" opacity=".55" />
+      <rect x="40" y="92" width="40" height="20" rx="5" fill="#104fa2" />
+      <text x="60" y="106.5" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800" style={{ fontFamily: 'var(--fonte)' }}>20 L</text>
     </svg>
   );
 }

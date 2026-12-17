@@ -119,7 +119,7 @@ export default function MeusPedidos() {
           <span className="meus-dados-ic"><BellRing size={22} /></span>
           <div>
             <h2>Lembrete para pedir gás</h2>
-            <p className="suave">Perto da época de trocar o botijão, avisamos você para pedir de novo com um toque.</p>
+            <p className="suave">Perto da época de trocar o botijão (ou o galão de água), avisamos você para pedir de novo com um toque.</p>
           </div>
           <button type="button" role="switch" aria-checked={lembrete} aria-label="Lembrete para pedir gás"
             className={`interruptor${lembrete ? ' ligado' : ''}`} onClick={alternarLembrete}>

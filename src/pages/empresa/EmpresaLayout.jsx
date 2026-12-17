@@ -91,7 +91,7 @@ export default function EmpresaLayout() {
         !entregador && { para: '/empresa', Icone: Flame, nome: 'Pedidos', exato: true },
         !entregador && { para: '/empresa/solicitacoes', Icone: ClipboardList, nome: 'Solicitações', contador: contagens.ofertas },
         { para: '/empresa/entregas', Icone: Truck, nome: 'Entregas' },
-        dono && { para: '/empresa/botijoes', Icone: Cylinder, nome: 'Botijões e valores' },
+        dono && { para: '/empresa/botijoes', Icone: Cylinder, nome: 'Produtos e valores' },
         dono && { para: '/empresa/horarios', Icone: CalendarClock, nome: 'Horários' },
         dono && { para: '/empresa/desempenho', Icone: ChartColumn, nome: 'Desempenho' },
         dono && { para: '/empresa/membros', Icone: Users, nome: 'Membros' },

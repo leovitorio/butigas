@@ -1561,6 +1561,33 @@ async function main() {
   }
 
   {
+    console.log('\n18m. Galão de água mineral de 20 L');
+    await limparPendentes();
+    const cl = await clienteComTag();
+    const pedir = async (itens) => (await um(su, cl.uid, 'select criar_pedido($1,$2) as r', [cl.codigo, JSON.stringify(itens)])).r.pedido_id;
+    const pa = await pedir([{ tipo: 'P13', quantidade: 1 }, { tipo: 'AGUA20', quantidade: 2 }]);
+    const ped = await q1('select itens, quantidade, public._botijoes(itens, quantidade) txt from pedidos where id = $1', [pa]);
+    esperar('pede gás e água juntos, e o texto fala do galão', ped.quantidade === 3 && ped.txt === '1 botijão P13 + 2 galões de água 20 L', ped);
+    const nov = await q1(`select corpo from notificacoes where tipo = 'pedido_novo' order by criado_em desc limit 1`);
+    esperar('o aviso de pedido novo ao depósito cita o galão', nov?.corpo?.includes('2 galões de água 20 L'), nov);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [pa]);
+    await limparPendentes();
+    const so = await pedir([{ tipo: 'AGUA20', quantidade: 1 }]);
+    esperar('pede só água', Boolean(so));
+    await um(su, dono1, `select definir_tipos_botijao(array['P13'])`);
+    esperar('depósito que não vende água não vê o pedido de água', !(await como(su, dono1, 'select * from pedidos_disponiveis()')).some((x) => x.pedido_id === so));
+    await um(su, dono1, `select definir_tipos_botijao(array['P13','AGUA20'])`);
+    esperar('marcando água, passa a ver', (await como(su, dono1, 'select * from pedidos_disponiveis()')).some((x) => x.pedido_id === so));
+    await um(su, dono1, `select definir_precos('{"AGUA20":{"valor":15,"minimo":12}}'::jsonb)`);
+    await esperarErro('atendente não oferta a água abaixo do mínimo', () => um(su, atend1, 'select enviar_oferta($1, 11, 30)', [so]), 'abaixo_do_minimo');
+    esperar('e oferta no mínimo', (await um(su, atend1, 'select enviar_oferta($1, 12, 30) as r', [so])).r.ok);
+    esperar('o lembrete de quem pediu só água fala de água', (await q1(`select public._so_agua('[{"tipo":"AGUA20","quantidade":1}]') a, public._so_agua('[{"tipo":"P13","quantidade":1},{"tipo":"AGUA20","quantidade":1}]') b`)).a === true);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [so]);
+    await um(su, dono1, 'select definir_precos(null)');
+    await su.query(`update revendas set tipos_botijao = null`);
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);

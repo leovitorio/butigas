@@ -17,7 +17,7 @@ import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
 const ASSUNTOS = {
-  pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: qual botijão você precisa?', acao: 'pedido', mais: [] },
+  pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: o que você precisa? Gás, água ou os dois!', acao: 'pedido', mais: [] },
   repetindo: { pergunta: 'Repetir o mesmo pedido', resposta: 'Prontinho! Está tudo igual ao seu último pedido. Confere aí embaixo e, se estiver certo, é só confirmar.', acao: 'pedido', mais: [] },
   repetir: { pergunta: 'Pedir de novo', resposta: 'Ótima escolha! Vou repetir o seu último pedido, assim você nem precisa preencher nada.', acao: 'repetir', mais: ['pedir', 'anteriores'] },
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },
@@ -28,7 +28,7 @@ const ASSUNTOS = {
   verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
   cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. É só preencher o nome, o WhatsApp e o endereço do depósito. O código de acesso chega no seu WhatsApp e, quando você entra com ele, o depósito já fica ativo.', ir: ['/empresa/cadastro', 'Cadastrar meu depósito'], mais: ['verificar', 'entrar'] },
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
-  qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios.', mais: ['pedir', 'pagar'] },
+  qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios. E, se quiser, dá para pedir galão de água mineral de 20 L junto!', mais: ['pedir', 'pagar'] },
   pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para o depósito, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
   demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada depósito mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },

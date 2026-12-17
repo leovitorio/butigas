@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ehAgua } from '../../lib/botijoes.js';
 import { Check, Cylinder, Flame, MapPin, Plus, Send, Timer } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
@@ -76,10 +77,10 @@ export default function Pedidos() {
       <p className="suave ic-texto"><MapPin size={16} />Mostrando pedidos de até {String(Number(perfil.revenda.raio_km)).replace('.', ',')} km.{' '}
         <Link to="/empresa/solicitacoes">{perfil.papel === 'dono' ? 'Mudar o raio' : 'Ver solicitações'}</Link></p>
       {perfil.revenda.tipos_botijao ? (
-        <p className="suave ic-texto"><Cylinder size={16} />Só pedidos de {perfil.revenda.tipos_botijao.join(', ')}.{' '}
-          {perfil.papel === 'dono' && <Link to="/empresa/botijoes">Mudar os tipos</Link>}</p>
+        <p className="suave ic-texto"><Cylinder size={16} />Só pedidos de {perfil.revenda.tipos_botijao.map((x) => (ehAgua(x) ? 'água' : x)).join(', ')}.{' '}
+          {perfil.papel === 'dono' && <Link to="/empresa/botijoes">Mudar os itens</Link>}</p>
       ) : perfil.papel === 'dono' && (
-        <Aviso>Quais botijões você vende? Marque os tipos para receber só pedidos que consegue atender.{' '}
+        <Aviso>O que você vende, gás e água? Marque os itens para receber só pedidos que consegue atender.{' '}
           <Link className="btn btn-peq" to="/empresa/botijoes">Escolher tipos</Link>
         </Aviso>
       )}
@@ -148,7 +149,7 @@ function CartaoPedido({ sb, p, restante, onEnviado, precos, atendente }) {
     } catch (err) { setErro(mensagemErro(err)); } finally { setOcupado(false); }
   }
 
-  const itensTexto = itens.map((i) => `${i.quantidade} × ${i.tipo}`).join(' + ');
+  const itensTexto = itens.map((i) => `${i.quantidade} × ${ehAgua(i.tipo) ? 'Água 20 L' : i.tipo}`).join(' + ');
   return (
     <div className="cartao pedido-cartao">
       {/* Uma linha: onde, quanto e quanto tempo falta */}

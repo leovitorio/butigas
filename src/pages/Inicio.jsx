@@ -9,7 +9,7 @@ import Assistente from '../components/Assistente.jsx';
 import CenaPedido from '../components/CenaPedido.jsx';
 import RodapeLegal from '../components/RodapeLegal.jsx';
 import CompartilharApp from '../components/CompartilharApp.jsx';
-import { TIPOS_BOTIJAO } from '../lib/botijoes.js';
+import { TIPOS_BOTIJAO, rotuloTipo } from '../lib/botijoes.js';
 import './inicio.css';
 
 const VANTAGENS = [
@@ -20,7 +20,7 @@ const VANTAGENS = [
 ];
 
 const PASSOS = [
-  { Icone: Flame, titulo: 'Escolha o botijão', texto: 'Diga o tipo, a quantidade e onde entregar. Nome e endereço bastam.' },
+  { Icone: Flame, titulo: 'Escolha o gás ou a água', texto: 'Diga o tipo, a quantidade e onde entregar. Nome e endereço bastam.' },
   { Icone: MapPin, titulo: 'A busca começa perto de você', texto: 'Primeiro os depósitos abertos a até 5 km. Sem resposta, ela vai se ampliando.' },
   { Icone: Tags, titulo: 'Receba ofertas', texto: 'Cada depósito manda o preço e o tempo de entrega, e você vê a distância de cada um.' },
   { Icone: Clock, titulo: 'Fique com a melhor', texto: 'Compare preço, prazo e pontualidade e escolha em poucos toques.' },
@@ -68,14 +68,14 @@ export default function Inicio() {
       </ul>
 
       <section className="ini-secao">
-        <h2>Qual botijão você precisa?</h2>
+        <h2>Gás ou água: do que você precisa?</h2>
         <p className="suave">Toque em um para já começar o pedido.</p>
         <div className="ini-tipos">
           {TIPOS_BOTIJAO.map((t) => (
-            <Link key={t.id} to="/pedir" state={{ tipo: t.id }} className="ini-tipo" aria-label={`Pedir botijão ${t.id}, ${t.kg} kg`}>
+            <Link key={t.id} to="/pedir" state={{ tipo: t.id }} className="ini-tipo" aria-label={`Pedir ${rotuloTipo(t)}`}>
               {t.comum && <span className="ini-tipo-comum">Mais comum</span>}
               <Botijao tipo={t.id} altura={150} />
-              <strong>{t.kg} kg</strong>
+              <strong>{t.agua ? 'Água 20 L' : t.medida}</strong>
               <small>{t.uso}</small>
               <span className="ini-tipo-ir">Pedir<ArrowRight size={16} /></span>
             </Link>

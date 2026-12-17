@@ -7,14 +7,14 @@ import TiposBotijao from '../../components/TiposBotijao.jsx';
 import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useCarregandoNoAssistente } from '../../lib/carregando.js';
-import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar } from '../../lib/botijoes.js';
+import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar, contarTotal, ehAgua, rotuloTipo, unidade } from '../../lib/botijoes.js';
 import { mascaraCep, soDigitos } from '../../lib/formatar.js';
 import { acharNoMapa, buscarCep, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, ruaENumero, simples } from '../../lib/endereco.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 
 const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
-const ETAPAS = ['Botijão', 'Quantidade', 'Nome', 'Endereço', 'Resumo'];
+const ETAPAS = ['Itens', 'Quantidade', 'Nome', 'Endereço', 'Resumo'];
 const RESUMO = 4;
 
 // Botijões já escolhidos fora daqui: { tipo } pela apresentação ou { itens: { P13: 2 } } pelo assistente
@@ -33,7 +33,7 @@ const enderecoDe = (s) => (s?.logradouro ? {
 const lugar = (e) => [e.cep, e.logradouro, e.numero, e.bairro, e.municipio].map((x) => x.trim()).join('|');
 
 /**
- * Pedido em etapas: botijão, quantidade, nome, endereço e resumo. Nada é enviado antes do
+ * Pedido em etapas: itens (gás e água), quantidade, nome, endereço e resumo. Nada é enviado antes do
  * "Confirmar pedido". sugestao: nome e endereço do último pedido deste aparelho.
  */
 export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEtapa }) {
@@ -156,8 +156,8 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     e.preventDefault();
     if (ocupado || localizando) return;
     setErro(null);
-    if (etapa === 0 && !escolhidos.length) { setErro('Escolha pelo menos um botijão.'); return; }
-    if (etapa === 1 && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} botijões no total. Você escolheu ${total}.`); return; }
+    if (etapa === 0 && !escolhidos.length) { setErro('Escolha pelo menos um item.'); return; }
+    if (etapa === 1 && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} itens no total. Você escolheu ${total}.`); return; }
     if (etapa === 2 && nome.trim().length < 2) { setErro('Informe seu nome.'); return; }
     if (etapa === 3 && !(await conferirEndereco())) return;
     if (etapa === RESUMO) {
@@ -176,7 +176,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   let conteudo;
   if (etapa === 0) conteudo = (
     <>
-      <p className="suave">Escolha um ou mais tipos.</p>
+      <p className="suave">Escolha um ou mais: gás, água ou os dois.</p>
       <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum />
     </>
   );
@@ -184,12 +184,12 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     <div className="pilha">
       {escolhidos.map((t) => (
         <section key={t.id} aria-label={t.id}>
-          {escolhidos.length > 1 && <h2>{t.id} · {t.kg} kg</h2>}
+          {escolhidos.length > 1 && <h2>{rotuloTipo(t)}</h2>}
           <Quantidade tipo={t.id} valor={qtds[t.id]} cheio={total >= MAX_BOTIJOES} onMudar={(n) => { setErro(null); setQtds((x) => ({ ...x, [t.id]: n })); }} />
         </section>
       ))}
-      {escolhidos.length > 1 && <p className="centro" style={{ margin: 0 }}>Total: <strong>{contar(total)}</strong></p>}
-      {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} botijões no total.</p>}
+      {escolhidos.length > 1 && <p className="centro" style={{ margin: 0 }}>Total: <strong>{contarTotal(escolhidos.map((t) => t.id), total)}</strong></p>}
+      {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} itens no total.</p>}
     </div>
   );
   else if (etapa === 2) conteudo = (
@@ -218,13 +218,13 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   else conteudo = (
     <dl className="resumo">
       {escolhidos.map((t) => (
-        <Linha key={t.id} rotulo={`${t.id} · ${t.kg} kg`} onAlterar={() => ir(1)} imagem={<Botijao tipo={t.id} altura={72} />}>
-          <strong>{contar(qtds[t.id])}</strong>
+        <Linha key={t.id} rotulo={rotuloTipo(t)} onAlterar={() => ir(1)} imagem={<Botijao tipo={t.id} altura={72} />}>
+          <strong>{contar(qtds[t.id], t.id)}</strong>
         </Linha>
       ))}
       <div className="resumo-linha">
-        <div className="resumo-dado"><dt>Total</dt><dd><strong>{contar(total)}</strong></dd></div>
-        <button type="button" className="btn btn-texto btn-peq" onClick={() => ir(0)}><Pencil />Mudar tipos</button>
+        <div className="resumo-dado"><dt>Total</dt><dd><strong>{contarTotal(escolhidos.map((t) => t.id), total)}</strong></dd></div>
+        <button type="button" className="btn btn-texto btn-peq" onClick={() => ir(0)}><Pencil />Mudar itens</button>
       </div>
       <Linha rotulo="Nome" onAlterar={() => ir(2)}><strong>{nome.trim()}</strong></Linha>
       <Linha rotulo="Endereço" onAlterar={() => ir(3)}>
@@ -234,7 +234,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     </dl>
   );
 
-  const TITULOS = ['Quais botijões você quer?', escolhidos.length === 1 ? `Quantos botijões ${escolhidos[0].id}?` : 'Quantos de cada?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
+  const TITULOS = ['O que você precisa?', escolhidos.length === 1 ? (ehAgua(escolhidos[0].id) ? 'Quantos galões de água?' : `Quantos botijões ${escolhidos[0].id}?`) : 'Quantos de cada?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
   const rotuloAvancar = etapa === RESUMO ? (ocupado ? 'Enviando pedido…' : <><Flame />Confirmar pedido</>)
     : ocupado ? 'Conferindo endereço…' : revisando && etapa > 0 ? <><Check />Voltar ao resumo</> : <>Continuar<ArrowRight /></>;
 
@@ -269,19 +269,19 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
 // 1, 2 ou 3 num toque; acima disso, o "+" vira um contador. cheio: o pedido já está no limite
 function Quantidade({ tipo, valor, cheio, onMudar }) {
   return (
-    <div className="quantidades" role="radiogroup" aria-label={`Quantidade de botijões ${tipo}`}>
+    <div className="quantidades" role="radiogroup" aria-label={`Quantidade de ${unidade(2, tipo)} ${tipo}`}>
       {[1, 2, 3].map((n) => (
-        <button key={n} type="button" role="radio" aria-checked={valor === n} aria-label={`${contar(n)} ${tipo}`} className={valor === n ? 'ativo' : ''} onClick={() => onMudar(n)}>
+        <button key={n} type="button" role="radio" aria-checked={valor === n} aria-label={`${contar(n, tipo)} ${tipo}`} className={valor === n ? 'ativo' : ''} onClick={() => onMudar(n)}>
           <span className="quantidade-fila" aria-hidden="true">{Array.from({ length: n }, (_, i) => <Botijao key={i} tipo={tipo} altura={76} />)}</span>
-          {n}<small>{n === 1 ? 'botijão' : 'botijões'}</small>
+          {n}<small>{unidade(n, tipo)}</small>
         </button>
       ))}
       {valor <= 3 ? (
-        <button type="button" className="quantidade-mais" onClick={() => onMudar(4)} aria-label={`Mais de 3 botijões ${tipo}`}><Plus />Mais de 3</button>
+        <button type="button" className="quantidade-mais" onClick={() => onMudar(4)} aria-label={`Mais de 3 ${unidade(2, tipo)} ${tipo}`}><Plus />Mais de 3</button>
       ) : (
-        <div className="quantidade-mais qtd-contador" role="group" aria-label={`Mais de 3 botijões ${tipo}`}>
+        <div className="quantidade-mais qtd-contador" role="group" aria-label={`Mais de 3 ${unidade(2, tipo)} ${tipo}`}>
           <button type="button" onClick={() => onMudar(valor - 1)} aria-label={`Tirar um ${tipo}`}><Minus /></button>
-          <span aria-live="polite">{valor}<small>botijões</small></span>
+          <span aria-live="polite">{valor}<small>{unidade(valor, tipo)}</small></span>
           <button type="button" onClick={() => onMudar(valor + 1)} disabled={cheio} aria-label={`Adicionar um ${tipo}`}><Plus /></button>
         </div>
       )}

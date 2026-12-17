@@ -7,7 +7,6 @@ import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
 import { dataCurta, dataHora, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { contar } from '../../lib/botijoes.js';
 
 const SELO = { aberta: 'selo-alerta', vencida: 'selo-erro', paga: 'selo-ok' };
 const ROTULO = { aberta: 'Aguardando pagamento', vencida: 'Vencida', paga: 'Paga' };
@@ -130,7 +129,7 @@ function EmConstrucao({ lista, erro, onTentar }) {
             <tr key={f.revenda_id + f.fechada}>
               <td>{f.revenda_nome}{f.bloqueada_financeiro && <><br /><span className="selo selo-erro">Depósito bloqueado</span></>}</td>
               <td>{dataCurta(f.periodo_inicio)} a {dataCurta(f.periodo_fim)}</td>
-              <td>{f.entregas}<br /><small className="suave">{contar(f.botijoes)}</small></td>
+              <td>{f.entregas}<br /><small className="suave">{f.botijoes} {f.botijoes === 1 ? 'item' : 'itens'}</small></td>
               <td><strong>{moeda(f.valor_total)}</strong></td>
               <td>{dataHora(f.ultima_entrega)}</td>
               <td>{f.fechada

@@ -30,12 +30,12 @@ const PRIVACIDADE = [
     <ul>
       <li><strong>Nome e endereço de entrega</strong> (rua, número, complemento, bairro, cidade e CEP), que você informa no pedido.</li>
       <li><strong>Localização do aparelho</strong>, só se você tocar em “Usar minha localização” e permitir: serve para achar o endereço e calcular a distância até as revendas.</li>
-      <li><strong>Dados dos pedidos</strong>: botijões, ofertas recebidas, revenda escolhida, valores, horários e o código de entrega.</li>
+      <li><strong>Dados dos pedidos</strong>: itens pedidos (botijões e galões de água), ofertas recebidas, revenda escolhida, valores, horários e o código de entrega.</li>
       <li><strong>Um identificador anônimo</strong> criado para este aparelho: não pedimos e-mail, senha nem celular de quem compra.</li>
     </ul>
     <h3>Das revendas e da equipe delas</h3>
     <ul>
-      <li>Nome, endereço e localização da revenda, CNPJ, registro na ANP, raio de entrega, horários e tipos de botijão.</li>
+      <li>Nome, endereço e localização da revenda, CNPJ, registro na ANP, raio de entrega, horários e itens vendidos (gás e água).</li>
       <li>Nome, papel (dono, atendente ou entregador) e WhatsApp de cada pessoa da equipe, usado para entrar no app.</li>
       <li>Ofertas, entregas, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
       <li>No pagamento por Pix, os dados bancários ficam com o Mercado Pago e o seu banco: o {EMPRESA.marca} recebe só a confirmação do pagamento.</li>
@@ -55,7 +55,7 @@ const PRIVACIDADE = [
   </>],
   ['compartilhamento', 'Com quem compartilhamos', <>
     <ul>
-      <li><strong>Revendas</strong>: antes da sua escolha, as revendas da região veem só o bairro, a cidade, a distância e os botijões pedidos. Depois que você escolhe uma oferta, só essa revenda recebe o seu nome e o endereço completo, para entregar.</li>
+      <li><strong>Revendas</strong>: antes da sua escolha, as revendas da região veem só o bairro, a cidade, a distância e os itens pedidos. Depois que você escolhe uma oferta, só essa revenda recebe o seu nome e o endereço completo, para entregar.</li>
       <li><strong>Supabase</strong>: banco de dados, contas e funções do app.</li>
       <li><strong>GitHub Pages</strong>: hospedagem do site.</li>
       <li><strong>Mercado Pago</strong>: cobranças Pix das faturas das revendas.</li>
@@ -106,7 +106,7 @@ const TERMOS = [
   </>],
   ['pedido', 'Como funciona o pedido', <>
     <ol>
-      <li>Você escolhe os botijões, a quantidade e o endereço e confirma o pedido.</li>
+      <li>Você escolhe os itens (gás, água ou os dois), a quantidade e o endereço e confirma o pedido.</li>
       <li>As revendas abertas mais próximas enviam ofertas com preço e prazo estimado. A busca começa perto de você e se amplia se ninguém responder.</li>
       <li>Você escolhe uma oferta dentro do tempo indicado na tela. Sem escolha a tempo, o pedido se encerra sem custo.</li>
       <li>A revenda leva o gás. <strong>O pagamento é feito diretamente à revenda, na entrega</strong>, pelas formas que ela aceitar. O {EMPRESA.marca} não cobra nada de quem pede.</li>
@@ -154,7 +154,7 @@ const TERMOS_REVENDA = [
       <li>Ter CNPJ ativo e autorização da ANP para revenda de GLP, e mantê-los válidos.</li>
       <li>Cumprir as normas da ANP, do Inmetro, do Corpo de Bombeiros e o Código de Defesa do Consumidor.</li>
       <li>Emitir nota fiscal ao consumidor em cada venda.</li>
-      <li>Vender só botijões dentro das normas de segurança e de distribuidoras autorizadas.</li>
+      <li>Vender só botijões dentro das normas de segurança e de distribuidoras autorizadas, e água mineral lacrada e dentro da validade.</li>
     </ul>
     <p>O {EMPRESA.marca} pode pedir comprovantes e suspender a revenda enquanto os dados estiverem pendentes.</p>
   </>],
@@ -164,7 +164,7 @@ const TERMOS_REVENDA = [
   ['ofertas', 'Ofertas e entregas', <>
     <ul>
       <li>Ao ofertar, a revenda se compromete com o preço e o prazo informados ao cliente.</li>
-      <li>Mantenha atualizados o endereço, o raio de entrega, os horários de atendimento e os tipos de botijão.</li>
+      <li>Mantenha atualizados o endereço, o raio de entrega, os horários de atendimento e os itens vendidos (gás e água).</li>
       <li>A entrega só se conclui com o código de 4 números informado pelo cliente. Nunca peça o código antes de entregar o botijão.</li>
       <li>A pontualidade e o número de entregas aparecem para os clientes nas ofertas.</li>
       <li>Há um limite de entregas pendentes ao mesmo tempo, mostrado no painel.</li>
