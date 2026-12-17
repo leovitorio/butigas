@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Selecao from '../../components/Selecao.jsx';
-import { FlaskConical, KeyRound, Pencil, Plus, Power, PowerOff, Store, Trash2 } from 'lucide-react';
+import { FlaskConical, KeyRound, Pencil, Plus, Power, PowerOff, Search, Store, Trash2 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import Modal from '../../components/Modal.jsx';
@@ -15,6 +15,16 @@ import NovaRevenda from './NovaRevenda.jsx';
 import RevendaTeste, { erroRevenda } from './RevendaTeste.jsx';
 
 const PAPEIS = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
+const PAGINA = 60; // cards por vez: a lista pode ter centenas de depósitos
+const FILTROS = [
+  ['todos', 'Todos', () => true],
+  ['aguardando', 'Aguardando 1º acesso', (r) => r.aguardando_validacao],
+  ['ativos', 'Ativos', (r) => r.ativa && !r.bloqueada_financeiro],
+  ['inativos', 'Inativos', (r) => !r.ativa && !r.aguardando_validacao],
+  ['bloqueados', 'Bloqueados', (r) => r.bloqueada_financeiro],
+];
+// Busca sem acento e sem diferença de maiúsculas; telefone pelos números
+const simplificar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function Revendas() {
   const { sb } = useOutletContext();
@@ -25,6 +35,9 @@ export default function Revendas() {
   const [excluindo, setExcluindo] = useState(null);
   const [criando, setCriando] = useState(false);
   const [criandoTeste, setCriandoTeste] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState('todos');
+  const [qtd, setQtd] = useState(PAGINA);
 
   async function carregar() {
     try { setLista(await rpc(sb, 'admin_revendas')); setErro(null); } catch (e) { setErro(e); }
@@ -65,6 +78,11 @@ export default function Revendas() {
 
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
+  const termo = simplificar(busca.trim());
+  const nums = busca.replace(/\D/g, '');
+  const visiveis = lista.filter(FILTROS.find(([k]) => k === filtro)[2]).filter((r) => !termo
+    || simplificar(`${r.nome} ${r.municipio}`).includes(termo)
+    || (nums.length >= 4 && r.membros.some((m) => (m.telefone || '').includes(nums))));
 
   return (
     <div>
@@ -79,46 +97,64 @@ export default function Revendas() {
       {lista.length === 0 ? (
         <Vazio icone={Store} titulo="Nenhum depósito cadastrado">Clique em “Novo depósito” e informe o nome, o endereço e o WhatsApp dele.</Vazio>
       ) : (
-        <div className="tabela-rolagem">
-          <table className="tabela">
-            <thead><tr><th>Depósito</th><th>Situação</th><th>Raio / limite</th><th>Desempenho</th><th>Financeiro</th><th>Membros</th><th>Ações</th></tr></thead>
-            <tbody>
-              {lista.map((r) => (
-                <tr key={r.id}>
-                  <td><strong>{r.nome}</strong><br /><small className="suave">{r.cnpj ? cnpjBonito(r.cnpj) : 'Sem CNPJ'} · {r.registro_anp ? `ANP ${r.registro_anp}` : 'Sem registro ANP'}<br />{r.municipio} ({r.regiao})</small></td>
-                  <td>
-                    {r.aguardando_validacao ? <span className="selo selo-alerta">Aguardando 1º acesso</span>
-                      : r.ativa ? <span className="selo selo-ok">Ativa</span> : <span className="selo">Inativa</span>}
-                    {!r.aguardando_validacao && r.dono_nunca_entrou && !r.teste && <><br /><span className="selo selo-alerta">Dono nunca entrou</span></>}
-                    {r.teste && <><br /><span className="selo selo-info">Teste</span></>}
-                    {!r.teste && (!r.cnpj || !r.registro_anp) && <><br /><span className="selo selo-alerta">Dados pendentes</span></>}
-                    {r.bloqueada_financeiro && <><br /><span className="selo selo-erro">Bloqueada</span></>}
-                    <br /><small>{r.pendentes}/5 pendentes</small>
-                  </td>
-                  <td>{Number(r.raio_km)} km<br /><small>{moeda(r.limite_credito)}</small></td>
-                  <td>{r.total_entregas} entregas{r.total_entregas >= 10 && <><br /><small>mediana {r.mediana_min} min · {r.pontualidade_pct}% no prazo</small></>}</td>
-                  <td><small>Em aberto {moeda(r.nao_faturado)}<br />A receber {moeda(r.em_aberto)}</small></td>
-                  <td>
-                    {r.membros.map((m) => (
-                      <div key={m.id} className={m.ativo ? '' : 'velho'}><small>{PAPEIS[m.papel]}: {m.telefone ? telefoneBonito(m.telefone) : 'link'}{m.nome ? ` (${m.nome})` : ''}</small></div>
-                    ))}
-                  </td>
-                  <td>
-                    <div className="acoes-icones">
-                      {!r.teste && (r.aguardando_validacao || r.dono_nunca_entrou) && (
-                        <button type="button" className="btn-icone whats" data-dica="Convidar pelo WhatsApp" aria-label={`Enviar convite pelo WhatsApp para ${r.nome}`} onClick={() => enviarConvite(r)}><IconeWhatsApp size={18} /></button>
-                      )}
-                      <button type="button" className="btn-icone ligar" data-dica="Enviar código de acesso" aria-label={`Enviar código de acesso para ${r.nome}`} onClick={() => enviarCodigo(r)}><KeyRound size={18} /></button>
-                      <button type="button" className="btn-icone" data-dica="Editar e membros" aria-label={`Editar ${r.nome}`} onClick={() => setEditando(r)}><Pencil size={18} /></button>
-                      <button type="button" className={`btn-icone ${r.ativa ? '' : 'ligar'}`} data-dica={r.ativa ? 'Desativar' : 'Ativar'} aria-label={`${r.ativa ? 'Desativar' : 'Ativar'} ${r.nome}`} onClick={() => alternarAtiva(r)}>{r.ativa ? <PowerOff size={18} /> : <Power size={18} />}</button>
-                      <button type="button" className="btn-icone excluir" data-dica="Excluir" aria-label={`Excluir ${r.nome}`} onClick={() => { setMsg(null); setExcluindo(r); }}><Trash2 size={18} /></button>
-                    </div>
-                  </td>
-                </tr>
+        <>
+          <div className="dep-barra">
+            <label className="dep-busca"><Search size={18} />
+              <input value={busca} onChange={(e) => { setBusca(e.target.value); setQtd(PAGINA); }} placeholder="Buscar por nome, cidade ou telefone" aria-label="Buscar depósito" />
+            </label>
+            <div className="dep-filtros" role="group" aria-label="Filtrar depósitos">
+              {FILTROS.map(([k, rotulo, f]) => (
+                <button type="button" key={k} aria-pressed={filtro === k} className={filtro === k ? 'ativo' : ''} onClick={() => { setFiltro(k); setQtd(PAGINA); }}>
+                  {rotulo} <small>{lista.filter(f).length}</small>
+                </button>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
+          {visiveis.length === 0 ? <p className="suave">Nenhum depósito encontrado.</p> : (
+            <div className="dep-grade">
+              {visiveis.slice(0, qtd).map((r) => {
+                const dono = r.membros.find((m) => m.papel === 'dono' && m.ativo);
+                const outros = r.membros.filter((m) => m.ativo && m !== dono).length;
+                return (
+                  <div key={r.id} className={`cartao dep-cartao${r.ativa ? '' : ' dep-inativo'}`}>
+                    <div className="dep-topo">
+                      <div className="dep-nome">
+                        <strong>{r.nome}</strong>
+                        <small>{r.municipio} · {r.regiao}{dono?.telefone && <> · <span className="sem-quebra">{telefoneBonito(dono.telefone)}</span></>}{outros ? ` · +${outros} ${outros === 1 ? 'membro' : 'membros'}` : ''}</small>
+                      </div>
+                      <div className="acoes-icones">
+                        {!r.teste && (r.aguardando_validacao || r.dono_nunca_entrou) && (
+                          <button type="button" className="btn-icone whats" data-dica="Convidar pelo WhatsApp" aria-label={`Enviar convite pelo WhatsApp para ${r.nome}`} onClick={() => enviarConvite(r)}><IconeWhatsApp size={18} /></button>
+                        )}
+                        <button type="button" className="btn-icone ligar" data-dica="Enviar código de acesso" aria-label={`Enviar código de acesso para ${r.nome}`} onClick={() => enviarCodigo(r)}><KeyRound size={18} /></button>
+                        <button type="button" className="btn-icone" data-dica="Editar e membros" aria-label={`Editar ${r.nome}`} onClick={() => setEditando(r)}><Pencil size={18} /></button>
+                        <button type="button" className={`btn-icone ${r.ativa ? '' : 'ligar'}`} data-dica={r.ativa ? 'Desativar' : 'Ativar'} aria-label={`${r.ativa ? 'Desativar' : 'Ativar'} ${r.nome}`} onClick={() => alternarAtiva(r)}>{r.ativa ? <PowerOff size={18} /> : <Power size={18} />}</button>
+                        <button type="button" className="btn-icone excluir" data-dica="Excluir" aria-label={`Excluir ${r.nome}`} onClick={() => { setMsg(null); setExcluindo(r); }}><Trash2 size={18} /></button>
+                      </div>
+                    </div>
+                    <div className="dep-selos">
+                      {r.aguardando_validacao ? <span className="selo selo-alerta">Aguardando 1º acesso</span>
+                        : r.ativa ? <span className="selo selo-ok">Ativo</span> : <span className="selo">Inativo</span>}
+                      {!r.aguardando_validacao && r.dono_nunca_entrou && !r.teste && <span className="selo selo-alerta">Dono nunca entrou</span>}
+                      {r.bloqueada_financeiro && <span className="selo selo-erro">Bloqueado</span>}
+                      {r.teste && <span className="selo selo-info">Teste</span>}
+                      {r.origem === 'importado' && <span className="selo">Prospecção</span>}
+                    </div>
+                    <div className="dep-numeros">
+                      <span>{Number(r.raio_km)} km</span>
+                      <span>{r.total_entregas} {r.total_entregas === 1 ? 'entrega' : 'entregas'}{r.total_entregas >= 10 ? ` · ${r.pontualidade_pct}% no prazo` : ''}</span>
+                      <span>{r.pendentes}/5 pendentes</span>
+                      {(Number(r.nao_faturado) > 0 || Number(r.em_aberto) > 0) && <span>A receber {moeda(Number(r.nao_faturado) + Number(r.em_aberto))}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {visiveis.length > qtd && (
+            <button type="button" className="btn btn-sec btn-bloco mt" onClick={() => setQtd((n) => n + PAGINA)}>Mostrar mais ({visiveis.length - qtd} restantes)</button>
+          )}
+        </>
       )}
       {editando && <EditarRevenda sb={sb} revenda={lista.find((x) => x.id === editando.id) || editando} onFechar={() => setEditando(null)} onSalvo={() => { carregar(); }} />}
       {criando && (

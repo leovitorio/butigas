@@ -4,6 +4,8 @@
 -- entrou, para o admin mandar o convite de apresentação pelo WhatsApp.
 -- Pode ser rodada mais de uma vez.
 -- =====================================================================
+alter table public.revendas add column if not exists origem text; -- 'importado': veio da lista de prospecção (34)
+alter table public.revendas add column if not exists aguardando_validacao boolean not null default false;
 drop function if exists public.admin_revendas();
 create or replace function public.admin_revendas()
 returns table (id uuid, nome text, cnpj text, registro_anp text, telefone_principal text, endereco text,
@@ -11,7 +13,7 @@ returns table (id uuid, nome text, cnpj text, registro_anp text, telefone_princi
                ativa boolean, bloqueada_financeiro boolean, limite_credito numeric, criado_em timestamptz,
                pendentes int, total_entregas int, mediana_min numeric, pontualidade_pct numeric,
                nao_faturado numeric, em_aberto numeric, membros json, teste boolean,
-               aguardando_validacao boolean, dono_nunca_entrou boolean)
+               aguardando_validacao boolean, dono_nunca_entrou boolean, origem text)
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
 begin
@@ -29,7 +31,8 @@ begin
            r.teste, r.aguardando_validacao,
            -- O dono nunca abriu o painel: nenhum acesso registrado de um dono deste depósito
            not exists (select 1 from acessos a join revenda_membros d on d.user_id = a.user_id
-                        where d.revenda_id = r.id and d.papel = 'dono')
+                        where d.revenda_id = r.id and d.papel = 'dono'),
+           r.origem
       from revendas r
       left join estatisticas_revenda e on e.revenda_id = r.id
      order by r.regiao, r.nome;
