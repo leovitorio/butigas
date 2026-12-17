@@ -10,3 +10,7 @@ supabase/.branches/
 .claude/settings.local.json
 *.log
 dist-site/
+
+# Listas de prospecção (dados de empresas): nunca vão para o GitHub
+/depositos prospectados/
+*.csv
