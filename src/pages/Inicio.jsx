@@ -21,7 +21,7 @@ const VANTAGENS = [
 
 const PASSOS = [
   { Icone: Flame, titulo: 'Escolha o gás ou a água', texto: 'Diga o tipo, a quantidade e onde entregar. Nome e endereço bastam.' },
-  { Icone: MapPin, titulo: 'A busca começa perto de você', texto: 'Primeiro os depósitos abertos a até 5 km. Sem resposta, ela vai se ampliando.' },
+  { Icone: MapPin, titulo: 'A busca começa perto de você', texto: 'Começa pelos depósitos abertos mais próximos que têm o que você pediu. Sem resposta, ela vai se ampliando de 5 em 5 km.' },
   { Icone: Tags, titulo: 'Receba ofertas', texto: 'Cada depósito manda o preço e o tempo de entrega, e você vê a distância de cada um.' },
   { Icone: Clock, titulo: 'Fique com a melhor', texto: 'Compare preço, prazo e pontualidade e escolha em poucos toques.' },
   { Icone: KeyRound, titulo: 'Confirme com o código', texto: 'O entregador só conclui a entrega com os 4 números que aparecem para você.' },

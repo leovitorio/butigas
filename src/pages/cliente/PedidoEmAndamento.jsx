@@ -63,7 +63,7 @@ function Estatisticas({ o }) {
   );
 }
 
-// Anéis da busca: 5 · 10 · 15 · 20 km, com o atual aceso e o tempo até ampliar
+// Anéis da busca (de 5 em 5 km): os últimos percorridos, o atual aceso e o próximo, com o tempo até ampliar
 function Aneis({ pedido, agora }) {
   const raios = (pedido.raios || [5, 10, 15, 20]).map(Number);
   const atual = Number(pedido.raio_km ?? raios[0]);

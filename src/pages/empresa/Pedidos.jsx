@@ -103,7 +103,7 @@ export default function Pedidos() {
       {erro && <Erro erro={erro} onTentar={carregar} />}
 
       {!lista ? <Carregando texto="Buscando pedidos…" /> : lista.length === 0 ? (
-        <Vazio icone={Flame} titulo="Nenhum pedido agora">Quando um cliente perto de você pedir gás, ele aparece aqui na hora. A busca começa pelos depósitos abertos a até 5 km e vai se ampliando, até o raio que você configurou.</Vazio>
+        <Vazio icone={Flame} titulo="Nenhum pedido agora">Quando um cliente perto de você pedir gás, ele aparece aqui na hora. A busca começa pelos depósitos abertos mais próximos que atendem o pedido inteiro e vai se ampliando de 5 em 5 km, até o raio que você configurou.</Vazio>
       ) : (
         <div className="grade-cartoes">
           {lista.map((p) => (

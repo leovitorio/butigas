@@ -49,7 +49,7 @@ export default function NovaRevenda({ sb, onFechar, onCriada }) {
         </label>
         <CamposEndereco valor={endereco} onMudar={setEndereco} colar />
         <CampoTelefone valor={telefone} onMudar={setTelefone} rotulo="WhatsApp" ajuda="É com este número que o depósito recebe o código e entra no app." />
-        <p className="suave">Ele começa ativo, com raio de 20 km. CNPJ e registro ANP podem ser preenchidos depois, no lápis.</p>
+        <p className="suave">Ele começa ativo, com raio de 20 km. O dono informa o CNPJ e o registro da ANP no painel; sem eles, o depósito não recebe pedidos.</p>
         <div className="linha">
           <button className="btn" disabled={ocupado}><Plus size={18} />{ocupado ? 'Salvando…' : 'Cadastrar depósito'}</button>
           <button type="button" className="btn btn-sec" onClick={onFechar} disabled={ocupado}>Cancelar</button>

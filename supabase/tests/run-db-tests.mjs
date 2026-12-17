@@ -602,7 +602,7 @@ async function main() {
   }
 
   // ------------------------------------------------------------------
-  console.log('\n12. Busca por raio crescente (5, 10, 15, 20 km) e horário de atendimento');
+  console.log('\n12. Busca pelos depósitos aptos, em anéis de 5 km, e horário de atendimento');
   {
     await limparPendentes();
     const R3 = '33333333-3333-4333-8333-333333333333';
@@ -615,21 +615,29 @@ async function main() {
     const p = await criarPedido(cli);
     const ped = async () => (await um(su, uid, `select pedido_do_cliente($1) as r`, [p])).r;
     let pc = await ped();
-    esperar('pedido começa buscando em 5 km', Number(pc.raio_km) === 5 && pc.raios.length === 4 && pc.proximo_raio_em, pc);
+    esperar('o pedido começa direto no anel do depósito apto mais próximo (~9 km: anel de 10 km)', Number(pc.raio_km) === 10 && pc.proximo_raio_em, pc);
+    // Próximo depósito apto depois de 10 km, pela distância real (sem usar a função da busca)
+    const prox = await q1(`select r.id, public.distancia_km(r.lat, r.lng, -19.7717, -43.97) km from revendas r
+      where r.ativa and r.atendendo and public.distancia_km(r.lat, r.lng, -19.7717, -43.97) > 10
+        and public.distancia_km(r.lat, r.lng, -19.7717, -43.97) <= r.raio_km order by 2 limit 1`);
+    // Com depósito apto adiante, o próximo anel é o dele; sem nenhum, a busca anda 5 km (15)
+    const anel = prox ? Math.ceil(prox.km / 5) * 5 : 15;
+    const donoDo = prox ? { [R1]: dono1, [R2]: dono2 }[prox.id] : null;
+    esperar('o cliente vê os anéis já percorridos e o próximo (o do depósito seguinte)', JSON.stringify(pc.raios.map(Number)) === JSON.stringify([5, 10, anel]), [pc.raios, anel]);
     const ve = async (u) => (await como(su, u, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p);
-    esperar('em 5 km nenhuma revenda vê o pedido', !(await ve(dono3)) && !(await ve(dono1)));
+    esperar('o depósito a ~9 km já vê o pedido', await ve(dono3));
+    esperar('quem está depois de 10 km ainda não vê', !(await ve(dono1)) && !(await ve(dono2)));
+    const nD3 = (await como(su, dono3, `select tipo from notificacoes order by criado_em`)).slice(baseD3);
+    esperar('o depósito do primeiro anel é avisado (uma vez)', nD3.filter(x => x.tipo === 'pedido_novo').length === 1, nD3);
     pc = await ped();
-    esperar('antes do passo o raio não muda', Number(pc.raio_km) === 5);
+    esperar('antes do passo o raio não muda', Number(pc.raio_km) === 10);
 
     const passar = () => su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p]);
     await passar(); pc = await ped();
-    esperar('sem oferta, depois do passo vai para 10 km', Number(pc.raio_km) === 10, pc.raio_km);
-    esperar('revenda a ~9 km passa a ver o pedido', await ve(dono3));
-    esperar('revendas a ~18 km ainda não veem', !(await ve(dono1)));
-    const nD3 = (await como(su, dono3, `select tipo from notificacoes order by criado_em`)).slice(baseD3);
-    esperar('revenda do novo anel é avisada (uma vez)', nD3.filter(x => x.tipo === 'pedido_novo').length === 1, nD3);
+    esperar(prox ? 'sem oferta, salta direto para o anel do próximo depósito apto' : 'sem depósito apto adiante, a busca avança 5 km', Number(pc.raio_km) === anel, [pc.raio_km, anel]);
+    if (donoDo) esperar('e ele passa a ver o pedido', await ve(donoDo));
     const feed = (await su.query(`select raio_de, raio_ate from pedidos_feed where pedido_id = $1 order by id`, [p])).rows;
-    esperar('feed registra os anéis 0–5 e 5–10', feed.length === 2 && Number(feed[1].raio_de) === 5 && Number(feed[1].raio_ate) === 10, feed);
+    esperar('o registro dos anéis mostra 0–10 e 10 até o anel dele, sem anéis vazios', feed.length === 2 && Number(feed[0].raio_ate) === 10 && Number(feed[1].raio_de) === 10 && Number(feed[1].raio_ate) === anel, feed);
 
     // Revenda fechada: não oferta e não aparece como disponível
     await um(su, dono3, `select definir_horarios($1::jsonb)`, [JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: false, inicio: '08:00', fim: '18:00' })))]);
@@ -660,11 +668,11 @@ async function main() {
     // Com oferta pendente, o raio para de crescer
     await ofertar(dono3, p, 130, 40);
     await passar(); pc = await ped();
-    esperar('com oferta esperando escolha o raio não cresce', Number(pc.raio_km) === 10, pc.raio_km);
+    esperar('com oferta esperando escolha o raio não cresce', Number(pc.raio_km) === anel, pc.raio_km);
     const ofs = (await um(su, uid, `select ofertas_do_pedido($1) as r`, [p])).r;
     esperar('oferta mostra a distância da revenda', ofs.length === 1 && Number(ofs[0].distancia_km) > 8 && Number(ofs[0].distancia_km) < 10, ofs);
 
-    // Sem nenhuma oferta, o raio vai até 20 km e para
+    // Sem oferta e sem depósito apto adiante, a busca segue de 5 em 5 km
     await limparPendentes();
     const p2 = await criarPedido(cli);
     for (let i = 0; i < 5; i++) {
@@ -672,7 +680,7 @@ async function main() {
       await su.query(`select _expirar_pedidos()`);
     }
     const r2 = await q1(`select raio_km, status, ofertas_ate > now() as aberto from pedidos where id = $1`, [p2]);
-    esperar('pelo cron o raio chega a 20 km e não passa disso', Number(r2.raio_km) === 20 && r2.status === 'aguardando_ofertas' && r2.aberto, r2);
+    esperar('pelo cron: 10 → anel do depósito seguinte e, sem mais aptos, de 5 em 5 km (4 passos), com o pedido aberto', Number(r2.raio_km) === (prox ? anel + 20 : 35) && r2.status === 'aguardando_ofertas' && r2.aberto, [r2, anel]);
     esperar('a revenda respeita o próprio raio de entrega (centro: 8 km, cliente a ~17 km)', !(await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
     await su.query(`update revendas set raio_km = 20 where id = $1`, [R2]);
     esperar('com raio de entrega de 20 km a revenda do centro vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
@@ -681,13 +689,19 @@ async function main() {
     const passo = async () => { await su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p2]); return (await q1(`select _expandir_raio($1) as r`, [p2])).r; };
     const casa = await q1(`select r.lat, r.lng, t.lat tlat, t.lng tlng from revendas r, pedidos p join tags t on t.id = p.tag_id where r.id = $1 and p.id = $2`, [R2, p2]);
     await su.query(`update revendas set lat = $2::float8 + 0.4, lng = $3, raio_km = 40, atendendo = true, horarios = null where id = $1`, [R2, casa.tlat, casa.tlng]); // ~44 km
-    esperar('revenda a 44 km com raio de 40 não é alcançada', !(await passo()));
+    const raioP2 = async () => Number((await q1(`select raio_km from pedidos where id = $1`, [p2])).raio_km);
+    const voltar20 = () => su.query(`update pedidos set raio_km = 20 where id = $1`, [p2]);
+    await voltar20();
+    esperar('depósito a 44 km com raio de entrega de 40 não entra: a busca só avança 5 km (25)', (await passo()) && (await raioP2()) === 25 && !(await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
+    await voltar20();
     await su.query(`update revendas set raio_km = 100, horarios = (select jsonb_agg(jsonb_build_object('aberto', false)) from generate_series(1, 7)) where id = $1`, [R2]); // fechado o dia todo
-    esperar('fechada, também não amplia a busca', !(await passo()));
+    esperar('fechado, a busca não salta para ele: avança só 5 km (25)', (await passo()) && (await raioP2()) === 25);
+    await voltar20();
     await su.query(`update revendas set horarios = null where id = $1`, [R2]);
-    esperar('com raio de 100 km e aberta, a busca pula de 20 para 50 km', (await passo()) && Number((await q1(`select raio_km from pedidos where id = $1`, [p2])).raio_km) === 50);
-    esperar('a revenda distante vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
-    esperar('sem mais ninguém, a busca para', !(await passo()));
+    esperar('com raio de 100 km e aberto, a busca salta de 20 direto para o anel dele (45 km)', (await passo()) && (await raioP2()) === 45);
+    esperar('o depósito distante vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
+    await su.query(`update pedidos set raio_km = 100 where id = $1`, [p2]);
+    esperar('no anel de 100 km a busca para', !(await passo()));
     await su.query(`update revendas set raio_km = 8, lat = $2, lng = $3 where id = $1`, [R2, casa.lat, casa.lng]);
     await su.query(`update pedidos set ofertas_ate = now() - interval '1 second', raio_atualizado_em = now() - interval '1 hour' where id = $1`, [p2]);
     await su.query(`select _expirar_pedidos()`);
