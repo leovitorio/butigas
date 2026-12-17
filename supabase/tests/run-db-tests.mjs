@@ -1516,6 +1516,51 @@ async function main() {
   }
 
   {
+    console.log('\n18l. Lembrete de recompra');
+    await limparPendentes();
+    const cl = await clienteComTag();
+    const tag = (await q1(`select id from tags where codigo = $1`, [cl.codigo])).id;
+    // um pedido entregue há N dias (direto no banco, só para o teste)
+    const entregue = async (dias) => (await q1(`insert into pedidos (tag_id, quantidade, itens, status, criado_em, ofertas_ate, entregue_em, aceito_em, revenda_id, valor, tempo_prometido_min)
+      values ($1, 1, '[{"tipo":"P13","quantidade":1}]', 'entregue', now() - make_interval(days => $2), now() - make_interval(days => $2), now() - make_interval(days => $2), now() - make_interval(days => $2), $3, 120, 30) returning id`, [tag, dias, R1])).id;
+    const avisos = async () => (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'recompra'`, [cl.uid])).n;
+    const rodar = () => q1('select _lembrar_recompra() as n').then((x) => x.n);
+    const p1 = await entregue(20);
+    await rodar();
+    esperar('antes de 40 dias, não lembra', (await avisos()) === 0);
+    await su.query(`update pedidos set entregue_em = now() - interval '41 days' where id = $1`, [p1]);
+    await rodar();
+    const av = await q1(`select titulo, corpo, link from notificacoes where user_id = $1 and tipo = 'recompra'`, [cl.uid]);
+    esperar('com 41 dias, o cliente recebe o lembrete com o botijão e o link de pedir de novo', av?.titulo === 'Seu gás deve estar acabando?' && av.corpo.includes('41 dias') && av.corpo.includes('1 botijão P13') && av.link === '/meus-pedidos?pedir=novo', av);
+    await rodar();
+    esperar('o mesmo pedido não gera um segundo lembrete', (await avisos()) === 1);
+    // ritmo próprio: pede a cada ~20 dias
+    await su.query(`delete from notificacoes where user_id = $1 and tipo = 'recompra'`, [cl.uid]);
+    await su.query(`delete from pedidos where tag_id = $1`, [tag]);
+    await entregue(45); await entregue(25); const p3 = await entregue(22);
+    await rodar();
+    esperar('quem pede a cada ~20 dias é lembrado no próprio ritmo (22 dias)', (await avisos()) === 1);
+    // pedido em andamento: não lembra
+    await su.query(`delete from notificacoes where user_id = $1 and tipo = 'recompra'`, [cl.uid]);
+    await su.query(`update pedidos set lembrete_recompra_em = null where id = $1`, [p3]);
+    const aberto = await criarPedido(cl);
+    await rodar();
+    esperar('com pedido em andamento, não lembra', (await avisos()) === 0);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [aberto]);
+    // desligado pelo cliente
+    const mp0 = (await um(su, cl.uid, 'select meus_pedidos(5) as r')).r;
+    await um(su, cl.uid, 'select definir_lembrete_recompra(false)');
+    const mp1 = (await um(su, cl.uid, 'select meus_pedidos(5) as r')).r;
+    await rodar();
+    esperar('o cliente desliga o lembrete em Meus pedidos e ele não chega', mp0.lembrete_recompra === true && mp1.lembrete_recompra === false && (await avisos()) === 0);
+    await um(su, cl.uid, 'select definir_lembrete_recompra(true)');
+    await rodar();
+    esperar('religado, volta a lembrar', (await avisos()) === 1);
+    await esperarErro('visitante sem conta não mexe no lembrete', () => como(su, null, 'select definir_lembrete_recompra(false)', [], { role: 'anon' }), 'permission denied');
+    await su.query(`delete from pedidos where tag_id = $1`, [tag]);
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);

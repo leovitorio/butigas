@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import { excluirMeusDados } from '../../lib/meusDados.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { ArrowRight, Flame, PackageOpen, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowRight, BellRing, Check, Flame, PackageOpen, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import MenuSite from '../../components/MenuSite.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { Carregando, Erro, Vazio } from '../../components/Estados.jsx';
@@ -37,6 +37,10 @@ export default function MeusPedidos() {
   const [excluir, setExcluir] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [lembrete, setLembrete] = useState(true);
+  const [params] = useSearchParams();
+  const navegar = useNavigate();
+  const repetiu = useRef(false);
 
   async function apagar() {
     setOcupado(true); setMsg(null);
@@ -53,7 +57,8 @@ export default function MeusPedidos() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { setLista([]); setErro(null); return; } // nunca pediu por aqui: não cria conta à toa
       // Uma chamada só: os pedidos deste aparelho já com revenda, valor e código de entrega
-      setLista((await rpc(sb, 'meus_pedidos', { p_limite: 20 })).itens);
+      const r = await rpc(sb, 'meus_pedidos', { p_limite: 20 });
+      setLista(r.itens); setLembrete(r.lembrete_recompra !== false);
       setErro(null);
     } catch (e) { setErro(e); }
   }, [sb]);
@@ -62,6 +67,21 @@ export default function MeusPedidos() {
   const anteriores = (lista || []).filter((p) => !ABERTOS.includes(p.status));
   useIntervalo(carregar, !visivel || (lista && !abertos.length) ? null : 15000, true);
   useAoVivo(sb, ['pedidos', 'ofertas'], carregar);
+
+  // Veio do lembrete de recompra (?pedir=novo): abre o "Pedir de novo" do último gás entregue
+  useEffect(() => {
+    if (repetiu.current || params.get('pedir') !== 'novo' || !lista) return;
+    repetiu.current = true;
+    const ultimo = lista.find((p) => p.status === 'entregue');
+    if (!abertos.length && ultimo) navegar('/pedir', { replace: true, state: pedirDeNovo(ultimo) });
+  }, [lista]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function alternarLembrete() {
+    const novo = !lembrete;
+    setLembrete(novo); setMsg(null);
+    try { await rpc(sb, 'definir_lembrete_recompra', { p_ligado: novo }); }
+    catch (e) { setLembrete(!novo); setMsg({ tipo: 'erro', texto: mensagemErro(e) }); }
+  }
 
   return (
     <MenuSite topo={lista?.length > 0 && <Sininho n={notif} />}>
@@ -92,6 +112,19 @@ export default function MeusPedidos() {
               )}
             </div>
           ))}
+        </div>
+      )}
+      {lista?.some((p) => p.status === 'entregue') && (
+        <div className="cartao lembrete-recompra">
+          <span className="meus-dados-ic"><BellRing size={22} /></span>
+          <div>
+            <h2>Lembrete para pedir gás</h2>
+            <p className="suave">Perto da época de trocar o botijão, avisamos você para pedir de novo com um toque.</p>
+          </div>
+          <button type="button" role="switch" aria-checked={lembrete} aria-label="Lembrete para pedir gás"
+            className={`interruptor${lembrete ? ' ligado' : ''}`} onClick={alternarLembrete}>
+            <span className="interruptor-bola">{lembrete && <Check size={14} strokeWidth={3} />}</span>
+          </button>
         </div>
       )}
       {lista?.length > 0 && (
