@@ -179,8 +179,8 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   if (etapa === 0) conteudo = (
     <>
       <p className="suave">{revisando ? 'Adicione ou tire itens e ajuste as quantidades.' : 'Escolha um ou mais (gás, água ou os dois) e a quantidade de cada.'}</p>
-      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum
-        rodape={(t) => <Contador tipo={t.id} valor={qtds[t.id]} cheio={total >= MAX_BOTIJOES} onMudar={(n) => mudarQtd(t.id, n)} />} />
+      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum reservarRodape
+        rodape={(t) => <Contador tipo={t.id} valor={qtds[t.id] || 1} cheio={total >= MAX_BOTIJOES} onMudar={(n) => mudarQtd(t.id, n)} />} />
       {escolhidos.length > 1 && <p className="centro" style={{ margin: '0.6rem 0 0' }}>Total: <strong>{contarTotal(escolhidos.map((t) => t.id), total)}</strong></p>}
       {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} itens no total.</p>}
     </>

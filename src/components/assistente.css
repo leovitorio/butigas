@@ -249,3 +249,6 @@
 .assistente-tela .tipo-qtd > span { min-width: 2.6rem; }
 .assistente-tela .tipo-qtd > span strong { font-size: 1.05rem; }
 .assistente-tela .tipo-qtd > span small { font-size: 0.64rem; }
+/* Uma coluna sempre: em duas, o nome do produto se espremia ao lado da quantidade */
+@container (min-width: 440px) { .assistente-tela .tipos { grid-template-columns: 1fr; } }
+.assistente-tela .tipos > button strong, .assistente-tela .tipo-item > button strong { white-space: nowrap; }

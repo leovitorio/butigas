@@ -6,8 +6,10 @@ import './tipos-botijao.css';
 /**
  * Cartões com a imagem de cada tipo; dá para marcar vários. marcados: lista de códigos ("P13").
  * rodape(tipo): conteúdo extra dentro do cartão marcado (ex.: valores do depósito).
+ * reservarRodape: o espaço do rodapé existe em todos os cartões (vazio nos não marcados), para que
+ * marcar um produto não mude o arranjo dos cartões (ex.: a quantidade no pedido).
  */
-export default function TiposBotijao({ marcados, onAlternar, destacarComum, rodape }) {
+export default function TiposBotijao({ marcados, onAlternar, destacarComum, rodape, reservarRodape = false }) {
   return (
     <div className="tipos" role="group" aria-label="Itens: botijões e água">
       {TIPOS_BOTIJAO.map((t) => {
@@ -27,7 +29,8 @@ export default function TiposBotijao({ marcados, onAlternar, destacarComum, roda
         return (
           <div key={t.id} className={`tipo-item${ativo ? ' ativo' : ''}`}>
             {botao}
-            {ativo && <div className="tipo-rodape">{rodape(t)}</div>}
+            {ativo ? <div className="tipo-rodape">{rodape(t)}</div>
+              : reservarRodape && <div className="tipo-rodape tipo-rodape-reservado" aria-hidden="true" inert="">{rodape(t)}</div>}
           </div>
         );
       })}
