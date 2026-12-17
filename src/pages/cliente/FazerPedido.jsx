@@ -157,6 +157,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     if (ocupado || localizando) return;
     setErro(null);
     if (etapa === 0 && !escolhidos.length) { setErro('Escolha pelo menos um item.'); return; }
+    if (etapa === 0 && revisando && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} itens no total. Você escolheu ${total}.`); return; }
     if (etapa === 1 && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} itens no total. Você escolheu ${total}.`); return; }
     if (etapa === 2 && nome.trim().length < 2) { setErro('Informe seu nome.'); return; }
     if (etapa === 3 && !(await conferirEndereco())) return;
@@ -169,18 +170,11 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       await confirmar();
       return;
     }
-    // Mudou os tipos: passa pela quantidade antes de voltar ao resumo
-    ir(revisando && etapa > 0 ? RESUMO : etapa + 1);
+    // Revisando (já tem nome e endereço): qualquer etapa volta direto ao resumo
+    ir(revisando ? RESUMO : etapa + 1);
   }
 
-  let conteudo;
-  if (etapa === 0) conteudo = (
-    <>
-      <p className="suave">Escolha um ou mais: gás, água ou os dois.</p>
-      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum />
-    </>
-  );
-  else if (etapa === 1) conteudo = (
+  const quantidades = (
     <div className="pilha">
       {escolhidos.map((t) => (
         <section key={t.id} aria-label={t.id}>
@@ -192,6 +186,17 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} itens no total.</p>}
     </div>
   );
+
+  let conteudo;
+  if (etapa === 0) conteudo = (
+    <>
+      <p className="suave">{revisando ? 'Adicione ou tire itens e ajuste as quantidades.' : 'Escolha um ou mais: gás, água ou os dois.'}</p>
+      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum />
+      {/* Na revisão, as quantidades ficam aqui mesmo: não precisa passar por outra etapa */}
+      {revisando && escolhidos.length > 0 && <div className="mt">{quantidades}</div>}
+    </>
+  );
+  else if (etapa === 1) conteudo = quantidades;
   else if (etapa === 2) conteudo = (
     <label className="campo"><span>Seu nome</span>
       <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={80} />
@@ -218,7 +223,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   else conteudo = (
     <dl className="resumo">
       {escolhidos.map((t) => (
-        <Linha key={t.id} rotulo={rotuloTipo(t)} onAlterar={() => ir(1)} imagem={<Botijao tipo={t.id} altura={72} />}>
+        <Linha key={t.id} rotulo={rotuloTipo(t)} imagem={<Botijao tipo={t.id} altura={72} />}>
           <strong>{contar(qtds[t.id], t.id)}</strong>
         </Linha>
       ))}
@@ -234,9 +239,9 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     </dl>
   );
 
-  const TITULOS = ['O que você precisa?', escolhidos.length === 1 ? (ehAgua(escolhidos[0].id) ? 'Quantos galões de água?' : `Quantos botijões ${escolhidos[0].id}?`) : 'Quantos de cada?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
+  const TITULOS = [revisando ? 'Mudar itens' : 'O que você precisa?', escolhidos.length === 1 ? (ehAgua(escolhidos[0].id) ? 'Quantos galões de água?' : `Quantos botijões ${escolhidos[0].id}?`) : 'Quantos de cada?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
   const rotuloAvancar = etapa === RESUMO ? (ocupado ? 'Enviando pedido…' : <><Flame />Confirmar pedido</>)
-    : ocupado ? 'Conferindo endereço…' : revisando && etapa > 0 ? <><Check />Voltar ao resumo</> : <>Continuar<ArrowRight /></>;
+    : ocupado ? 'Conferindo endereço…' : revisando ? <><Check />Voltar ao resumo</> : <>Continuar<ArrowRight /></>;
 
   return (
     <form noValidate onSubmit={avancar}>
@@ -294,7 +299,7 @@ function Linha({ rotulo, imagem, onAlterar, children }) {
     <div className="resumo-linha">
       {imagem}
       <div className="resumo-dado"><dt>{rotulo}</dt><dd>{children}</dd></div>
-      <button type="button" className="btn btn-texto btn-peq" onClick={onAlterar} aria-label={`Alterar ${rotulo.toLowerCase()}`}><Pencil />Alterar</button>
+      {onAlterar && <button type="button" className="btn btn-texto btn-peq" onClick={onAlterar} aria-label={`Alterar ${rotulo.toLowerCase()}`}><Pencil />Alterar</button>}
     </div>
   );
 }
