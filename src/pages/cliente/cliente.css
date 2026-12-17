@@ -57,3 +57,7 @@
 .avisos-pedido > span { flex: 1 1 200px; }
 .avisos-pedido.ok { color: var(--verde); background: var(--verde-claro); }
 .avisos-pedido .aviso-campo { flex-basis: 100%; }
+
+/* Pedido anterior com "Pedir de novo" */
+.pedido-anterior { display: flex; flex-direction: column; gap: 0.6rem; }
+.pedido-de-novo, .pedir-de-novo { align-self: flex-start; }

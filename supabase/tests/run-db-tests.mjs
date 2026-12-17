@@ -682,9 +682,9 @@ async function main() {
     const casa = await q1(`select r.lat, r.lng, t.lat tlat, t.lng tlng from revendas r, pedidos p join tags t on t.id = p.tag_id where r.id = $1 and p.id = $2`, [R2, p2]);
     await su.query(`update revendas set lat = $2::float8 + 0.4, lng = $3, raio_km = 40, atendendo = true, horarios = null where id = $1`, [R2, casa.tlat, casa.tlng]); // ~44 km
     esperar('revenda a 44 km com raio de 40 não é alcançada', !(await passo()));
-    await su.query(`update revendas set raio_km = 100, atendendo = false where id = $1`, [R2]);
+    await su.query(`update revendas set raio_km = 100, horarios = (select jsonb_agg(jsonb_build_object('aberto', false)) from generate_series(1, 7)) where id = $1`, [R2]); // fechado o dia todo
     esperar('fechada, também não amplia a busca', !(await passo()));
-    await su.query(`update revendas set atendendo = true where id = $1`, [R2]);
+    await su.query(`update revendas set horarios = null where id = $1`, [R2]);
     esperar('com raio de 100 km e aberta, a busca pula de 20 para 50 km', (await passo()) && Number((await q1(`select raio_km from pedidos where id = $1`, [p2])).raio_km) === 50);
     esperar('a revenda distante vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
     esperar('sem mais ninguém, a busca para', !(await passo()));
@@ -1498,6 +1498,19 @@ async function main() {
     const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531988881001'`)).codigo;
     const ent = (await como(su, null, `select entrar_com_codigo('31988881001', $1) as r`, [cod], { role: 'anon' }))[0].r;
     esperar('o dono entra com o código e o depósito fica ativo', ent.ok && (await q1(`select ativa from revendas where id = $1`, [rv.id])).ativa === true);
+    // Ativo, mas sem CNPJ e ANP: entra no painel e não recebe pedidos até preencher
+    const uDono = rv.user_id;
+    const perf0 = (await um(su, uDono, 'select meu_perfil_empresa() as r')).r;
+    esperar('sem CNPJ e ANP o painel abre, mas avisa que faltam os documentos', perf0 && perf0.revenda.documentos_ok === false, perf0?.revenda);
+    esperar('sem documentos não aparece para receber pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
+    await esperarErro('CNPJ inválido é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.111.111/1111-11', '12345678')`), 'cnpj_invalido');
+    await esperarErro('registro ANP sem números é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'abc')`), 'anp_invalido');
+    await um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'ANP 0012345')`);
+    const doc = await q1(`select cnpj, registro_anp, atendendo from revendas where id = $1`, [rv.id]);
+    esperar('com os documentos, passa a receber pedidos', doc.cnpj === '11444777000161' && doc.registro_anp === 'ANP 0012345' && doc.atendendo === true, doc);
+    esperar('o painel deixa de avisar', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.documentos_ok === true);
+    await su.query(`update revendas set registro_anp = null where id = $1`, [rv.id]);
+    esperar('se apagar um documento, para de receber de novo', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
     await su.query(`delete from revendas where telefone_principal in ('5531988881001', '5531988881003')`);
     await su.query(`delete from notificacoes where tipo in ('cadastro_revenda', 'otp')`);
   }

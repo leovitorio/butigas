@@ -9,6 +9,7 @@ import { useRascunho } from '../../lib/aoVivo.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
 import TrocarEndereco from './TrocarEndereco.jsx';
+import { FormDocumentos } from './Documentos.jsx';
 
 const FRASE = 'EXCLUIR MEU DEPOSITO';
 // Maiúsculas ou minúsculas, com ou sem acento: o banco confere do mesmo jeito
@@ -70,6 +71,14 @@ export default function Dados() {
           {ocupado ? 'Salvando…' : mudou ? 'Salvar dados' : <><Check size={18} />Dados salvos</>}
         </button>
       </form>
+
+      {r.documentos_ok && (
+        <div className="cartao">
+          <h2>Documentos</h2>
+          <p className="suave">CNPJ e registro da ANP são obrigatórios para receber pedidos.</p>
+          <FormDocumentos sb={sb} revenda={r} onSalvo={recarregarPerfil} />
+        </div>
+      )}
 
       <div className="cartao">
         <h2 className="ic-texto"><MapPin size={20} />Endereço</h2>

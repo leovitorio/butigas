@@ -70,6 +70,8 @@ const MENSAGENS = {
   prospect_duplicado: 'Já existe uma empresa com este telefone.',
   prospect_descartado: 'Esta empresa pediu para não ser contatada e não pode ser cadastrada.',
   revenda_inexistente: 'Depósito não encontrado.',
+  documentos_pendentes: 'Informe o CNPJ e o registro da ANP do depósito para receber e ofertar pedidos.',
+  anp_invalido: 'Confira o registro da ANP: use o número da autorização de revenda.',
   abaixo_do_minimo: 'Valor abaixo do mínimo que o dono do depósito definiu.',
   minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
   entrega_de_outro: 'Outro entregador já pegou esta entrega.',

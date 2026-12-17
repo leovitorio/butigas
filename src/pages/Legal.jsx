@@ -173,7 +173,7 @@ const TERMOS_REVENDA = [
   </>],
   ['comissao', 'Comissão e faturas', <>
     <ul>
-      <li>Pela intermediação, a revenda paga ao {EMPRESA.marca} uma comissão sobre o valor de cada entrega confirmada pelo app. O percentual aparece no Financeiro do painel (hoje, 1%).</li>
+      <li>Pela intermediação, a revenda paga ao {EMPRESA.marca} uma comissão sobre o valor de cada entrega confirmada pelo app. O percentual vigente aparece sempre no Financeiro do painel.</li>
       <li>Mudanças no percentual valem só para entregas futuras e são avisadas no app com pelo menos 15 dias de antecedência.</li>
       <li>As comissões da semana formam uma fatura, que fecha toda segunda-feira e vence em 3 dias.</li>
       <li>O pagamento é por Pix gerado no Financeiro, pelo Mercado Pago, e a confirmação é automática.</li>

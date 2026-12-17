@@ -133,6 +133,7 @@ export default function Revendas() {
                       {r.aguardando_validacao ? <span className="selo selo-alerta">Aguardando 1º acesso</span>
                         : r.ativa ? <span className="selo selo-ok">Ativo</span> : <span className="selo">Inativo</span>}
                       {!r.aguardando_validacao && r.dono_nunca_entrou && !r.teste && <span className="selo selo-alerta">Dono nunca entrou</span>}
+                      {!r.aguardando_validacao && r.ativa && (!r.cnpj || !r.registro_anp) && <span className="selo selo-alerta">Sem CNPJ/ANP: não recebe pedidos</span>}
                       {r.bloqueada_financeiro && <span className="selo selo-erro">Bloqueado</span>}
                       {r.teste && <span className="selo selo-info">Teste</span>}
                       {r.origem === 'importado' && <span className="selo">Prospecção</span>}

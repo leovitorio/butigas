@@ -1,17 +1,16 @@
 import { useCallback, useState } from 'react';
-import { ShieldCheck, Trash2 } from 'lucide-react';
 import { Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import { excluirMeusDados } from '../../lib/meusDados.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { ArrowRight, Flame, PackageOpen } from 'lucide-react';
+import { ArrowRight, Flame, PackageOpen, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import MenuSite from '../../components/MenuSite.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { Carregando, Erro, Vazio } from '../../components/Estados.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
 import { useIntervalo, useVisivel } from '../../lib/hooks.js';
-import { botijoes } from '../../lib/botijoes.js';
+import { botijoes, pedirDeNovo } from '../../lib/botijoes.js';
 import { dataHora, hora, moeda } from '../../lib/formatar.js';
 import { supabase, rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
@@ -80,12 +79,17 @@ export default function MeusPedidos() {
           {abertos.length === 0 && <Link className="btn btn-gigante btn-bloco" to="/pedir"><Flame />Pedir gás</Link>}
           {anteriores.length > 0 && <h2 style={{ margin: 0 }}>Pedidos anteriores</h2>}
           {anteriores.map((p) => (
-            <div key={p.id} className="cartao linha-entre">
-              <div>
-                <strong>{p.revenda_nome || 'Nenhum depósito escolhido'}</strong><br />
-                <small className="suave">{dataHora(p.criado_em)} · {botijoes(p)}{p.valor != null && ` · ${moeda(p.valor)}`}</small>
+            <div key={p.id} className="cartao pedido-anterior">
+              <div className="linha-entre">
+                <div>
+                  <strong>{p.revenda_nome || 'Nenhum depósito escolhido'}</strong><br />
+                  <small className="suave">{dataHora(p.criado_em)} · {botijoes(p)}{p.valor != null && ` · ${moeda(p.valor)}`}</small>
+                </div>
+                <Selo status={p.status} />
               </div>
-              <Selo status={p.status} />
+              {abertos.length === 0 && (
+                <Link className="btn btn-sec btn-peq pedir-de-novo" to="/pedir" state={pedirDeNovo(p)}><RotateCcw size={17} />Pedir de novo</Link>
+              )}
             </div>
           ))}
         </div>

@@ -10,6 +10,7 @@ import { definirRede, useAoVivo } from '../../lib/aoVivo.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
 import { telefoneBonito } from '../../lib/formatar.js';
 import ConfirmarCadastro from './ConfirmarCadastro.jsx';
+import DocumentosPendentes from './Documentos.jsx';
 import './empresa.css';
 
 const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
@@ -103,6 +104,7 @@ export default function EmpresaLayout() {
             {dono ? ' Veja o Financeiro para pagar.' : ' Avise o dono do depósito.'}
           </div>
         )}
+        {!perfil.revenda.documentos_ok && <DocumentosPendentes sb={sb} perfil={perfil} recarregarPerfil={recarregarPerfil} />}
         <Outlet context={{ sb, perfil, recarregarPerfil }} />
     </MenuLateral>
   );

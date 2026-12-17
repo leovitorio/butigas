@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../lib/supabase.js';
 import { useAoVivo } from '../lib/aoVivo.js';
-import { botijoes } from '../lib/botijoes.js';
+import { botijoes, pedirDeNovo } from '../lib/botijoes.js';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { dataHora, moeda } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
 import { Carregando } from './Estados.jsx';
@@ -24,6 +25,8 @@ const STATUS = {
 // O em andamento abre o acompanhamento.
 export default function PedidosAnteriores({ onFala, onRolar }) {
   const sb = supabase('cliente');
+  const navegar = useNavigate();
+  const loc = useLocation();
   const [lista, setLista] = useState(null);
   const [erro, setErro] = useState(null);
   const [todos, setTodos] = useState(false);
@@ -72,6 +75,9 @@ export default function PedidosAnteriores({ onFala, onRolar }) {
               </div>
               <span className={`selo ${cor}`}>{rotulo}</span>
               {aberto && <button type="button" className="btn btn-peq" onClick={() => onFala?.('acompanhar')}>Acompanhar</button>}
+              {!aberto && abertos === 0 && (
+                <button type="button" className="btn btn-sec btn-peq" onClick={() => { navegar(loc.pathname, { state: pedirDeNovo(p) }); onFala?.('pedir'); }}>Pedir de novo</button>
+              )}
             </li>
           );
         })}

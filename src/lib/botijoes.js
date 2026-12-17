@@ -13,3 +13,10 @@ export const contar = (n) => `${n} ${n === 1 ? 'botijão' : 'botijões'}`;
 /** Pedido { itens, quantidade } em texto: "2 botijões P13 + 1 botijão P45". */
 export const botijoes = ({ itens, quantidade }) =>
   (itens?.length ? itens.map((i) => `${contar(i.quantidade)} ${i.tipo}`).join(' + ') : contar(quantidade));
+
+/** Estado para "Pedir de novo": os mesmos botijões e o pedido abre direto no resumo (endereço e nome do aparelho). */
+export const pedirDeNovo = ({ itens, quantidade }) => ({
+  itens: Object.fromEntries((itens?.length ? itens : [{ tipo: 'P13', quantidade }]).map((i) => [i.tipo, i.quantidade])),
+  etapa: 4,
+  repetir: true,
+});

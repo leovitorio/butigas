@@ -48,7 +48,8 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [localizando, setLocalizando] = useState(false); // false | 'local' (achando o CEP) | 'cep' (achando o endereço pelo CEP)
   const [avisoLocal, setAvisoLocal] = useState(null);
   useCarregandoNoAssistente(ocupado || localizando, localizando === 'cep' ? 'Buscando o endereço pelo CEP…' : localizando ? 'Buscando sua localização…' : (loc.state?.etapa || 0) >= RESUMO ? 'Enviando seu pedido…' : 'Conferindo o endereço…');
-  const [alcancada, setAlcancada] = useState(() => (loc.state?.itens ? 2 : 0)); // etapa mais adiantada já liberada
+  // Etapa mais adiantada já liberada. "Pedir de novo" com endereço e nome guardados abre no resumo.
+  const [alcancada, setAlcancada] = useState(() => (loc.state?.repetir && sugestao?.logradouro && sugestao?.nome ? RESUMO : loc.state?.itens ? 2 : 0));
   const titulo = useRef(null);
   // Última posição achada, com o endereço a que ela pertence
   const posicao = useRef(sugestao?.lat != null ? { lugar: lugar(enderecoDe(sugestao)), lat: sugestao.lat, lng: sugestao.lng } : null);

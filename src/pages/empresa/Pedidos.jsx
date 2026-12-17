@@ -15,6 +15,7 @@ import PassosIphone from '../../components/PassosIphone.jsx';
 const MOTIVO = {
   bloqueada_financeiro: 'Depósito bloqueado por pendência financeira.',
   papel: 'Entregadores não enviam ofertas.',
+  documentos: 'Informe o CNPJ e o registro da ANP (no topo da tela) para ofertar.',
   fechada: 'Depósito fechado agora: ajuste os horários para ofertar.',
   janela_encerrada: 'Tempo para ofertar encerrado.',
   limite_pendentes: 'Você tem 5 entregas pendentes. Conclua uma para voltar a ofertar.',
