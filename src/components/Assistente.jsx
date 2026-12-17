@@ -4,6 +4,7 @@ import { ArrowRight, MessageCircle, RotateCcw, Search, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
 import PedidosAnteriores from './PedidosAnteriores.jsx';
+import RepetirPedido from './RepetirPedido.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { mascaraTelefone, soDigitos } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
@@ -17,9 +18,11 @@ import './assistente.css';
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
 const ASSUNTOS = {
   pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: qual botijão você precisa?', acao: 'pedido', mais: [] },
+  repetindo: { pergunta: 'Repetir o mesmo pedido', resposta: 'Prontinho! Está tudo igual ao seu último pedido. Confere aí embaixo e, se estiver certo, é só confirmar.', acao: 'pedido', mais: [] },
+  repetir: { pergunta: 'Pedir de novo', resposta: 'Ótima escolha! Vou repetir o seu último pedido, assim você nem precisa preencher nada.', acao: 'repetir', mais: ['pedir', 'anteriores'] },
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },
   finalizar: { pergunta: 'Finalizar conversa com o Jãozin', resposta: 'Eu que agradeço pela conversa! Foi um prazer te ajudar. Quando precisar, é só chamar o Jãozin. Até logo e um ótimo dia!', acao: 'fim', mais: [] },
-  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['pedir', 'acompanhar', 'excluir'] },
+  anteriores: { pergunta: 'Meus pedidos anteriores', resposta: 'Com todo prazer! Deixa eu procurar os seus pedidos…', acao: 'anteriores', mais: ['repetir', 'pedir', 'acompanhar', 'excluir'] },
   instalar: { pergunta: 'Instalar o app', resposta: 'Ótima ideia! Com o Butigás na tela de início, você pede gás com um toque, sem procurar o site, e os avisos do pedido chegam com o nome e a logo do Butigás.', acao: 'instalar', mais: ['pedir', 'acompanhar'] },
   excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, ele fica guardado até a entrega terminar.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
   verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
@@ -30,7 +33,9 @@ const ASSUNTOS = {
   demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada depósito mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
-const INICIAIS = ['pedir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar', 'excluir'];
+const INICIAIS = ['pedir', 'repetir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar', 'excluir'];
+// "Pedir de novo" só aparece no aparelho que já pediu (tem a conta do cliente guardada)
+const jaPediuAqui = () => { try { return Boolean(localStorage.getItem('butigas-cliente')); } catch { return false; } };
 // A conversa fica guardada nesta aba: ao trocar de tela e voltar, continua de onde parou.
 // Parada há mais de 30 minutos sem ser finalizada, recomeça (o pedido em andamento continua no servidor).
 const CONVERSA = 'butigas-jaozinho-conversa';
@@ -146,8 +151,9 @@ export default function Assistente() {
   useEffect(() => aoMudarInstalacao(() => setInstalacao((n) => n + 1)), []);
   const daParaInstalar = !jaInstalado() && (podeInstalar() || ehIphone());
   const opcoes = (atual ? ASSUNTOS[atual].mais : [...INICIAIS, ...(daParaInstalar ? ['instalar'] : [])])
-    .filter((id) => id !== 'instalar' || daParaInstalar);
-  const atendendo = ['pedir', 'acompanhar'].includes(atual); // a tela do pedido ocupa o painel
+    .filter((id) => id !== 'instalar' || daParaInstalar)
+    .filter((id) => id !== 'repetir' || jaPediuAqui());
+  const atendendo = ['pedir', 'repetindo', 'acompanhar'].includes(atual); // a tela do pedido ocupa o painel
 
   const flutuante = (
       <>
@@ -189,6 +195,7 @@ export default function Assistente() {
                     {ultima && (a.acao === 'pedido' || a.acao === 'acompanhar') && <PedidoNoButi soAcompanhar={a.acao === 'acompanhar'} onRolar={rolarAte} onFala={perguntar} />}
                     {ultima && a.acao === 'verificar' && <Verificar onMudou={rolar} onCadastrar={() => perguntar('cadastrar')} />}
                     {ultima && a.acao === 'anteriores' && <PedidosAnteriores onFala={perguntar} onRolar={rolar} />}
+                    {ultima && a.acao === 'repetir' && <RepetirPedido onFala={perguntar} onRolar={rolar} />}
                     {ultima && a.acao === 'excluir' && <ExcluirDados onMudou={rolar} />}
                     {ultima && a.acao === 'instalar' && <InstalarApp onMudou={rolar} />}
                     {a.ir && <Link to={a.ir[0]} className="btn btn-peq">{a.ir[1]}<ArrowRight size={17} /></Link>}

@@ -76,7 +76,7 @@ export default function PedidosAnteriores({ onFala, onRolar }) {
               <span className={`selo ${cor}`}>{rotulo}</span>
               {aberto && <button type="button" className="btn btn-peq" onClick={() => onFala?.('acompanhar')}>Acompanhar</button>}
               {!aberto && abertos === 0 && (
-                <button type="button" className="btn btn-sec btn-peq" onClick={() => { navegar(loc.pathname, { state: pedirDeNovo(p) }); onFala?.('pedir'); }}>Pedir de novo</button>
+                <button type="button" className="btn btn-sec btn-peq" onClick={() => { navegar(loc.pathname, { state: pedirDeNovo(p) }); onFala?.('repetindo'); }}>Pedir de novo</button>
               )}
             </li>
           );
