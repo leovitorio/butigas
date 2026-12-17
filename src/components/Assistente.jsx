@@ -248,12 +248,16 @@ function Verificar({ onMudou, onCadastrar }) {
       <CampoWhats valor={tel} onMudar={(v) => { setTel(v); setRes(null); }} />
       <button className="btn btn-bloco" disabled={ocupado}><Search size={18} />{ocupado ? 'Conferindo…' : 'Conferir'}</button>
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
-      {res?.encontrada && (
-        <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás{res.ativa ? ' e está recebendo pedidos. Que bom ter vocês com a gente!'
-          : res.aguardando ? ' e está esperando só você para começar! Entre com o WhatsApp do depósito, toque em “Receber código” e, ao entrar, ele já fica ativo para receber pedidos.'
-          : ', mas está desativado no momento. Fale com a nossa equipe, que a gente resolve rapidinho.'}
-          {(res.ativa || res.aguardando) && <Link to="/empresa/login" className="btn btn-peq mt">{res.aguardando ? 'Ativar meu depósito' : 'Entrar como depósito'}<ArrowRight size={17} /></Link>}</p>
-      )}
+      {res?.encontrada && (res.ativa ? (
+        <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás e está recebendo pedidos. Que bom ter vocês com a gente!
+          <Link to="/empresa/login" className="btn btn-peq mt">Entrar como depósito<ArrowRight size={17} /></Link></p>
+      ) : (
+        // Ainda não ativado (ou desativado): o link abre a entrada com o número e já pede o código
+        <p className="assistente-aviso ok"><span><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás
+          {res.aguardando ? ' e está esperando só você para começar!' : ', mas está desativado no momento.'}{' '}
+          Para {res.aguardando ? 'ativar' : 'reativar'}, <Link className="assistente-link" to={`/empresa/login/?tel=${soDigitos(tel)}&pedir=1`}>toque aqui e receba seu código</Link> no WhatsApp.
+          {' '}Ao entrar com ele, o depósito já começa a receber pedidos.</span></p>
+      ))}
       {res && res.encontrada === false && (
         <p className="assistente-aviso">Ainda não encontrei um depósito com esse número, mas dá para resolver agora mesmo!
           <button type="button" className="btn btn-peq mt" onClick={onCadastrar}>Quero cadastrar<ArrowRight size={17} /></button></p>

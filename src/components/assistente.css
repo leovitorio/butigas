@@ -195,3 +195,6 @@
 /* "Instalar o app": última opção, com as cores invertidas para chamar atenção */
 .assistente-opcoes button.destaque { color: #fff; background: var(--chama); border-color: var(--chama); }
 .assistente-opcoes button.destaque:hover { background: var(--chama-escura); border-color: var(--chama-escura); }
+
+/* Link dentro da resposta do Jãozin */
+.assistente-link { font-weight: 800; color: var(--chama); text-decoration: underline; text-underline-offset: 2px; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LogIn, MessageCircle, Store } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Marca from '../../components/Marca.jsx';
@@ -23,6 +23,14 @@ export default function EmpresaLogin() {
 
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => { if (data.session) navegar('/empresa', { replace: true }); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Link do Jãozin ("toque aqui e receba seu código"): já pede o código ao abrir, uma vez só
+  const pediuSozinho = useRef(false);
+  useEffect(() => {
+    if (pediuSozinho.current || params.get('pedir') !== '1' || !telefoneE164(tel)) return;
+    pediuSozinho.current = true;
+    pedir();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function pedir() {
