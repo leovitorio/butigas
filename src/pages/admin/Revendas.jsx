@@ -43,7 +43,7 @@ export default function Revendas() {
   async function alternarAtiva(r) {
     const { error } = await sb.from('revendas').update({ ativa: !r.ativa }).eq('id', r.id);
     if (error) setMsg({ tipo: 'erro', texto: error.message });
-    else { setMsg({ tipo: 'ok', texto: `${r.nome} ${r.ativa ? 'desativado' : 'ativado'}.` }); carregar(); }
+    else { setMsg({ tipo: 'ok', texto: `${r.nome} ${r.ativa ? 'desativado' : 'reativado'}.` }); carregar(); }
   }
 
   // Código para o dono entrar (o que está valendo; só gera outro se não houver)
@@ -122,7 +122,10 @@ export default function Revendas() {
                           <button type="button" className="btn-icone whats" data-dica="Convidar pelo WhatsApp" aria-label={`Enviar convite pelo WhatsApp para ${r.nome}`} onClick={() => enviarConvite(r)}><IconeWhatsApp size={18} /></button>
                         )}
                         <button type="button" className="btn-icone ligar" data-dica="Enviar código de acesso" aria-label={`Enviar código de acesso para ${r.nome}`} onClick={() => enviarCodigo(r)}><KeyRound size={18} /></button>
-                        <button type="button" className={`btn-icone ${r.ativa ? '' : 'ligar'}`} data-dica={r.ativa ? 'Desativar' : 'Ativar'} aria-label={`${r.ativa ? 'Desativar' : 'Ativar'} ${r.nome}`} onClick={() => alternarAtiva(r)}>{r.ativa ? <PowerOff size={18} /> : <Power size={18} />}</button>
+                        {/* Quem aguarda o 1º acesso é ativado pelo dono, com o código; aqui só suspender e reativar */}
+                        {!r.aguardando_validacao && (
+                          <button type="button" className={`btn-icone ${r.ativa ? '' : 'ligar'}`} data-dica={r.ativa ? 'Desativar' : 'Reativar'} aria-label={`${r.ativa ? 'Desativar' : 'Reativar'} ${r.nome}`} onClick={() => alternarAtiva(r)}>{r.ativa ? <PowerOff size={18} /> : <Power size={18} />}</button>
+                        )}
                         <button type="button" className="btn-icone excluir" data-dica="Excluir" aria-label={`Excluir ${r.nome}`} onClick={() => { setMsg(null); setExcluindo(r); }}><Trash2 size={18} /></button>
                       </div>
                     </div>
