@@ -36,6 +36,6 @@ export const botijoes = ({ itens, quantidade }) =>
 /** Estado para "Pedir de novo": os mesmos botijões e o pedido abre direto no resumo (endereço e nome do aparelho). */
 export const pedirDeNovo = ({ itens, quantidade }) => ({
   itens: Object.fromEntries((itens?.length ? itens : [{ tipo: 'P13', quantidade }]).map((i) => [i.tipo, i.quantidade])),
-  etapa: 4,
+  etapa: 3, // resumo (etapas: itens, nome, endereço, resumo)
   repetir: true,
 });

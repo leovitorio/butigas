@@ -7,15 +7,16 @@ import TiposBotijao from '../../components/TiposBotijao.jsx';
 import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useCarregandoNoAssistente } from '../../lib/carregando.js';
-import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar, contarTotal, ehAgua, rotuloTipo, unidade } from '../../lib/botijoes.js';
+import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar, contarTotal, rotuloTipo, unidade } from '../../lib/botijoes.js';
 import { mascaraCep, soDigitos } from '../../lib/formatar.js';
 import { acharNoMapa, buscarCep, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, faltaNumero, ruaENumero, simples } from '../../lib/endereco.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 
 const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
-const ETAPAS = ['Itens', 'Quantidade', 'Nome', 'Endereço', 'Resumo'];
-const RESUMO = 4;
+// A quantidade fica dentro do cartão de cada produto: itens, nome, endereço e resumo
+const ETAPAS = ['Itens', 'Nome', 'Endereço', 'Resumo'];
+const RESUMO = 3;
 
 // Botijões já escolhidos fora daqui: { tipo } pela apresentação ou { itens: { P13: 2 } } pelo assistente
 function itensIniciais(e) {
@@ -49,7 +50,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [avisoLocal, setAvisoLocal] = useState(null);
   useCarregandoNoAssistente(ocupado || localizando, localizando === 'cep' ? 'Buscando o endereço pelo CEP…' : localizando ? 'Buscando sua localização…' : (loc.state?.etapa || 0) >= RESUMO ? 'Enviando seu pedido…' : 'Conferindo o endereço…');
   // Etapa mais adiantada já liberada. "Pedir de novo" com endereço e nome guardados abre no resumo.
-  const [alcancada, setAlcancada] = useState(() => (loc.state?.repetir && sugestao?.logradouro && sugestao?.nome ? RESUMO : loc.state?.itens ? 2 : 0));
+  const [alcancada, setAlcancada] = useState(() => (loc.state?.repetir && sugestao?.logradouro && sugestao?.nome ? RESUMO : loc.state?.itens ? 1 : 0));
   const titulo = useRef(null);
   // Última posição achada, com o endereço a que ela pertence
   const posicao = useRef(sugestao?.lat != null ? { lugar: lugar(enderecoDe(sugestao)), lat: sugestao.lat, lng: sugestao.lng } : null);
@@ -157,16 +158,15 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     if (ocupado || localizando) return;
     setErro(null);
     if (etapa === 0 && !escolhidos.length) { setErro('Escolha pelo menos um item.'); return; }
-    if (etapa === 0 && revisando && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} itens no total. Você escolheu ${total}.`); return; }
-    if (etapa === 1 && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} itens no total. Você escolheu ${total}.`); return; }
-    if (etapa === 2 && nome.trim().length < 2) { setErro('Informe seu nome.'); return; }
-    if (etapa === 3 && !(await conferirEndereco())) return;
+    if (etapa === 0 && total > MAX_BOTIJOES) { setErro(`O máximo por pedido é ${MAX_BOTIJOES} itens no total. Você escolheu ${total}.`); return; }
+    if (etapa === 1 && nome.trim().length < 2) { setErro('Informe seu nome.'); return; }
+    if (etapa === 2 && !(await conferirEndereco())) return;
     if (etapa === RESUMO) {
       // Alterou algo e pulou direto para o resumo pelo histórico: confere antes de enviar
       if (!escolhidos.length) { ir(0); return; }
-      if (total > MAX_BOTIJOES) { ir(1); return; }
-      if (nome.trim().length < 2) { ir(2); return; }
-      if (posicao.current?.lugar !== lugar(end) || erroDoEndereco()) { ir(3); return; }
+      if (total > MAX_BOTIJOES) { ir(0); return; }
+      if (nome.trim().length < 2) { ir(1); return; }
+      if (posicao.current?.lugar !== lugar(end) || erroDoEndereco()) { ir(2); return; }
       await confirmar();
       return;
     }
@@ -174,36 +174,24 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     ir(revisando ? RESUMO : etapa + 1);
   }
 
-  const quantidades = (
-    <div className="pilha">
-      {escolhidos.map((t) => (
-        <section key={t.id} aria-label={t.id}>
-          {escolhidos.length > 1 && <h2>{rotuloTipo(t)}</h2>}
-          <Quantidade tipo={t.id} valor={qtds[t.id]} cheio={total >= MAX_BOTIJOES} onMudar={(n) => { setErro(null); setQtds((x) => ({ ...x, [t.id]: n })); }} />
-        </section>
-      ))}
-      {escolhidos.length > 1 && <p className="centro" style={{ margin: 0 }}>Total: <strong>{contarTotal(escolhidos.map((t) => t.id), total)}</strong></p>}
-      {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} itens no total.</p>}
-    </div>
-  );
-
+  const mudarQtd = (id, n) => { setErro(null); setQtds((x) => ({ ...x, [id]: n })); };
   let conteudo;
   if (etapa === 0) conteudo = (
     <>
-      <p className="suave">{revisando ? 'Adicione ou tire itens e ajuste as quantidades.' : 'Escolha um ou mais: gás, água ou os dois.'}</p>
-      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum />
-      {/* Na revisão, as quantidades ficam aqui mesmo: não precisa passar por outra etapa */}
-      {revisando && escolhidos.length > 0 && <div className="mt">{quantidades}</div>}
+      <p className="suave">{revisando ? 'Adicione ou tire itens e ajuste as quantidades.' : 'Escolha um ou mais (gás, água ou os dois) e a quantidade de cada.'}</p>
+      <TiposBotijao marcados={escolhidos.map((t) => t.id)} onAlternar={alternar} destacarComum
+        rodape={(t) => <Contador tipo={t.id} valor={qtds[t.id]} cheio={total >= MAX_BOTIJOES} onMudar={(n) => mudarQtd(t.id, n)} />} />
+      {escolhidos.length > 1 && <p className="centro" style={{ margin: '0.6rem 0 0' }}>Total: <strong>{contarTotal(escolhidos.map((t) => t.id), total)}</strong></p>}
+      {total >= MAX_BOTIJOES && <p className="suave centro" style={{ margin: 0 }}>O máximo por pedido é {MAX_BOTIJOES} itens no total.</p>}
     </>
   );
-  else if (etapa === 1) conteudo = quantidades;
-  else if (etapa === 2) conteudo = (
+  else if (etapa === 1) conteudo = (
     <label className="campo"><span>Seu nome</span>
       <input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="name" maxLength={80} />
       <small className="suave">Só o depósito que você escolher vê o seu nome.</small>
     </label>
   );
-  else if (etapa === 3) conteudo = (
+  else if (etapa === 2) conteudo = (
     <>
       {sugerido && (
         <Aviso tipo="ok">Este é o endereço do seu último pedido. Confira ou altere.{' '}
@@ -231,15 +219,15 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
         <div className="resumo-dado"><dt>Total</dt><dd><strong>{contarTotal(escolhidos.map((t) => t.id), total)}</strong></dd></div>
         <button type="button" className="btn btn-texto btn-peq" onClick={() => ir(0)}><Pencil />Mudar itens</button>
       </div>
-      <Linha rotulo="Nome" onAlterar={() => ir(2)}><strong>{nome.trim()}</strong></Linha>
-      <Linha rotulo="Endereço" onAlterar={() => ir(3)}>
+      <Linha rotulo="Nome" onAlterar={() => ir(1)}><strong>{nome.trim()}</strong></Linha>
+      <Linha rotulo="Endereço" onAlterar={() => ir(2)}>
         <strong>{ruaENumero(end)}{end.complemento.trim() && ` - ${end.complemento.trim()}`}</strong><br />
         <span className="suave">{end.bairro.trim()}, {end.municipio.trim()}{end.cep && ` · CEP ${end.cep}`}</span>
       </Linha>
     </dl>
   );
 
-  const TITULOS = [revisando ? 'Mudar itens' : 'O que você precisa?', escolhidos.length === 1 ? (ehAgua(escolhidos[0].id) ? 'Quantos galões de água?' : `Quantos botijões ${escolhidos[0].id}?`) : 'Quantos de cada?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
+  const TITULOS = [revisando ? 'Mudar itens' : 'O que você precisa?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
   const rotuloAvancar = etapa === RESUMO ? (ocupado ? 'Enviando pedido…' : <><Flame />Confirmar pedido</>)
     : ocupado ? 'Conferindo endereço…' : revisando ? <><Check />Voltar ao resumo</> : <>Continuar<ArrowRight /></>;
 
@@ -271,25 +259,14 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   );
 }
 
-// 1, 2 ou 3 num toque; acima disso, o "+" vira um contador. cheio: o pedido já está no limite
-function Quantidade({ tipo, valor, cheio, onMudar }) {
+// Quantidade dentro do cartão do produto: − 2 botijões +. cheio: o pedido já está no limite.
+// Para tirar o produto, desmarque o cartão.
+function Contador({ tipo, valor, cheio, onMudar }) {
   return (
-    <div className="quantidades" role="radiogroup" aria-label={`Quantidade de ${unidade(2, tipo)} ${tipo}`}>
-      {[1, 2, 3].map((n) => (
-        <button key={n} type="button" role="radio" aria-checked={valor === n} aria-label={`${contar(n, tipo)} ${tipo}`} className={valor === n ? 'ativo' : ''} onClick={() => onMudar(n)}>
-          <span className="quantidade-fila" aria-hidden="true">{Array.from({ length: n }, (_, i) => <Botijao key={i} tipo={tipo} altura={76} />)}</span>
-          {n}<small>{unidade(n, tipo)}</small>
-        </button>
-      ))}
-      {valor <= 3 ? (
-        <button type="button" className="quantidade-mais" onClick={() => onMudar(4)} aria-label={`Mais de 3 ${unidade(2, tipo)} ${tipo}`}><Plus />Mais de 3</button>
-      ) : (
-        <div className="quantidade-mais qtd-contador" role="group" aria-label={`Mais de 3 ${unidade(2, tipo)} ${tipo}`}>
-          <button type="button" onClick={() => onMudar(valor - 1)} aria-label={`Tirar um ${tipo}`}><Minus /></button>
-          <span aria-live="polite">{valor}<small>{unidade(valor, tipo)}</small></span>
-          <button type="button" onClick={() => onMudar(valor + 1)} disabled={cheio} aria-label={`Adicionar um ${tipo}`}><Plus /></button>
-        </div>
-      )}
+    <div className="tipo-qtd" role="group" aria-label={`Quantidade de ${unidade(2, tipo)} ${tipo}`}>
+      <button type="button" onClick={() => onMudar(valor - 1)} disabled={valor <= 1} aria-label={`Tirar um ${tipo}`}><Minus size={18} /></button>
+      <span aria-live="polite"><strong>{valor}</strong><small>{unidade(valor, tipo)}</small></span>
+      <button type="button" onClick={() => onMudar(valor + 1)} disabled={cheio} aria-label={`Adicionar um ${tipo}`}><Plus size={18} /></button>
     </div>
   );
 }

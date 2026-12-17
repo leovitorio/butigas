@@ -2,11 +2,11 @@
 .botijao { display: block; max-width: 100%; }
 .tipos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
 @media (min-width: 700px) { .tipos { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.tipos button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 1.9rem 0.5rem 0.9rem; font: inherit; color: var(--texto); background: #fff; border: 1.5px solid var(--borda); border-radius: var(--raio); cursor: pointer; transition: border-color var(--transicao), box-shadow var(--transicao), background var(--transicao); }
-.tipos button:hover { border-color: #bcc5d3; }
-.tipos button.ativo { border-color: var(--chama); background: var(--chama-clara); box-shadow: 0 0 0 4px var(--chama-anel); }
-.tipos strong { margin-top: 0.5rem; font-size: 1.1rem; }
-.tipos small { color: var(--texto-suave); line-height: 1.3; text-align: center; }
+.tipos > button, .tipo-item > button { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 1.9rem 0.5rem 0.9rem; font: inherit; color: var(--texto); background: #fff; border: 1.5px solid var(--borda); border-radius: var(--raio); cursor: pointer; transition: border-color var(--transicao), box-shadow var(--transicao), background var(--transicao); }
+.tipos > button:hover, .tipo-item > button:hover { border-color: #bcc5d3; }
+.tipos > button.ativo { border-color: var(--chama); background: var(--chama-clara); box-shadow: 0 0 0 4px var(--chama-anel); }
+.tipos > button strong, .tipo-item > button strong { margin-top: 0.5rem; font-size: 1.1rem; }
+.tipos > button small, .tipo-item > button small { color: var(--texto-suave); line-height: 1.3; text-align: center; }
 .tipo-comum { position: absolute; top: 0.6rem; left: 0.6rem; padding: 0.12rem 0.5rem; border-radius: 99px; font-size: 0.72rem; font-weight: 800; color: #fff; background: var(--chama); }
 .tipo-marca { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-content: center; width: 26px; height: 26px; border-radius: 8px; color: #fff; background: #fff; border: 1.5px solid var(--borda-forte); }
 .tipos .ativo .tipo-marca { background: var(--chama); border-color: var(--chama); }
@@ -16,3 +16,16 @@
 .tipos .tipo-item.ativo { border-color: var(--chama); background: var(--chama-clara); box-shadow: 0 0 0 4px var(--chama-anel); }
 .tipos .tipo-item > button, .tipos .tipo-item > button.ativo { border: none; background: none; box-shadow: none; }
 .tipo-rodape { display: flex; flex-direction: column; gap: 0.45rem; padding: 0 0.7rem 0.8rem; }
+
+/* Quantidade dentro do cartão do produto (pedido) */
+.tipo-qtd { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.3rem; border-radius: 12px; background: #fff; border: 1.5px solid var(--borda); }
+.tipo-qtd > button { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 10px; border: none; background: var(--chama); color: #fff; cursor: pointer; }
+.tipo-qtd > button:disabled { background: #cfd5de; cursor: not-allowed; }
+.tipo-qtd > span { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.tipo-qtd > span strong { font-size: 1.2rem; color: var(--texto); }
+.tipo-qtd > span small { font-size: 0.72rem; color: var(--texto-suave); }
+.tipo-qtd > button { width: 34px; height: 34px; }
+/* Todos os cartões com a mesma altura (o que mostra a quantidade não fica maior que os outros) */
+.tipos { grid-auto-rows: 1fr; }
+.tipo-item > button { flex: 1; }
+.tipos > button { height: 100%; }
