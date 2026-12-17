@@ -1,23 +1,25 @@
-import { useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { Check, Search } from 'lucide-react';
 import { mascaraCep, soDigitos } from '../lib/formatar.js';
 import { buscarCep } from '../lib/geo.js';
 import { useCarregandoNoAssistente } from '../lib/carregando.js';
-import { lerEndereco, separarNumero, simples } from '../lib/endereco.js';
+import { ehSemNumero, lerEndereco, separarNumero, simples } from '../lib/endereco.js';
 
 /**
  * CEP com lupa, rua, número, bairro e cidade. O CEP preenche rua, bairro e cidade; o número é
- * digitado à mão e, em branco, vale "S/N" (ver numeroOuSN).
+ * digitado à mão; sem número, a pessoa toca em "Sem número" (vira "S/N"). Em branco não passa: quem usa
+ * confere com faltaNumero().
  * valor: formato de ENDERECO_VAZIO. onMudar: o próprio setState (recebe uma função).
  * cidadeFixa: a cidade não muda, e um CEP de outra cidade é recusado.
- * numeroObrigatorio: muda só o texto de ajuda; quem usa valida.
  * colar: aceita colar no CEP o endereço completo do Google.
  */
-export default function CamposEndereco({ valor, onMudar, cidadeFixa, colar, comComplemento, numeroObrigatorio }) {
+export default function CamposEndereco({ valor, onMudar, cidadeFixa, colar, comComplemento }) {
   const [buscando, setBuscando] = useState(false);
   const [aviso, setAviso] = useState(null);
   const busca = useRef(0); // só a última busca vale
   const numero = useRef(null);
+  const idNumero = useId();
+  const semNumero = ehSemNumero(valor.numero);
   useCarregandoNoAssistente(buscando, 'Buscando o CEP…');
 
   const campo = (k) => (e) => { const v = e.target.value; onMudar((x) => ({ ...x, [k]: v })); };
@@ -82,10 +84,15 @@ export default function CamposEndereco({ valor, onMudar, cidadeFixa, colar, comC
           {aviso ? <small className="aviso-campo" role="status">{aviso}</small>
             : <small className="suave">{colar ? 'Preenche rua, bairro e cidade. Também dá para colar aqui o endereço do Google.' : 'Preenche rua, bairro e cidade.'}</small>}
         </label>
-        <label className="campo"><span>Número</span>
-          <input ref={numero} value={valor.numero} onChange={campo('numero')} placeholder={numeroObrigatorio ? 'Ex.: 120' : 'S/N'} required={numeroObrigatorio} autoComplete="off" />
-          <small className="suave">{numeroObrigatorio ? 'Obrigatório. Casa sem número? Escreva S/N.' : 'Em branco, fica sem número.'}</small>
-        </label>
+        <div className="campo campo-numero">
+          <label htmlFor={`${idNumero}`}>Número</label>
+          <input id={`${idNumero}`} ref={numero} value={semNumero ? '' : valor.numero} onChange={campo('numero')} disabled={semNumero}
+            placeholder={semNumero ? 'Sem número' : 'Ex.: 120'} inputMode="numeric" autoComplete="off" />
+          <button type="button" role="checkbox" aria-checked={semNumero} className={`sem-numero${semNumero ? ' ativo' : ''}`}
+            onClick={() => onMudar((x) => ({ ...x, numero: semNumero ? '' : 'S/N' }))}>
+            <span className="sem-numero-caixa" aria-hidden="true">{semNumero && <Check size={14} strokeWidth={3} />}</span>Sem número (S/N)
+          </button>
+        </div>
       </div>
       <label className="campo"><span>Rua</span><input value={valor.logradouro} onChange={campo('logradouro')} autoComplete="address-line1" /></label>
       {comComplemento && (

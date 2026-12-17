@@ -10,7 +10,7 @@ import { supabase, rpc } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { telefoneBonito, telefoneE164 } from '../../lib/formatar.js';
 import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
-import { ENDERECO_VAZIO, acharCidade, ruaENumero } from '../../lib/endereco.js';
+import { ENDERECO_VAZIO, acharCidade, ruaENumero, faltaNumero } from '../../lib/endereco.js';
 import './empresa.css';
 
 // /empresa/cadastro — o dono cadastra o próprio depósito. Ele nasce aguardando validação
@@ -36,6 +36,7 @@ export default function Cadastro() {
     if (nome.trim().length < 2) { setErro('Informe o nome do depósito.'); return; }
     if (!e164) { setErro('Informe o WhatsApp do dono com DDD. É nele que chega o código de acesso.'); return; }
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua do depósito.'); return; }
+    if (faltaNumero(endereco)) { setErro(faltaNumero(endereco)); return; }
     if (!endereco.municipio.trim()) { setErro('Informe a cidade.'); return; }
     const cidade = acharCidade(endereco.municipio);
     if (!cidade) { setErro(`Ainda não atendemos ${endereco.municipio.trim()}. Por enquanto, só BH e Itabira.`); return; }

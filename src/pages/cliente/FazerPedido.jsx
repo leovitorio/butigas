@@ -10,7 +10,7 @@ import { useCarregandoNoAssistente } from '../../lib/carregando.js';
 import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar, contarTotal, ehAgua, rotuloTipo, unidade } from '../../lib/botijoes.js';
 import { mascaraCep, soDigitos } from '../../lib/formatar.js';
 import { acharNoMapa, buscarCep, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
-import { ENDERECO_VAZIO, ruaENumero, simples } from '../../lib/endereco.js';
+import { ENDERECO_VAZIO, faltaNumero, ruaENumero, simples } from '../../lib/endereco.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 
 const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
@@ -121,7 +121,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     const cep = soDigitos(end.cep);
     if (cep && cep.length !== 8) return 'Confira o CEP: são 8 números.';
     if (!end.logradouro.trim() || !end.bairro.trim() || !end.municipio.trim()) return 'Preencha rua, bairro e cidade.';
-    if (!end.numero.trim()) return 'Preencha o número da casa. Se não tiver, escreva S/N.';
+    if (faltaNumero(end)) return faltaNumero(end);
     return null;
   }
 
@@ -209,7 +209,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
         {localizando === 'cep' ? 'Buscando o endereço pelo CEP…' : localizando ? 'Localizando…' : <><LocateFixed />Usar minha localização</>}
       </button>
       <p className="suave centro">Opcional, se você estiver no local da entrega. Ou comece pelo CEP:</p>
-      <CamposEndereco valor={end} onMudar={setEnd} comComplemento numeroObrigatorio />
+      <CamposEndereco valor={end} onMudar={(f) => { setErro(null); setEnd(f); }} comComplemento />
       {avisoLocal && <Aviso tipo="alerta">{avisoLocal}</Aviso>}
       {localVale && !avisoLocal && <Aviso tipo="ok">Localização recebida. {local.achou ? 'Confira a rua e o número da casa.' : 'Agora preencha o endereço.'}</Aviso>}
       {local && !localVale && <Aviso tipo="info">Vamos usar o endereço escrito para achar sua casa. Confira a rua e o bairro.</Aviso>}

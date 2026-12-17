@@ -6,7 +6,7 @@ import { Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
-import { ENDERECO_VAZIO, acharCidade, lerEndereco, ruaENumero, separarNumero } from '../../lib/endereco.js';
+import { ENDERECO_VAZIO, acharCidade, lerEndereco, ruaENumero, separarNumero, faltaNumero } from '../../lib/endereco.js';
 
 // O dono muda o endereço da revenda, com busca pelo CEP
 export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
@@ -26,6 +26,7 @@ export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
   async function salvar(e) {
     e.preventDefault(); setErro(null);
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua.'); return; }
+    if (faltaNumero(endereco)) { setErro(faltaNumero(endereco)); return; }
     if (!endereco.municipio.trim()) { setErro('Informe a cidade.'); return; }
     const cidade = acharCidade(endereco.municipio);
     if (!cidade) { setErro(`Ainda não atendemos ${endereco.municipio.trim()}. Fale com o Butigás.`); return; }

@@ -7,7 +7,7 @@ import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { telefoneE164 } from '../../lib/formatar.js';
 import { acharNoMapa } from '../../lib/geo.js';
-import { ENDERECO_VAZIO, acharCidade, ruaENumero } from '../../lib/endereco.js';
+import { ENDERECO_VAZIO, acharCidade, ruaENumero, faltaNumero } from '../../lib/endereco.js';
 import { erroRevenda } from './RevendaTeste.jsx';
 
 // Cadastro manual: nome, endereço e WhatsApp. A revenda já nasce ativa.
@@ -23,6 +23,7 @@ export default function NovaRevenda({ sb, onFechar, onCriada }) {
     const tel = telefoneE164(telefone);
     if (!nome.trim()) { setErro('Informe o nome do depósito.'); return; }
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua.'); return; }
+    if (faltaNumero(endereco)) { setErro(faltaNumero(endereco)); return; }
     if (!endereco.municipio.trim()) { setErro('Informe a cidade.'); return; }
     const cidade = acharCidade(endereco.municipio);
     if (!cidade) { setErro(`${endereco.municipio.trim()} não está nas regiões atendidas (BH ou Itabira).`); return; }

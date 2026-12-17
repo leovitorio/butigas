@@ -6,7 +6,7 @@ import { Carregando, Erro } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mascaraCep } from '../../lib/formatar.js';
 import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
-import { ENDERECO_VAZIO, ruaENumero, separarNumero } from '../../lib/endereco.js';
+import { ENDERECO_VAZIO, ruaENumero, separarNumero, faltaNumero } from '../../lib/endereco.js';
 
 // Primeiro acesso da empresa convidada: entrar com o código já confirma, sem formulário.
 // Só aparece tela se o endereço cadastrado não for achado no mapa ou se algo falhar.
@@ -50,6 +50,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
   async function confirmar(e) {
     e.preventDefault(); setErro(null);
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua.'); return; }
+    if (faltaNumero(endereco)) { setErro(faltaNumero(endereco)); return; }
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();

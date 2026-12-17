@@ -44,16 +44,19 @@ export function acharCidade(nome) {
 
 export const ENDERECO_VAZIO = { cep: '', logradouro: '', numero: '', complemento: '', bairro: '', municipio: '' };
 
-/** Separa "Rua X, 123 - Loja 2" em rua e número (tudo depois da primeira vírgula). "S/N" vira vazio. */
+/** Separa "Rua X, 123 - Loja 2" em rua e número (tudo depois da primeira vírgula). "S/N" fica "S/N". */
 export function separarNumero(texto) {
   const t = String(texto || '').trim();
   const i = t.indexOf(',');
   if (i < 0) return { logradouro: t, numero: '' };
   const numero = t.slice(i + 1).trim();
-  return { logradouro: t.slice(0, i).trim(), numero: /^s\/?n\.?$/i.test(numero) ? '' : numero };
+  return { logradouro: t.slice(0, i).trim(), numero: ehSemNumero(numero) ? 'S/N' : numero };
 }
 
+export const ehSemNumero = (n) => /^s\/?n\.?$/i.test(String(n || '').trim());
 export const numeroOuSN = (numero) => String(numero || '').trim() || 'S/N';
+/** Número obrigatório: um número ou "Sem número" marcado. Devolve a mensagem quando falta. */
+export const faltaNumero = (e) => (String(e?.numero || '').trim() ? null : 'Informe o número ou toque em "Sem número (S/N)".');
 
 /** "Rua X, 123", ou "Rua X, S/N" quando o número fica em branco. */
 export const ruaENumero = (e) => `${e.logradouro.trim()}, ${numeroOuSN(e.numero)}`;

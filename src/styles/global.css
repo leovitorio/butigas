@@ -638,3 +638,13 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
   .horario-nome { gap: 0.5rem; }
   .horario-24h { gap: 0.35rem; }
 }
+
+/* Número do endereço: digitar ou marcar "Sem número" (não passa em branco) */
+.campo-numero > label { display: block; font-weight: 700; font-size: 0.92rem; margin-bottom: 0.35rem; color: var(--texto); }
+.campo-numero { display: flex; flex-direction: column; }
+.sem-numero { display: inline-flex; align-items: center; gap: 0.45rem; align-self: flex-start; margin-top: 0.35rem; padding: 0.3rem 0.2rem;
+  border: none; background: none; color: var(--texto-suave); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.sem-numero-caixa { display: grid; place-content: center; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--borda-forte); background: #fff; color: #fff; }
+.sem-numero.ativo { color: var(--chama); }
+.sem-numero.ativo .sem-numero-caixa { background: var(--chama); border-color: var(--chama); }
+.campo-numero input:disabled { background: var(--cinza-claro); }
