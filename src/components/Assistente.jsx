@@ -17,7 +17,7 @@ import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
 const ASSUNTOS = {
-  pedir: { pergunta: 'Quero pedir gás', resposta: 'Oba, vamos nessa! Fico pertinho de você até o gás chegar. Primeiro, me conta: o que você precisa? Gás, água ou os dois!', acao: 'pedido', mais: [] },
+  pedir: { pergunta: 'Fazer pedido', resposta: 'Oba, vamos nessa! Fico pertinho de você até o seu pedido chegar. Primeiro, me conta: o que você precisa? Gás, água ou os dois!', acao: 'pedido', mais: [] },
   repetindo: { pergunta: 'Repetir o mesmo pedido', resposta: 'Prontinho! Está tudo igual ao seu último pedido. Confere aí embaixo e, se estiver certo, é só confirmar.', acao: 'pedido', mais: [] },
   repetir: { pergunta: 'Pedir de novo', resposta: 'Ótima escolha! Vou repetir o seu último pedido, assim você nem precisa preencher nada.', acao: 'repetir', mais: ['pedir', 'anteriores'] },
   acompanhar: { pergunta: 'Onde está meu pedido?', resposta: 'Claro! Só um instantinho que eu dou uma olhada para você…', acao: 'acompanhar', mais: [] },

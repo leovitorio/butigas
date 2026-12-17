@@ -47,7 +47,7 @@ export default function RepetirPedido({ onFala, onRolar }) {
   if (res.nada) {
     return (
       <p className="assistente-aviso">Ainda não encontrei nenhum pedido neste aparelho para repetir. Que tal fazer o pedido agora? É rapidinho!
-        <button type="button" className="btn btn-peq mt" onClick={() => onFala?.('pedir')}>Quero pedir gás</button></p>
+        <button type="button" className="btn btn-peq mt" onClick={() => onFala?.('pedir')}>Fazer pedido</button></p>
     );
   }
   const u = res.ultimo;
