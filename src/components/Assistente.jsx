@@ -249,8 +249,10 @@ function Verificar({ onMudou, onCadastrar }) {
       <button className="btn btn-bloco" disabled={ocupado}><Search size={18} />{ocupado ? 'Conferindo…' : 'Conferir'}</button>
       {res?.erro && <p className="assistente-aviso erro" role="alert">{res.erro}</p>}
       {res?.encontrada && (
-        <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás{res.ativa ? ' e está recebendo pedidos. Que bom ter vocês com a gente!' : ', mas está desativada no momento. Fale com a nossa equipe, que a gente resolve rapidinho.'}
-          {res.ativa && <Link to="/empresa/login" className="btn btn-peq mt">Entrar como depósito<ArrowRight size={17} /></Link>}</p>
+        <p className="assistente-aviso ok"><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás{res.ativa ? ' e está recebendo pedidos. Que bom ter vocês com a gente!'
+          : res.aguardando ? ' e está esperando só você para começar! Entre com o WhatsApp do depósito, toque em “Receber código” e, ao entrar, ele já fica ativo para receber pedidos.'
+          : ', mas está desativado no momento. Fale com a nossa equipe, que a gente resolve rapidinho.'}
+          {(res.ativa || res.aguardando) && <Link to="/empresa/login" className="btn btn-peq mt">{res.aguardando ? 'Ativar meu depósito' : 'Entrar como depósito'}<ArrowRight size={17} /></Link>}</p>
       )}
       {res && res.encontrada === false && (
         <p className="assistente-aviso">Ainda não encontrei um depósito com esse número, mas dá para resolver agora mesmo!

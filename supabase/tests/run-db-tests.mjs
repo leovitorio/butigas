@@ -1255,7 +1255,7 @@ async function main() {
     esperar('o cadastro antigo com o mesmo número passa a ser a revenda', (await q1(`select revenda_id r from prospects where telefone1='31966660004'`)).r === id4);
     const ver = async (tel) => (await como(su, null, `select verificar_revenda($1) as r`, [tel], { role: 'anon' }))[0].r;
     const vv = await ver('3166660001');
-    esperar('visitante confere a revenda pelo WhatsApp (sem o 9 também)', vv.encontrada && vv.nome === 'Gás Manual' && vv.ativa && Object.keys(vv).length === 4, vv);
+    esperar('visitante confere a revenda pelo WhatsApp (sem o 9 também)', vv.encontrada && vv.nome === 'Gás Manual' && vv.ativa && vv.aguardando === false && Object.keys(vv).length === 5, vv);
     esperar('número desconhecido não é achado', (await ver('31955550000')).encontrada === false);
     esperar('acha com o 9, com máscara e com 55 na frente', (await ver('(31) 96666-0001')).encontrada && (await ver('5531966660001')).encontrada && (await ver('+55 31 96666-0001')).encontrada);
     await su.query(`insert into prospects (nome_fantasia, telefone1, municipio, regiao) values ('Só prospect','31955550099','Betim','BH')`);
@@ -1478,6 +1478,28 @@ async function main() {
     await um(su, cl.uid, 'select cancelar_pedido($1)', [p3]);
     await def(dono1, null);
     esperar('sem valores configurados, volta sem limite', (await q1(`select precos from revendas where id = $1`, [R1])).precos === null);
+  }
+
+  {
+    console.log('\n18k. Pré-cadastro dos depósitos da prospecção');
+    const imp = (tel, nome = 'Gás da Lista', lat = -19.95) => q1(`select public._importar_deposito($1, $2, 'R. Um, 10 - Centro', 'Contagem', 'BH', $3, -44.05) as r`, [nome, tel, lat]).then((x) => x.r);
+    esperar('importa como pré-cadastro', (await imp('(31) 98888-1001')) === 'ok');
+    const rv = await q1(`select r.*, m.user_id from revendas r join revenda_membros m on m.revenda_id = r.id where m.telefone = '5531988881001'`);
+    esperar('entra aguardando o 1º acesso, sem receber pedidos', rv.aguardando_validacao && !rv.ativa && rv.origem === 'importado' && Number(rv.raio_km) === 20, rv);
+    esperar('o mesmo número não entra duas vezes (com ou sem o 9)', (await imp('3188881001')) === 'ja_cadastrado');
+    esperar('sem localização não entra', (await imp('31988881002', 'X', null)) === 'sem_localizacao');
+    esperar('telefone inválido não entra', (await imp('123')) === 'telefone_invalido');
+    const ver = (await como(su, null, `select verificar_revenda('31988881001') as r`, [], { role: 'anon' }))[0].r;
+    esperar('o Jãozin diz que está pré-cadastrado, aguardando ativação', ver.encontrada && ver.aguardando === true && ver.ativa === false, ver);
+    await su.query(`update revendas set criado_em = now() - interval '10 days' where id = $1`, [rv.id]);
+    await como(su, null, `select cadastrar_deposito('Outro','31988881003','Rua','Itabira','Itabira',-19.62,-43.22)`, [], { role: 'anon' });
+    esperar('a limpeza de 7 dias não apaga o pré-cadastro da lista', Boolean(await q1(`select 1 x from revendas where id = $1`, [rv.id])));
+    await su.query(`select pedir_codigo_empresa('31988881001')`);
+    const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531988881001'`)).codigo;
+    const ent = (await como(su, null, `select entrar_com_codigo('31988881001', $1) as r`, [cod], { role: 'anon' }))[0].r;
+    esperar('o dono entra com o código e o depósito fica ativo', ent.ok && (await q1(`select ativa from revendas where id = $1`, [rv.id])).ativa === true);
+    await su.query(`delete from revendas where telefone_principal in ('5531988881001', '5531988881003')`);
+    await su.query(`delete from notificacoes where tipo in ('cadastro_revenda', 'otp')`);
   }
 
   {
