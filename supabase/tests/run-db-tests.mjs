@@ -1615,6 +1615,40 @@ async function main() {
   }
 
   {
+    console.log('\n18o. Travas contra pedidos em massa');
+    await limparPendentes();
+    const IP = JSON.stringify({ 'x-forwarded-for': '200.10.20.30, 10.0.0.1' });
+    // pedido "vindo da internet" do IP de teste
+    const pedirIp = async (cli) => (await um(su, cli.uid, `select criar_pedido($1, '[{"tipo":"P13","quantidade":1}]'::jsonb) as r from (select set_config('request.headers', $2, true)) s`, [cli.codigo, IP])).r.pedido_id;
+    await su.query(`update config set valor = '2' where chave = 'max_pedidos_hora_ip'`);
+    const c1 = await clienteComTag(), c2 = await clienteComTag(), c3 = await clienteComTag();
+    const a = await pedirIp(c1), b2 = await pedirIp(c2);
+    await esperarErro('a mesma internet não passa do limite de pedidos por hora', () => pedirIp(c3), 'muitas_tentativas');
+    const guardado = await q1(`select chave from limites_ip limit 1`);
+    esperar('o IP não fica guardado, só embaralhado', guardado && !guardado.chave.includes('200.10'), guardado);
+    esperar('sem IP (chamada interna), não limita', Boolean(await criarPedido(c3)));
+    for (const [cli, pid] of [[c1, a], [c2, b2]]) await um(su, cli.uid, 'select cancelar_pedido($1)', [pid]);
+    await limparPendentes();
+    await su.query(`update config set valor = '10' where chave = 'max_pedidos_hora_ip'`);
+    // botão de emergência
+    await um(su, admin, 'select admin_pausar_pedidos(true)');
+    esperar('o admin vê que está pausado', (await um(su, admin, 'select admin_pedidos_pausados() as r')).r === true);
+    const c4 = await clienteComTag();
+    await esperarErro('com os pedidos pausados, ninguém faz pedido novo', () => criarPedido(c4), 'pedidos_pausados');
+    await esperarErro('depósito não pausa os pedidos', () => um(su, dono1, 'select admin_pausar_pedidos(true)'), 'sem_permissao');
+    await um(su, admin, 'select admin_pausar_pedidos(false)');
+    esperar('despausado, volta a aceitar', Boolean(await criarPedido(c4)));
+    await limparPendentes();
+    // disjuntor geral
+    await su.query(`update config set valor = '1' where chave = 'max_pedidos_minuto'`);
+    const c5 = await clienteComTag();
+    await esperarErro('pedidos demais no sistema num minuto: recusa por instantes', () => criarPedido(c5), 'sistema_ocupado');
+    await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
+    await limparPendentes();
+    await su.query(`delete from limites_ip`);
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);

@@ -114,3 +114,4 @@
 .acoes-icones .btn-icone.visita.feita { color: #1f9d55; }
 .acoes-icones .btn-icone.mapa { color: #d93025; }
 .acoes-icones a.btn-icone { display: inline-grid; place-items: center; text-decoration: none; }
+.pausar-pedidos { color: var(--vermelho); border-color: #f1c4c4; }

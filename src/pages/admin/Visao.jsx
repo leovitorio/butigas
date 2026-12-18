@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Flame } from 'lucide-react';
+import { Flame, OctagonPause, Play } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
@@ -25,12 +25,27 @@ export default function Visao() {
   const [acao, setAcao] = useState(null); // { pedido, tipo }
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [pausado, setPausado] = useState(false);
+  const [pausando, setPausando] = useState(null); // true: confirmar pausa
 
   async function carregar() {
-    try { setDados(await rpc(sb, 'admin_visao_geral')); setErro(null); } catch (e) { setErro(e); }
+    try {
+      setDados(await rpc(sb, 'admin_visao_geral')); setErro(null);
+      setPausado(Boolean(await rpc(sb, 'admin_pedidos_pausados').catch(() => false)));
+    } catch (e) { setErro(e); }
   }
   useIntervalo(carregar, visivel ? 30000 : null, true);
-  useAoVivo(sb, ['pedidos', 'ofertas', 'revendas', 'otp_pendentes'], carregar, { minimo: 3000 });
+  useAoVivo(sb, ['pedidos', 'ofertas', 'revendas', 'otp_pendentes', 'config'], carregar, { minimo: 3000 });
+
+  // Botão de emergência: segura todos os pedidos novos (os em andamento seguem)
+  async function pausar(p) {
+    setPausando(null); setMsg(null);
+    try {
+      await rpc(sb, 'admin_pausar_pedidos', { p_pausar: p });
+      setPausado(p);
+      setMsg({ tipo: p ? 'erro' : 'ok', texto: p ? 'Novos pedidos pausados. Os clientes veem um aviso para tentar mais tarde; os pedidos em andamento seguem normalmente.' : 'Pedidos liberados de novo.' });
+    } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); }
+  }
 
   async function executar() {
     setOcupado(true);
@@ -48,7 +63,12 @@ export default function Visao() {
 
   return (
     <div>
-      <div className="cabecalho-pagina"><h1>Visão geral</h1></div>
+      <div className="cabecalho-pagina linha-entre"><h1>Visão geral</h1>
+        {pausado
+          ? <button type="button" className="btn btn-peq" onClick={() => pausar(false)}><Play size={18} />Liberar pedidos</button>
+          : <button type="button" className="btn btn-sec btn-peq pausar-pedidos" onClick={() => setPausando(true)}><OctagonPause size={18} />Pausar novos pedidos</button>}
+      </div>
+      {pausado && <Aviso tipo="erro">Os novos pedidos estão pausados. Ninguém consegue fazer pedido até você liberar.</Aviso>}
       <div className="indicadores">
         <div className="indicador"><div className="n">{dados.hoje.pedidos}</div><div className="r">Pedidos hoje</div></div>
         <div className="indicador"><div className="n">{dados.hoje.entregues}</div><div className="r">Entregues hoje</div></div>
@@ -104,6 +124,10 @@ export default function Visao() {
       <Confirmacao aberto={Boolean(acao)} titulo={acao && ACOES[acao.tipo].titulo} perigo={acao?.tipo === 'cancelar'}
         ocupado={ocupado} onSim={executar} onNao={() => setAcao(null)}>
         {acao && ACOES[acao.tipo].texto}
+      </Confirmacao>
+      <Confirmacao aberto={Boolean(pausando)} titulo="Pausar novos pedidos?" perigo textoSim="Sim, pausar agora" textoNao="Voltar"
+        onSim={() => pausar(true)} onNao={() => setPausando(null)}>
+        <p>Use em emergência, por exemplo se aparecerem pedidos falsos em massa. Ninguém consegue fazer pedido novo até você liberar. Os pedidos em andamento continuam normalmente.</p>
       </Confirmacao>
     </div>
   );

@@ -70,6 +70,8 @@ const MENSAGENS = {
   prospect_duplicado: 'Já existe uma empresa com este telefone.',
   prospect_descartado: 'Esta empresa pediu para não ser contatada e não pode ser cadastrada.',
   revenda_inexistente: 'Depósito não encontrado.',
+  pedidos_pausados: 'Estamos fazendo uma manutenção rápida. Tente fazer o pedido daqui a alguns minutos.',
+  sistema_ocupado: 'Muitos pedidos ao mesmo tempo agora. Tente de novo em um minuto.',
   captcha_invalido: 'A verificação de segurança não passou. Tente de novo.',
   erro_conexao: 'Não conseguimos falar com o servidor. Confira a internet e tente de novo.',
   documentos_pendentes: 'Informe o CNPJ e o registro da ANP do depósito para receber e ofertar pedidos.',
