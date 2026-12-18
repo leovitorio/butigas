@@ -100,9 +100,27 @@ const DADOS = {
         select municipio, count(*)::int total, count(*) filter (where visitado_em is null)::int nao_visitados,
                count(*) filter (where origem = 'importado')::int da_prospeccao
           from revendas where aguardando_validacao and excluida_em is null group by 1 order by 2 desc limit 40`),
-      nao_visitados_exemplos: await q(`
-        select nome, municipio, regiao from revendas
-         where aguardando_validacao and visitado_em is null and excluida_em is null order by municipio, nome limit 40`),
+      // Quem visitar primeiro: mais pedidos por perto e mais depósitos vizinhos (rota que rende)
+      candidatos_a_visita: await q(`
+        with alvo as (select r.id, r.nome, r.municipio, r.regiao, r.endereco, r.lat, r.lng from revendas r
+                       where r.aguardando_validacao and r.visitado_em is null and r.excluida_em is null and r.lat is not null),
+             dem as (select lat, lng from pedidos where criado_em > now() - interval '60 days' and lat is not null),
+             ativos as (select lat, lng from revendas where ativa and not teste and excluida_em is null and lat is not null)
+        select a.nome, a.municipio, a.regiao, a.endereco,
+               (select count(*) from dem d where public.distancia_km(a.lat, a.lng, d.lat, d.lng) <= 5)::int pedidos_ate_5km_60d,
+               (select count(*) from alvo b where b.id <> a.id and public.distancia_km(a.lat, a.lng, b.lat, b.lng) <= 2)::int vizinhos_nao_visitados_ate_2km,
+               round((select min(public.distancia_km(a.lat, a.lng, x.lat, x.lng)) from ativos x)::numeric, 1) km_ate_deposito_ativo
+          from alvo a order by 5 desc, 6 desc limit 40`),
+      // Visitados que ainda não entraram: pedem retorno (ligação ou nova visita)
+      visitados_sem_entrar: await q(`
+        select nome, municipio, regiao, (current_date - (visitado_em at time zone 'America/Sao_Paulo')::date) dias_desde_a_visita
+          from revendas where aguardando_validacao and visitado_em is not null and excluida_em is null
+         order by visitado_em limit 30`),
+      resultado_das_visitas: await q1(`
+        select count(*) filter (where visitado_em is not null)::int visitados,
+               count(*) filter (where visitado_em is not null and not aguardando_validacao and ativa)::int visitados_que_entraram,
+               count(*) filter (where visitado_em is not null and visitado_em > now() - interval '7 days')::int visitas_7d
+          from revendas where excluida_em is null and not teste`),
       pedidos_sem_oferta_por_bairro_30d: await q(`
         select p.municipio, p.bairro, count(*)::int pedidos
           from pedidos p where p.criado_em > now() - interval '30 days' and p.status in ('expirado', 'cancelado')

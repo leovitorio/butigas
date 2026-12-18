@@ -12,7 +12,7 @@ import './empresa.css';
 // A ordem é a dos cartões; as posições no escritório ficam em escritorio3d.js
 const AGENTES = [
   { id: 'diretor', nome: 'Diretor de Operações', curto: 'Diretor', Icone: Briefcase, faz: 'Junta os relatórios da equipe e monta a reunião da semana: os 6 números, o que mudou e as prioridades.' },
-  { id: 'depositos', nome: 'Rede de Depósitos', curto: 'Depósitos', Icone: Store, faz: 'Depósitos parados, documentos, quem oferta bem e onde falta depósito. Monta a lista de visitas.' },
+  { id: 'depositos', nome: 'Rede de Depósitos', curto: 'Depósitos', Icone: Store, faz: 'Monta o plano de visitas da semana: onde há pedidos sem depósito, roteiros com depósitos vizinhos, retornos e o que falar na apresentação.' },
   { id: 'atendimento', nome: 'Atendimento', curto: 'Atendimento', Icone: Headset, faz: 'Cancelamentos, pedidos sem oferta, trotes e a confirmação por SMS. Sugere melhorias no Jãozin.' },
   { id: 'crescimento', nome: 'Crescimento', curto: 'Crescimento', Icone: TrendingUp, faz: 'Pedidos por bairro e cidade, recompra e horários de pico. Sugere divulgação local.' },
   { id: 'financeiro', nome: 'Financeiro e Conformidade', curto: 'Financeiro', Icone: Wallet, faz: 'Comissão, faturas, inadimplência, custo de SMS e riscos de LGPD e ANP.' },
