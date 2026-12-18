@@ -74,9 +74,10 @@ function VideoAbertura() {
         onEnded={() => { setFundo(true); setLogo((n) => n + 1); }}
       />
       <div className={`ini-heroi-veu${fundo ? ' ligado' : ''}`} aria-hidden="true" />
-      <div ref={lugar} className="ini-heroi-lugar" style={{ aspectRatio: proporcao }} aria-hidden="true">
+      <div className={`ini-heroi-logo-fundo${logo ? ' ligado' : ''}`} aria-hidden="true">
         {logo > 0 && <LogoAnimado key={logo} tamanho={180} texto className="ini-heroi-logo" />}
       </div>
+      <div ref={lugar} className="ini-heroi-lugar" style={{ aspectRatio: proporcao }} aria-hidden="true" />
     </>
   );
 }

@@ -36,13 +36,15 @@
 .ini-heroi-veu { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: rgba(11, 58, 120, 0.9); opacity: 0; transition: opacity 1.2s ease 0.4s; }
 .ini-heroi-veu.ligado { opacity: 1; }
 .ini-heroi-video.oculto { opacity: 0; }
-/* Lugar do cartão na coluna da direita (só existe com duas colunas); nos intervalos do vídeo, a logo aparece nele */
-.ini-heroi-lugar { width: 100%; max-width: 640px; max-height: 70vh; justify-self: center; display: grid; place-items: center; }
-/* Logo em branco para aparecer sobre o azul */
+/* Lugar do cartão na coluna da direita (só existe com duas colunas) */
+.ini-heroi-lugar { width: 100%; max-width: 640px; max-height: 70vh; justify-self: center; }
+/* Nos intervalos do vídeo, a logo animada fica no fundo da faixa, grande e suave, atrás do texto */
+.ini-heroi-logo-fundo { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity 0.6s ease; }
+.ini-heroi-logo-fundo.ligado { opacity: 0.3; }
+.ini-heroi-logo svg { width: clamp(220px, 34vw, 460px); height: auto; filter: none; }
 .ini-heroi-logo .la-fundo { fill: #fff; }
 .ini-heroi-logo .la-chama path { fill: #104fa2; }
-.ini-heroi-logo svg { filter: drop-shadow(0 14px 30px rgba(4, 20, 47, 0.45)); }
-.ini-heroi-logo .la-texto { color: #fff; font-size: 2.6rem; }
+.ini-heroi-logo .la-texto { color: #fff; font-size: clamp(2.4rem, 1.4rem + 4vw, 5rem); }
 @media (max-width: 899px) { .ini-heroi-lugar { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ini-heroi-video, .ini-heroi-veu { transition: none; animation: none; } }
 .ini-heroi.com-video { min-height: clamp(420px, 48vw, 640px); }
