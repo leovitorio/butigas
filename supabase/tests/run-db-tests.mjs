@@ -1557,6 +1557,8 @@ async function main() {
     esperar('vende só água: com CNPJ e sem ANP, recebe pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === true);
     await um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', '')`);
     esperar('só água: salva o CNPJ sem a ANP', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.anp_obrigatorio === false);
+    const naLista = await um(su, admin, 'select documentos_ok, anp_obrigatorio from admin_revendas() where id = $1', [rv.id]);
+    esperar('na lista do admin, só água aparece com documentos completos sem a ANP', naLista.documentos_ok === true && naLista.anp_obrigatorio === false, naLista);
     await su.query(`update revendas set tipos_botijao = '{AGUA20,P13}' where id = $1`, [rv.id]);
     esperar('voltou a vender gás sem ANP (prazo já vencido): para de receber', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
     await su.query(`delete from revendas where telefone_principal in ('5531988881001', '5531988881003')`);

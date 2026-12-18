@@ -81,7 +81,7 @@ const MENSAGENS = {
   sistema_ocupado: 'Muitos pedidos ao mesmo tempo agora. Tente de novo em um minuto.',
   captcha_invalido: 'A verificação de segurança não passou. Tente de novo.',
   erro_conexao: 'Não conseguimos falar com o servidor. Confira a internet e tente de novo.',
-  documentos_pendentes: 'O prazo dos documentos terminou: informe o CNPJ e a autorização da ANP do depósito para voltar a ofertar.',
+  documentos_pendentes: 'O prazo dos documentos terminou: informe o CNPJ (e, se o depósito vende gás, a autorização da ANP) para voltar a ofertar.',
   anp_invalido: 'Confira o registro da ANP: use o número da autorização de revenda.',
   abaixo_do_minimo: 'Valor abaixo do mínimo que o dono do depósito definiu.',
   minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
