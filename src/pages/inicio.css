@@ -32,6 +32,7 @@
   background: rgba(11, 58, 120, 0.8);
 }
 .ini-heroi.com-video { min-height: clamp(420px, 48vw, 640px); }
+.ini-heroi.com-video::before { display: none; } /* sem a malha de pontinhos por cima do vídeo */
 
 /* Faixa de vantagens, por cima do fim da abertura */
 .ini-vantagens {
