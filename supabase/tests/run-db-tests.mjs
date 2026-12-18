@@ -1325,6 +1325,16 @@ async function main() {
     await su.query(`update otp_pendentes set enviado_em = now() where telefone = '5531977770001'`);
     const nOtp1 = (await q1(`select count(*)::int n from notificacoes where tipo = 'otp'`)).n;
     esperar('marcar como enviado não gera aviso', (await q1(`select count(*)::int n from notificacoes where tipo = 'otp'`)).n === nOtp1);
+    const otpSms = await q1(`update otp_pendentes set enviado_em = null, enviado_via = null where id = (select id from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' order by criado_em desc limit 1) returning id`);
+    const paraSms = (await como(su, null, 'select otp_para_sms($1) as r', [otpSms.id], { role: 'service_role' }))[0].r;
+    esperar('número cadastrado: o SMS recebe telefone e código do banco', paraSms?.telefone === '5531977770001' && /^\d+$/.test(paraSms?.codigo ?? ''), paraSms);
+    const estranho = await q1(`insert into otp_pendentes (telefone, codigo, tipo) values ('5531900001234', '123456', 'empresa') returning id`);
+    esperar('número fora do banco: o SMS não sai', (await como(su, null, 'select otp_para_sms($1) as r', [estranho.id], { role: 'service_role' }))[0].r === null);
+    await su.query('delete from otp_pendentes where id = $1', [estranho.id]);
+    await esperarErro('só o sistema lê o código para o SMS', () => como(su, null, 'select otp_para_sms($1)', [otpSms.id], { role: 'anon' }), 'permission denied');
+    await como(su, null, 'select marcar_otp_sms($1)', [otpSms.id], { role: 'service_role' });
+    esperar('o SMS aceito marca o código como enviado por SMS', (await q1(`select enviado_via from otp_pendentes where id = $1`, [otpSms.id])).enviado_via === 'sms');
+    await esperarErro('só o sistema marca o envio por SMS', () => como(su, null, 'select marcar_otp_sms($1)', [otpSms.id], { role: 'anon' }), 'permission denied');
     esperar('o dono pode pedir outro código antes de validar', (await q1(`select count(*)::int n from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' and codigo = $1`, [cod])).n === 1);
     const ent = (await como(su, null, `select entrar_com_codigo('31977770001', $1) as r`, [cod], { role: 'anon' }))[0].r;
     const depois = await q1(`select ativa, aguardando_validacao from revendas where id = $1`, [rv.id]);

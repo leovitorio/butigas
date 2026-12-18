@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, LocateFixed, MapPinCheck } from 'lucide-react';
 import Marca from '../../components/Marca.jsx';
 import CamposEndereco from '../../components/CamposEndereco.jsx';
-import { Carregando, Erro } from '../../components/Estados.jsx';
+import { Aviso, Carregando, Erro } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mascaraCep } from '../../lib/formatar.js';
-import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
+import { acharNoMapa, minhaLocalizacao, enderecoPelaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, ruaENumero, separarNumero, faltaNumero } from '../../lib/endereco.js';
 
 // Primeiro acesso da empresa convidada: entrar com o código já confirma, sem formulário.
@@ -15,6 +15,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     ...ENDERECO_VAZIO, ...separarNumero(convite.endereco), cep: mascaraCep(convite.cep || ''), bairro: convite.bairro || '', municipio: convite.municipio,
   });
   const [local, setLocal] = useState(null);
+  const [avisoLocal, setAvisoLocal] = useState(null);
   const [tela, setTela] = useState(null); // null: confirmando sozinho | 'local' | 'falha'
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -42,9 +43,21 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     confirmarSozinho();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A localização acha o CEP e o endereço vem pelo CEP; a cidade é a do cadastro
   async function usarLocal() {
-    setErro(null); setOcupado(true);
-    try { setLocal(await minhaLocalizacao()); } catch (e) { setErro(e.message); } finally { setOcupado(false); }
+    setErro(null); setAvisoLocal(null); setOcupado(true);
+    try {
+      const pos = await minhaLocalizacao();
+      setLocal(pos);
+      const { endereco: achado, aviso } = await enderecoPelaLocalizacao(pos);
+      if (achado) {
+        setEndereco((x) => ({
+          ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro,
+          ...(achado.logradouro.trim().toLowerCase() !== x.logradouro.trim().toLowerCase() && { numero: '' }),
+        }));
+      }
+      setAvisoLocal(aviso);
+    } catch (e) { setErro(e.message); } finally { setOcupado(false); }
   }
 
   async function confirmar(e) {
@@ -83,6 +96,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
             <button type="button" className="btn btn-sec btn-peq mb" disabled={ocupado} onClick={local ? () => setLocal(null) : usarLocal}>
               {local ? <><MapPinCheck size={18} />Usando a localização do aparelho · desfazer</> : <><LocateFixed size={18} />Estou no depósito: usar minha localização</>}
             </button>
+            {avisoLocal && <Aviso tipo="alerta">{avisoLocal}</Aviso>}
             <button className="btn btn-bloco btn-gigante" disabled={ocupado}><BadgeCheck />{ocupado ? 'Confirmando…' : 'Confirmar'}</button>
           </form>
         </div>

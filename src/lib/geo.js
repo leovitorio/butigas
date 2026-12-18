@@ -61,3 +61,19 @@ export async function acharNoMapa({ rua, bairro, municipio }) {
   }
   return null;
 }
+
+/**
+ * Endereço a partir da localização do aparelho, em duas etapas: o mapa acha o CEP e o
+ * endereço (rua, bairro, cidade) vem da busca pelo CEP. Devolve { endereco, aviso }.
+ * O número não vem (no mapa costuma ser o do vizinho): a pessoa digita ou marca "Sem número".
+ */
+export async function enderecoPelaLocalizacao(pos) {
+  const mapa = await enderecoDaPosicao(pos).catch(() => null);
+  if (mapa?.cep) {
+    const doCep = await buscarCep(mapa.cep).catch(() => null);
+    if (doCep?.logradouro) return { endereco: { cep: mapa.cep, logradouro: doCep.logradouro, bairro: doCep.bairro || '', municipio: doCep.municipio }, aviso: null };
+    if (doCep) return { endereco: { cep: mapa.cep, logradouro: mapa.logradouro, bairro: '', municipio: doCep.municipio || mapa.municipio }, aviso: 'Esse CEP vale para a cidade toda: confira a rua e escreva o bairro.' };
+  }
+  if (mapa?.logradouro || mapa?.municipio) return { endereco: { cep: '', logradouro: mapa.logradouro, bairro: mapa.bairro || '', municipio: mapa.municipio }, aviso: 'Não achamos o CEP deste lugar: confira a rua e o bairro, ou digite o CEP.' };
+  return { endereco: null, aviso: 'Não achamos o endereço deste lugar. Digite o CEP ou a rua.' };
+}

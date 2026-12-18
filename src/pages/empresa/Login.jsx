@@ -42,7 +42,7 @@ export default function EmpresaLogin() {
     try {
       await rpcProtegido(sb, 'pedir_codigo_empresa', { p_telefone: e164 });
       setCod('');
-      setAviso('Pedido recebido! Se este número estiver cadastrado, a equipe do Butigás envia um código novo no seu WhatsApp, e o anterior deixa de valer. Quando chegar, digite acima e toque em Entrar.');
+      setAviso('Pedido recebido! Se este número estiver cadastrado, um código novo chega por SMS em instantes, e o anterior deixa de valer. Digite acima e toque em Entrar. Se não chegar, a equipe do Butigás envia pelo WhatsApp.');
     } catch (err) { setErro(err); } finally { setOcupado(null); }
   }
 

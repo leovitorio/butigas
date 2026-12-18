@@ -1,8 +1,11 @@
-// Envia um SMS pela Comtele. Só o próprio sistema chama (cabeçalho x-webhook-secret = PUSH_WEBHOOK_SECRET).
+// Envia um SMS pela Comtele.
+// Código de acesso: recebe só { otp_id }; telefone e código vêm do banco (otp_para_sms), que só
+// devolve se o número estiver cadastrado e o código ainda pendente. Depois marca como enviado. Só o próprio sistema chama (cabeçalho x-webhook-secret = PUSH_WEBHOOK_SECRET).
 // Secret: COMTELE_API_KEY. Rota opcional: COMTELE_ROTA (número da rota da conta; padrão 17).
 // Tenta a API atual (GatewayV4); se a chave for da API antiga, usa o formato antigo.
 // Publicar com --no-verify-jwt.
 import { json } from '../_shared/cors.ts';
+import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const soDigitos = (s: string) => String(s ?? '').replace(/\D/g, '');
 
@@ -38,13 +41,24 @@ Deno.serve(async (req) => {
   if (!segredo || req.headers.get('x-webhook-secret') !== segredo) return json({ erro: 'nao_autorizado' }, 401);
   const chave = Deno.env.get('COMTELE_API_KEY');
   if (!chave) return json({ ok: false, erro: 'sem_chave' });
-  const { telefone, mensagem } = await req.json().catch(() => ({}));
+  const corpo = await req.json().catch(() => ({}));
+  let { telefone, mensagem } = corpo;
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  if (corpo.otp_id) {
+    // Confere no banco antes de mandar: número cadastrado e código pendente
+    const { data, error } = await sb.rpc('otp_para_sms', { p_id: corpo.otp_id });
+    if (error) return json({ ok: false, erro: 'banco', detalhe: error.message });
+    if (!data) return json({ ok: false, erro: 'nao_cadastrado_ou_ja_enviado' });
+    telefone = data.telefone;
+    mensagem = `Butigas: seu codigo de acesso e ${data.codigo}. Vale ate voce pedir outro. Nao compartilhe com ninguem.`;
+  }
   let numero = soDigitos(telefone);
   if (numero.length === 10 || numero.length === 11) numero = '55' + numero;
   if (!/^55\d{10,11}$/.test(numero) || !mensagem) return json({ ok: false, erro: 'dados_invalidos' });
 
   const v4 = await gatewayV4(chave, numero, String(mensagem).slice(0, 160));
-  if (v4.ok) return json({ ok: true, via: 'gateway_v4', v4 });
-  const antiga = await apiAntiga(chave, numero, String(mensagem).slice(0, 160));
-  return json({ ok: antiga.ok, via: antiga.ok ? 'api_antiga' : null, v4, antiga });
+  const antiga = v4.ok ? null : await apiAntiga(chave, numero, String(mensagem).slice(0, 160));
+  const ok = v4.ok || !!antiga?.ok;
+  if (ok && corpo.otp_id) await sb.rpc('marcar_otp_sms', { p_id: corpo.otp_id });
+  return json({ ok, via: v4.ok ? 'gateway_v4' : antiga?.ok ? 'api_antiga' : null, v4, antiga });
 });

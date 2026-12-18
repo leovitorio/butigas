@@ -8,8 +8,8 @@ import { CampoTelefone } from '../../components/Campos.jsx';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 import { supabase, rpcProtegido } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { telefoneBonito, telefoneE164 } from '../../lib/formatar.js';
-import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
+import { telefoneBonito, telefoneE164, mascaraCep } from '../../lib/formatar.js';
+import { acharNoMapa, minhaLocalizacao, enderecoPelaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, acharCidade, ruaENumero, faltaNumero } from '../../lib/endereco.js';
 import './empresa.css';
 
@@ -21,13 +21,27 @@ export default function Cadastro() {
   const [tel, setTel] = useState('');
   const [endereco, setEndereco] = useState(ENDERECO_VAZIO);
   const [local, setLocal] = useState(null);
+  const [avisoLocal, setAvisoLocal] = useState(null);
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [feito, setFeito] = useState(null);
 
+  // Duas etapas: a localização acha o CEP e o endereço vem pelo CEP (como no pedido do cliente).
+  // O ponto exato do depósito no mapa é o do aparelho.
   async function usarLocal() {
-    setErro(null); setOcupado(true);
-    try { setLocal(await minhaLocalizacao()); } catch (e) { setErro(e.message); } finally { setOcupado(false); }
+    setErro(null); setAvisoLocal(null); setOcupado(true);
+    try {
+      const pos = await minhaLocalizacao();
+      setLocal(pos);
+      const { endereco: achado, aviso } = await enderecoPelaLocalizacao(pos);
+      if (achado) {
+        setEndereco((x) => ({
+          ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro, municipio: achado.municipio || x.municipio,
+          ...(achado.logradouro.trim().toLowerCase() !== x.logradouro.trim().toLowerCase() && { numero: '' }),
+        }));
+      }
+      setAvisoLocal(aviso);
+    } catch (e) { setErro(e.message); } finally { setOcupado(false); }
   }
 
   async function enviar(e) {
@@ -71,7 +85,7 @@ export default function Cadastro() {
           ) : (
             <>
               <h1>Cadastro recebido!</h1>
-              <p>Vamos enviar o <strong>código de acesso</strong> para o WhatsApp <strong>{telefoneBonito(feito.tel)}</strong>.</p>
+              <p>O <strong>código de acesso</strong> chega por SMS no número <strong>{telefoneBonito(feito.tel)}</strong> em instantes.</p>
               <p>Quando ele chegar, entre com o número e o código: <strong>seu depósito é ativado na hora</strong> e já pode receber pedidos.</p>
               <p className="suave">Depois de entrar, ajuste o que você vende (gás e água), os horários e o raio de entrega.</p>
             </>
@@ -92,13 +106,14 @@ export default function Cadastro() {
         <label className="campo"><span>Nome do depósito</span>
           <input value={nome} maxLength={120} autoComplete="organization" onChange={(e) => setNome(e.target.value)} />
         </label>
-        <CampoTelefone valor={tel} onMudar={setTel} rotulo="WhatsApp do dono" ajuda="O código de acesso chega neste número." />
+        <CampoTelefone valor={tel} onMudar={setTel} rotulo="WhatsApp do dono" ajuda="O código de acesso chega por SMS neste número." />
         <h2 className="mt">Endereço do depósito</h2>
         <p className="suave">Os pedidos chegam pela distância a partir daqui.</p>
         <CamposEndereco valor={endereco} onMudar={setEndereco} />
         <button type="button" className="btn btn-sec btn-peq mb" disabled={ocupado} onClick={local ? () => setLocal(null) : usarLocal}>
           {local ? <><MapPinCheck size={18} />Usando a localização do aparelho · desfazer</> : <><LocateFixed size={18} />Estou no depósito: usar minha localização</>}
         </button>
+        {avisoLocal && <Aviso tipo="alerta">{avisoLocal}</Aviso>}
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <button className="btn btn-bloco btn-gigante" disabled={ocupado}><Store />{ocupado ? 'Enviando…' : 'Cadastrar depósito'}</button>
         <Concordancia acao="cadastrar o depósito" revenda />

@@ -53,7 +53,7 @@ export const mensagemConvite = (nome, telefone) => [
   '',
   '*Para ativar é rapidinho:*',
   '1. Toque no link abaixo (seu número já vem preenchido)',
-  '2. Toque em *Receber código* e aguarde a mensagem no seu WhatsApp',
+  '2. Toque em *Receber código* e aguarde o código por SMS',
   '3. Digite o código e toque em *Entrar*',
   '4. Confira seus dados e ajuste botijões, valores e horários. Pronto!',
   '',

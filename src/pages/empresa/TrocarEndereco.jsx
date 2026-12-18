@@ -5,7 +5,8 @@ import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
+import { acharNoMapa, minhaLocalizacao, enderecoPelaLocalizacao } from '../../lib/geo.js';
+import { mascaraCep } from '../../lib/formatar.js';
 import { ENDERECO_VAZIO, acharCidade, lerEndereco, ruaENumero, separarNumero, faltaNumero } from '../../lib/endereco.js';
 
 // O dono muda o endereço da revenda, com busca pelo CEP
@@ -15,12 +16,26 @@ export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
     return { ...ENDERECO_VAZIO, ...separarNumero(lido?.endereco), bairro: lido?.bairro || '', municipio: revenda.municipio || '' };
   });
   const [local, setLocal] = useState(null);
+  const [avisoLocal, setAvisoLocal] = useState(null);
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
 
+  // Duas etapas: a localização acha o CEP e o endereço vem pelo CEP (como no pedido do cliente).
+  // O ponto exato do depósito no mapa é o do aparelho.
   async function usarLocal() {
-    setErro(null); setOcupado(true);
-    try { setLocal(await minhaLocalizacao()); } catch (e) { setErro(e.message); } finally { setOcupado(false); }
+    setErro(null); setAvisoLocal(null); setOcupado(true);
+    try {
+      const pos = await minhaLocalizacao();
+      setLocal(pos);
+      const { endereco: achado, aviso } = await enderecoPelaLocalizacao(pos);
+      if (achado) {
+        setEndereco((x) => ({
+          ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro, municipio: achado.municipio || x.municipio,
+          ...(achado.logradouro.trim().toLowerCase() !== x.logradouro.trim().toLowerCase() && { numero: '' }),
+        }));
+      }
+      setAvisoLocal(aviso);
+    } catch (e) { setErro(e.message); } finally { setOcupado(false); }
   }
 
   async function salvar(e) {
@@ -51,6 +66,7 @@ export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
         <button type="button" className="btn btn-sec btn-peq mb" disabled={ocupado} onClick={local ? () => setLocal(null) : usarLocal}>
           {local ? <><MapPinCheck size={18} />Usando a localização do aparelho · desfazer</> : <><LocateFixed size={18} />Estou no depósito: usar minha localização</>}
         </button>
+        {avisoLocal && <Aviso tipo="alerta">{avisoLocal}</Aviso>}
         <div className="linha">
           <button className="btn" disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar endereço'}</button>
           <button type="button" className="btn btn-sec" onClick={onFechar} disabled={ocupado}>Cancelar</button>

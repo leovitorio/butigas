@@ -104,7 +104,7 @@ export default function Otp() {
               <div>{telefoneBonito(o.telefone)}</div>
               <small className="suave">
                 {haQuanto(o.criado_em, agora)}{o.tipo === 'empresa' ? ' · depósito' : o.tipo ? ` · ${o.tipo}` : ''}
-                {vencido && ' · vencido'}{o.enviado_em && ' · enviado'}
+                {vencido && ' · vencido'}{o.enviado_em && (o.enviado_via === 'sms' ? ' · enviado por SMS' : ' · enviado')}
               </small>
             </div>
             <div className="linha">
