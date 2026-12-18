@@ -5,6 +5,8 @@ import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import Modal from '../../components/Modal.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
+import { useRolagemInfinita } from '../../lib/hooks.js';
+import FimDaLista from '../../components/FimDaLista.jsx';
 import { dataCurta, moeda, telefoneBonito } from '../../lib/formatar.js';
 import { minhaLocalizacao } from '../../lib/geo.js';
 import { abrirWhatsAppCom, mensagemCodigo, mensagemConvite } from './mensagens.js';
@@ -118,6 +120,10 @@ export default function Revendas() {
     catch (e) { setMsg({ tipo: 'erro', texto: erroRevenda(e) }); carregar(); }
   }
 
+  // Rolagem infinita: perto do fim da lista, aparecem mais 60
+  const fimDaLista = useRolagemInfinita(() => setQtd((n) => n + PAGINA), Boolean(lista),
+    [qtd, filtro, busca, rota?.ordem.length, lista?.length].join('|'));
+
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
   const termo = simplificar(busca.trim());
@@ -219,9 +225,7 @@ export default function Revendas() {
               })}
             </div>
           )}
-          {visiveis.length > qtd && (
-            <button type="button" className="btn btn-sec btn-bloco mt" onClick={() => setQtd((n) => n + PAGINA)}>Mostrar mais ({visiveis.length - qtd} restantes)</button>
-          )}
+          {visiveis.length > qtd && <FimDaLista marca={fimDaLista} texto={`Carregando mais (${visiveis.length - qtd} restantes)…`} />}
         </>
       )}
       {criando && (

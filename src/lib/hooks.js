@@ -36,3 +36,19 @@ export function useVisivel() {
   }, []);
   return visivel;
 }
+
+// Rolagem infinita: quando a marca do fim da lista chega perto da tela, chama onMais.
+// chave: muda a cada carga (ex.: quantos itens já aparecem), para observar de novo
+// caso a marca continue visível depois de carregar.
+export function useRolagemInfinita(onMais, ativo, chave) {
+  const marca = useRef(null);
+  const fn = useRef(onMais);
+  fn.current = onMais;
+  useEffect(() => {
+    if (!ativo || !marca.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const ob = new IntersectionObserver((e) => { if (e[0].isIntersecting) fn.current(); }, { rootMargin: '0px 0px 600px 0px' });
+    ob.observe(marca.current);
+    return () => ob.disconnect();
+  }, [ativo, chave]);
+  return marca;
+}

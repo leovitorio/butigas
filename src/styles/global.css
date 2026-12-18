@@ -648,3 +648,6 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .sem-numero.ativo { color: var(--chama); }
 .sem-numero.ativo .sem-numero-caixa { background: var(--chama); border-color: var(--chama); }
 .campo-numero input:disabled { background: var(--cinza-claro); }
+
+/* Rolagem infinita */
+.fim-da-lista { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem 0; color: var(--texto-suave); font-size: 0.9rem; }

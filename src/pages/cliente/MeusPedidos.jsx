@@ -9,7 +9,8 @@ import MenuSite from '../../components/MenuSite.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { Carregando, Erro, Vazio } from '../../components/Estados.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
-import { useIntervalo, useVisivel } from '../../lib/hooks.js';
+import { useIntervalo, useRolagemInfinita, useVisivel } from '../../lib/hooks.js';
+import FimDaLista from '../../components/FimDaLista.jsx';
 import { botijoes, pedirDeNovo } from '../../lib/botijoes.js';
 import { dataHora, hora, moeda } from '../../lib/formatar.js';
 import { supabase, rpc } from '../../lib/supabase.js';
@@ -38,6 +39,8 @@ export default function MeusPedidos() {
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
   const [lembrete, setLembrete] = useState(true);
+  const [limite, setLimite] = useState(20);
+  const [total, setTotal] = useState(0);
   const [params] = useSearchParams();
   const navegar = useNavigate();
   const repetiu = useRef(false);
@@ -57,16 +60,20 @@ export default function MeusPedidos() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { setLista([]); setErro(null); return; } // nunca pediu por aqui: não cria conta à toa
       // Uma chamada só: os pedidos deste aparelho já com revenda, valor e código de entrega
-      const r = await rpc(sb, 'meus_pedidos', { p_limite: 20 });
-      setLista(r.itens); setLembrete(r.lembrete_recompra !== false);
+      const r = await rpc(sb, 'meus_pedidos', { p_limite: limite });
+      setLista(r.itens); setTotal(r.total); setLembrete(r.lembrete_recompra !== false);
       setErro(null);
     } catch (e) { setErro(e); }
-  }, [sb]);
+  }, [sb, limite]);
 
   const abertos = (lista || []).filter((p) => ABERTOS.includes(p.status));
   const anteriores = (lista || []).filter((p) => !ABERTOS.includes(p.status));
   useIntervalo(carregar, !visivel || (lista && !abertos.length) ? null : 15000, true);
   useAoVivo(sb, ['pedidos', 'ofertas'], carregar);
+  useEffect(() => { if (limite > 20) carregar(); }, [limite]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Rolagem infinita: perto do fim, busca mais 20 pedidos (até 100)
+  const temMais = Boolean(lista) && lista.length < Math.min(total, 100);
+  const fimDaLista = useRolagemInfinita(() => setLimite((n) => Math.min(n + 20, 100)), temMais, [limite, lista?.length].join('|'));
 
   // Veio do lembrete de recompra (?pedir=novo): abre o "Pedir de novo" do último gás entregue
   useEffect(() => {
@@ -114,6 +121,7 @@ export default function MeusPedidos() {
           ))}
         </div>
       )}
+      {temMais && <FimDaLista marca={fimDaLista} />}
       {lista?.some((p) => p.status === 'entregue') && (
         <div className="cartao lembrete-recompra">
           <span className="meus-dados-ic"><BellRing size={22} /></span>

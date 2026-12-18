@@ -4,7 +4,8 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { Aviso, Carregando, Erro, Vazio } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo, useRascunho } from '../../lib/aoVivo.js';
-import { useIntervalo, useVisivel } from '../../lib/hooks.js';
+import { useIntervalo, useVisivel, useRolagemInfinita } from '../../lib/hooks.js';
+import FimDaLista from '../../components/FimDaLista.jsx';
 import TrocarEndereco from './TrocarEndereco.jsx';
 import { botijoes } from '../../lib/botijoes.js';
 import { moeda } from '../../lib/formatar.js';
@@ -39,6 +40,8 @@ const km = (n) => `${String(Number(n)).replace('.', ',')} km`;
 const quando = (d) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
 // Pedidos feitos dentro do raio da revenda, do aberto ao entregue, e o ajuste desse raio
+const POR_VEZ = 40;
+
 export default function Solicitacoes() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();
   const dono = perfil.papel === 'dono';
@@ -46,6 +49,7 @@ export default function Solicitacoes() {
   const salvo = Number(perfil.revenda.raio_km);
   const [dias, setDias] = useState(7);
   const [filtro, setFiltro] = useState('todas');
+  const [qtd, setQtd] = useState(POR_VEZ);
   const [raio, setRaio] = useRascunho(salvo);
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState(null);
@@ -75,6 +79,10 @@ export default function Solicitacoes() {
       setMsg({ tipo: 'ok', texto: `Raio salvo: você recebe pedidos de até ${km(raio)}.` });
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); }
   }
+
+  // Rolagem infinita: as solicitações aparecem de 40 em 40 conforme a pessoa desce
+  const fimDaLista = useRolagemInfinita(() => setQtd((n) => n + POR_VEZ), Boolean(dados), [qtd, filtro, dias, raio, dados?.itens.length].join('|'));
+  useEffect(() => { setQtd(POR_VEZ); }, [filtro, dias]);
 
   if (erro && !dados) return <Erro erro={erro} onTentar={carregar} />;
   if (!dados) return <Carregando texto="Buscando solicitações…" />;
@@ -139,7 +147,7 @@ export default function Solicitacoes() {
         <Vazio icone={ClipboardList} titulo="Nenhuma solicitação aqui">Os pedidos de gás feitos a até {km(raio)} do depósito aparecem nesta lista.</Vazio>
       ) : (
         <ul className="solicitacoes">
-          {lista.map((s) => {
+          {lista.slice(0, qtd).map((s) => {
             const [rotulo, cor] = SITUACAO[s.situacao] || [s.situacao, ''];
             return (
               <li key={s.pedido_id} className="cartao solicitacao">
@@ -156,6 +164,7 @@ export default function Solicitacoes() {
           })}
         </ul>
       )}
+      {lista.length > qtd && <FimDaLista marca={fimDaLista} />}
       {dados.itens.length >= 500 && <p className="suave">Mostrando as 500 solicitações mais recentes do período.</p>}
     </div>
   );
