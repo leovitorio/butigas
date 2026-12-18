@@ -10,7 +10,7 @@ import { idDoAparelho } from '../../lib/aparelho.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 import { tokenCaptcha } from '../../lib/turnstile.js';
 
-// A revenda entra com o número e o código que a equipe envia pelo WhatsApp.
+// A revenda entra com o número e o código que chega por SMS.
 // "Receber código" serve para confirmar a empresa no primeiro acesso ou pedir um novo.
 export default function EmpresaLogin() {
   const sb = supabase('empresa');
@@ -37,7 +37,7 @@ export default function EmpresaLogin() {
   async function pedir() {
     setErro(null); setAviso(null);
     const e164 = telefoneE164(tel);
-    if (!e164) { setErro('Informe o WhatsApp com DDD para receber o código.'); return; }
+    if (!e164) { setErro('Informe o celular com DDD para receber o código por SMS.'); return; }
     setOcupado('pedir');
     try {
       await rpcProtegido(sb, 'pedir_codigo_empresa', { p_telefone: e164 });
@@ -49,7 +49,7 @@ export default function EmpresaLogin() {
   async function entrar(e) {
     e.preventDefault(); setErro(null); setAviso(null);
     const e164 = telefoneE164(tel);
-    if (!e164) { setErro('Informe o WhatsApp com DDD.'); return; }
+    if (!e164) { setErro('Informe o celular com DDD.'); return; }
     if (cod.length < 6) { setErro('Digite o código de 6 números.'); return; }
     setOcupado('entrar');
     try {
@@ -76,8 +76,8 @@ export default function EmpresaLogin() {
         <form noValidate className="cartao" onSubmit={entrar}>
           <h1>Entrar como depósito</h1>
           <Erro erro={erro} />
-          <CampoTelefone valor={tel} onMudar={setTel} rotulo="Seu WhatsApp" autoFocus={!tel} />
-          <CampoCodigo valor={cod} onMudar={setCod} rotulo="Código recebido no WhatsApp" autoFocus={Boolean(tel)} />
+          <CampoTelefone valor={tel} onMudar={setTel} rotulo="Seu celular" autoFocus={!tel} />
+          <CampoCodigo valor={cod} onMudar={setCod} rotulo="Código recebido por SMS" autoFocus={Boolean(tel)} />
           {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
           <button className="btn btn-bloco btn-gigante" disabled={Boolean(ocupado)}><LogIn />{ocupado === 'entrar' ? 'Entrando…' : 'Entrar'}</button>
           <Concordancia acao="entrar" revenda />
@@ -89,7 +89,7 @@ export default function EmpresaLogin() {
         </div>
         <div className="cartao login-cadastro">
           <h2>Ainda não está no Butigás?</h2>
-          <p>Cadastre seu depósito em poucos minutos: nome, WhatsApp e endereço. O código de acesso chega no seu WhatsApp e, ao entrar com ele, o depósito é ativado.</p>
+          <p>Cadastre seu depósito em poucos minutos: nome, celular e endereço. O código de acesso chega por SMS e, ao entrar com ele, o depósito é ativado.</p>
           <Link to="/empresa/cadastro" className="btn btn-bloco"><Store />Cadastrar meu depósito</Link>
         </div>
       </div>

@@ -21,7 +21,12 @@ export default function AdminLayout() {
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) { setEstado('sair'); return; }
-      if (!(await rpc(sb, 'sou_admin'))) { await sb.auth.signOut(); setEstado('sair'); return; }
+      if (!(await rpc(sb, 'sou_admin'))) {
+        // Senha certa, mas falta o código do SMS: volta para a entrada, na etapa do código (sem sair)
+        const st = await rpc(sb, 'admin_status').catch(() => null);
+        if (!st?.precisa_codigo) await sb.auth.signOut();
+        setEstado('sair'); return;
+      }
       setEstado('ok');
     } catch (e) { setErro(e); setEstado('erro'); }
   }

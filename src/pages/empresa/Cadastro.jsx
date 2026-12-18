@@ -14,7 +14,7 @@ import { ENDERECO_VAZIO, acharCidade, ruaENumero, faltaNumero } from '../../lib/
 import './empresa.css';
 
 // /empresa/cadastro — o dono cadastra o próprio depósito. Ele nasce aguardando validação
-// e é ativado no primeiro acesso com o código que chega no WhatsApp.
+// e é ativado no primeiro acesso com o código que chega por SMS.
 export default function Cadastro() {
   const sb = supabase('empresa');
   const [nome, setNome] = useState('');
@@ -48,7 +48,7 @@ export default function Cadastro() {
     e.preventDefault(); setErro(null);
     const e164 = telefoneE164(tel);
     if (nome.trim().length < 2) { setErro('Informe o nome do depósito.'); return; }
-    if (!e164) { setErro('Informe o WhatsApp do dono com DDD. É nele que chega o código de acesso.'); return; }
+    if (!e164) { setErro('Informe o celular do dono com DDD. É nele que chega o código de acesso, por SMS.'); return; }
     if (!endereco.logradouro.trim()) { setErro('Informe o CEP ou escreva a rua do depósito.'); return; }
     if (faltaNumero(endereco)) { setErro(faltaNumero(endereco)); return; }
     if (!endereco.municipio.trim()) { setErro('Informe a cidade.'); return; }
@@ -80,7 +80,7 @@ export default function Cadastro() {
           {feito.ja ? (
             <>
               <h1>Este número já é de um depósito</h1>
-              <p>O WhatsApp {telefoneBonito(feito.tel)} já está no Butigás. É só entrar com ele.</p>
+              <p>O celular {telefoneBonito(feito.tel)} já está no Butigás. É só entrar com ele.</p>
             </>
           ) : (
             <>
@@ -102,11 +102,11 @@ export default function Cadastro() {
       <form noValidate className="cartao cadastro-deposito" onSubmit={enviar}>
         <div className="mb">{voltar}</div>
         <h1><Store className="ic-titulo" />Cadastrar meu depósito</h1>
-        <p className="suave">Entrar no Butigás não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Seu WhatsApp é validado pelo código de acesso.</p>
+        <p className="suave">Entrar no Butigás não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. Seu celular é confirmado pelo código de acesso, que chega por SMS.</p>
         <label className="campo"><span>Nome do depósito</span>
           <input value={nome} maxLength={120} autoComplete="organization" onChange={(e) => setNome(e.target.value)} />
         </label>
-        <CampoTelefone valor={tel} onMudar={setTel} rotulo="WhatsApp do dono" ajuda="O código de acesso chega por SMS neste número." />
+        <CampoTelefone valor={tel} onMudar={setTel} rotulo="Celular do dono" ajuda="O código de acesso chega por SMS neste número." />
         <h2 className="mt">Endereço do depósito</h2>
         <p className="suave">Os pedidos chegam pela distância a partir daqui.</p>
         <CamposEndereco valor={endereco} onMudar={setEndereco} />

@@ -37,7 +37,7 @@ const PRIVACIDADE = [
     <h3>Das revendas e da equipe delas</h3>
     <ul>
       <li>Nome, endereço e localização da revenda, CNPJ, registro na ANP, raio de entrega, horários e itens vendidos (gás e água).</li>
-      <li>Nome, papel (dono, atendente ou entregador) e WhatsApp de cada pessoa da equipe, usado para entrar no app.</li>
+      <li>Nome, papel (dono, atendente ou entregador) e celular de cada pessoa da equipe, usado para entrar no app com o código enviado por SMS.</li>
       <li>Ofertas, entregas, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
       <li>No pagamento por Pix, os dados bancários ficam com o Mercado Pago e o seu banco: o {EMPRESA.marca} recebe só a confirmação do pagamento.</li>
     </ul>
@@ -162,7 +162,7 @@ const TERMOS_REVENDA = [
     <p>O {EMPRESA.marca} pode pedir comprovantes e suspender a revenda enquanto os dados estiverem pendentes.</p>
   </>],
   ['acesso', 'Acesso e equipe', <>
-    <p>A entrada no painel é feita com o WhatsApp cadastrado e o código de acesso. O dono da revenda cadastra atendentes e entregadores e é responsável pelo uso que eles fazem do painel. Desative na hora quem sair da equipe.</p>
+    <p>A entrada no painel é feita com o celular cadastrado e o código de acesso enviado por SMS. O dono da revenda cadastra atendentes e entregadores e é responsável pelo uso que eles fazem do painel. Desative na hora quem sair da equipe.</p>
   </>],
   ['ofertas', 'Ofertas e entregas', <>
     <ul>

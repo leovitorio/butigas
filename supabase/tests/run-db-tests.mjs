@@ -1530,15 +1530,35 @@ async function main() {
     const uDono = rv.user_id;
     const perf0 = (await um(su, uDono, 'select meu_perfil_empresa() as r')).r;
     esperar('sem CNPJ e ANP o painel abre, mas avisa que faltam os documentos', perf0 && perf0.revenda.documentos_ok === false, perf0?.revenda);
-    esperar('sem documentos não aparece para receber pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
+    const prazo = await q1(`select atendendo, documentos_ate > now() + interval '6 days' and documentos_ate < now() + interval '8 days' as sete from revendas where id = $1`, [rv.id]);
+    esperar('ativado sem documentos: recebe pedidos durante 7 dias', prazo.atendendo === true && prazo.sete === true, prazo);
+    esperar('o painel mostra até quando vai o prazo', Boolean(perf0.revenda.documentos_ate) && perf0.revenda.anp_obrigatorio === true);
+    // Faltando 2 dias: o dono recebe um lembrete (uma vez só)
+    await su.query(`update revendas set documentos_ate = now() + interval '1 day' where id = $1`, [rv.id]);
+    await su.query('select _conferir_prazo_documentos()'); await su.query('select _conferir_prazo_documentos()');
+    esperar('faltando 2 dias, o dono é lembrado uma vez', (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'documentos'`, [uDono])).n === 1);
+    // Prazo vencido: para de ver pedidos e é avisado
+    await su.query(`update revendas set documentos_ate = now() - interval '1 minute' where id = $1`, [rv.id]);
+    const venc = (await q1('select _conferir_prazo_documentos() as r')).r;
+    esperar('prazo vencido sem documentos: para de receber pedidos', venc.vencidos === 1 && (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false, venc);
+    esperar('e o dono é avisado', (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'documentos'`, [uDono])).n === 2);
+    await esperarErro('com o prazo vencido, não oferta', () => um(su, uDono, `select enviar_oferta(gen_random_uuid(), 100, 30)`), 'documentos_pendentes');
+    await esperarErro('só de água, a ANP ainda é exigida enquanto vender gás', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', '')`), 'anp_invalido');
     await esperarErro('CNPJ inválido é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.111.111/1111-11', '12345678')`), 'cnpj_invalido');
     await esperarErro('registro ANP sem números é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'abc')`), 'anp_invalido');
     await um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'ANP 0012345')`);
     const doc = await q1(`select cnpj, registro_anp, atendendo from revendas where id = $1`, [rv.id]);
     esperar('com os documentos, passa a receber pedidos', doc.cnpj === '11444777000161' && doc.registro_anp === 'ANP 0012345' && doc.atendendo === true, doc);
     esperar('o painel deixa de avisar', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.documentos_ok === true);
-    await su.query(`update revendas set registro_anp = null where id = $1`, [rv.id]);
-    esperar('se apagar um documento, para de receber de novo', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
+    await su.query(`update revendas set registro_anp = null, documentos_ate = now() - interval '1 day' where id = $1`, [rv.id]);
+    esperar('se apagar um documento depois do prazo, para de receber de novo', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
+    // Só água: a autorização da ANP não é exigida
+    await su.query(`update revendas set tipos_botijao = '{AGUA20}' where id = $1`, [rv.id]);
+    esperar('vende só água: com CNPJ e sem ANP, recebe pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === true);
+    await um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', '')`);
+    esperar('só água: salva o CNPJ sem a ANP', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.anp_obrigatorio === false);
+    await su.query(`update revendas set tipos_botijao = '{AGUA20,P13}' where id = $1`, [rv.id]);
+    esperar('voltou a vender gás sem ANP (prazo já vencido): para de receber', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
     await su.query(`delete from revendas where telefone_principal in ('5531988881001', '5531988881003')`);
     await su.query(`delete from notificacoes where tipo in ('cadastro_revenda', 'otp')`);
   }
@@ -1726,6 +1746,46 @@ async function main() {
     esperar('trava desligada, não pede o celular', (await um(su, ct.uid, 'select meu_celular() as r')).r.precisa === false);
     await su.query('delete from codigos_cliente'); await su.query('delete from limites_ip');
     await limparPendentes();
+  }
+
+  {
+    console.log('\n18q. Admin: código por SMS depois da senha');
+    const adm2 = (await q1(`insert into auth.users (id, aud, role, email) values (gen_random_uuid(), 'authenticated','authenticated','admin2@teste.invalid') returning id`)).id;
+    await su.query(`insert into admins (user_id, nome) values ($1, 'Admin 2')`, [adm2]);
+    const S1 = '33333333-3333-4333-8333-333333333333', S2 = '44444444-4444-4444-8444-444444444444';
+    const sessao = async (uid, sess, sql, params = []) => {
+      await su.query('begin');
+      try {
+        await su.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: uid, role: 'authenticated', session_id: sess })]);
+        await su.query('set local role authenticated');
+        const r = await su.query(sql, params); await su.query('commit'); return r.rows[0];
+      } catch (e) { await su.query('rollback'); throw e; }
+    };
+    esperar('admin sem celular cadastrado entra só com a senha', (await sessao(adm2, S1, 'select is_admin() as r')).r === true);
+    await esperarErro('celular do admin precisa do 55 e DDD', () => su.query(`update admins set telefone = '31999990000' where user_id = $1`, [adm2]), 'admins_telefone_check');
+    await su.query(`update admins set telefone = '5531999990000' where user_id = $1`, [adm2]);
+    esperar('com celular cadastrado, só a senha não basta', (await sessao(adm2, S1, 'select is_admin() as r')).r === false);
+    const st = (await sessao(adm2, S1, 'select admin_status() as r')).r;
+    esperar('a tela de entrada sabe que falta o código', st.admin && st.precisa_codigo && st.final === '0000', st);
+    await esperarErro('sem o código, nada de admin', () => sessao(adm2, S1, 'select admin_visao_geral()'), 'sem_permissao');
+    await sessao(adm2, S1, 'select admin_pedir_codigo()');
+    const ca = await q1('select * from codigos_admin where user_id = $1', [adm2]);
+    esperar('o código tem 6 números e é da sessão', /^\d{6}$/.test(ca.codigo) && ca.session_id === S1, ca);
+    esperar('o SMS recebe o celular do admin e o código', (await como(su, null, 'select codigo_admin_para_sms($1) as r', [ca.id], { role: 'service_role' }))[0].r?.telefone === '5531999990000');
+    await esperarErro('só o sistema lê o código do admin', () => sessao(adm2, S1, 'select codigo_admin_para_sms($1)', [ca.id]), 'permission denied');
+    await esperarErro('reenviar só depois de 30 segundos', () => sessao(adm2, S1, 'select admin_pedir_codigo()'), 'aguarde_reenviar');
+    const errado = ca.codigo === '000000' ? '111111' : '000000';
+    esperar('código errado é recusado', (await sessao(adm2, S1, 'select admin_confirmar_codigo($1) as r', [errado])).r.erro === 'codigo_invalido');
+    esperar('o código de uma sessão não vale em outra', await sessao(adm2, S2, 'select admin_confirmar_codigo($1) as r', [ca.codigo]).then(() => false, (e) => e.message.includes('codigo_expirado')));
+    const okA = (await sessao(adm2, S1, 'select admin_confirmar_codigo($1) as r', [ca.codigo])).r;
+    esperar('código certo libera o painel nesta sessão', okA.ok && (await sessao(adm2, S1, 'select is_admin() as r')).r === true);
+    esperar('outro aparelho (outra sessão) precisa do próprio código', (await sessao(adm2, S2, 'select is_admin() as r')).r === false);
+    esperar('o acesso novo avisa os admins', Boolean(await q1(`select 1 x from notificacoes where user_id = $1 and tipo = 'acesso'`, [adm2])));
+    await su.query(`update admin_sessoes set verificado_em = now() - interval '31 days' where session_id = $1`, [S1]);
+    esperar('depois de 30 dias, pede o código de novo', (await sessao(adm2, S1, 'select is_admin() as r')).r === false);
+    await esperarErro('quem não é admin não pede código de admin', () => um(su, dono1, 'select admin_pedir_codigo()'), 'sem_permissao');
+    await esperarErro('as sessões confirmadas são fechadas', () => um(su, adm2, 'select * from admin_sessoes'), 'permission denied');
+    await su.query('delete from admins where user_id = $1', [adm2]); await su.query(`delete from notificacoes where tipo = 'acesso'`);
   }
 
   {

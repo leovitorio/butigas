@@ -72,8 +72,8 @@ export default function Otp() {
     <div>
       <div className="cabecalho-pagina"><h1>Códigos OTP para enviar</h1></div>
       <p className="suave">
-        Cada código aparece aqui na hora. Toque em “Enviar no WhatsApp”: a mensagem já vai pronta e o código fica marcado
-        como enviado. Os códigos de cliente valem {VALIDADE_MIN} minutos e os de empresa, até a empresa pedir outro.
+        Os códigos vão sozinhos por SMS e aparecem aqui como “enviado por SMS”. Se o SMS falhar, o código fica pendente:
+        toque em “Enviar no WhatsApp” e a mensagem já vai pronta. Os códigos de cliente valem {VALIDADE_MIN} minutos e os de empresa, até a empresa pedir outro.
         Quando um número não pode receber código, o motivo aparece aqui.
       </p>
       <label className="linha mb" style={{ gap: '0.4rem' }}>

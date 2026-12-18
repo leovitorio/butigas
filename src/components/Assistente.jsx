@@ -26,8 +26,8 @@ const ASSUNTOS = {
   instalar: { pergunta: 'Instalar o app', resposta: 'Ótima ideia! Com o Butigás na tela de início, você pede gás com um toque, sem procurar o site, e os avisos do pedido chegam com o nome e a logo do Butigás.', acao: 'instalar', mais: ['pedir', 'acompanhar'] },
   excluir: { pergunta: 'Quero apagar meus dados', resposta: 'Claro, você manda nos seus dados! Posso apagar agora o seu nome, o endereço guardado e os dados dos seus pedidos neste aparelho. Se você tiver um pedido em andamento, ele fica guardado até a entrega terminar.', acao: 'excluir', mais: ['pedir', 'anteriores'] },
   verificar: { pergunta: 'Meu depósito está no Butigás?', resposta: 'Confiro agora mesmo para você! Por favor, me passe o WhatsApp do depósito.', acao: 'verificar', mais: ['cadastrar', 'entrar'] },
-  cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. É só preencher o nome, o WhatsApp e o endereço do depósito. O código de acesso chega no seu WhatsApp e, quando você entra com ele, o depósito já fica ativo.', ir: ['/empresa/cadastro', 'Cadastrar meu depósito'], mais: ['verificar', 'entrar'] },
-  entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o WhatsApp cadastrado e o código que você recebeu. Se não estiver com ele, toque em “Receber código” que a gente te ajuda.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
+  cadastrar: { pergunta: 'Como cadastro meu depósito?', resposta: 'Que alegria ter você com a gente! Entrar não custa nada: você paga só uma pequena comissão pelo gás que entregar pelo app. É só preencher o nome, o celular e o endereço do depósito. O código de acesso chega por SMS no seu celular e, quando você entra com ele, o depósito já fica ativo.', ir: ['/empresa/cadastro', 'Cadastrar meu depósito'], mais: ['verificar', 'entrar'] },
+  entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o celular cadastrado e o código que chega por SMS. Se não estiver com ele, toque em “Receber código” que um novo chega na hora.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
   qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios. E, se quiser, dá para pedir galão de água mineral de 20 L junto!', mais: ['pedir', 'pagar'] },
   pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para o depósito, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
   demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada depósito mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
@@ -262,7 +262,7 @@ function Verificar({ onMudou, onCadastrar }) {
         // Ainda não ativado (ou desativado): o link abre a entrada com o número e já pede o código
         <p className="assistente-aviso ok"><span><b>{res.nome}</b> ({res.municipio}) já faz parte do Butigás
           {res.aguardando ? ' e está esperando só você para começar!' : ', mas está desativado no momento.'}{' '}
-          Para {res.aguardando ? 'ativar' : 'reativar'}, <Link className="assistente-link" to={`/empresa/login/?tel=${soDigitos(tel)}&pedir=1`}>toque aqui e receba seu código</Link> no WhatsApp.
+          Para {res.aguardando ? 'ativar' : 'reativar'}, <Link className="assistente-link" to={`/empresa/login/?tel=${soDigitos(tel)}&pedir=1`}>toque aqui e receba seu código</Link> por SMS.
           {' '}Ao entrar com ele, o depósito já começa a receber pedidos.</span></p>
       ))}
       {res && res.encontrada === false && (

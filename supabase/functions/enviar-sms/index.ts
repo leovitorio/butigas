@@ -53,6 +53,14 @@ Deno.serve(async (req) => {
     telefone = data.telefone;
     mensagem = `Butigas: seu codigo de acesso e ${data.codigo}. Vale ate voce pedir outro. Nao compartilhe com ninguem.`;
   }
+  if (corpo.codigo_admin_id) {
+    // Segunda etapa do acesso ao painel admin
+    const { data, error } = await sb.rpc('codigo_admin_para_sms', { p_id: corpo.codigo_admin_id });
+    if (error) return json({ ok: false, erro: 'banco', detalhe: error.message });
+    if (!data) return json({ ok: false, erro: 'vencido_ou_ja_enviado' });
+    telefone = data.telefone;
+    mensagem = `Butigas ADMIN: seu codigo de acesso e ${data.codigo}. Se nao foi voce, troque sua senha agora.`;
+  }
   if (corpo.codigo_cliente_id) {
     // Confirmação do celular do cliente no primeiro pedido
     const { data, error } = await sb.rpc('codigo_cliente_para_sms', { p_id: corpo.codigo_cliente_id });
@@ -69,6 +77,7 @@ Deno.serve(async (req) => {
   const antiga = v4.ok ? null : await apiAntiga(chave, numero, String(mensagem).slice(0, 160));
   const ok = v4.ok || !!antiga?.ok;
   if (ok && corpo.otp_id) await sb.rpc('marcar_otp_sms', { p_id: corpo.otp_id });
+  if (ok && corpo.codigo_admin_id) await sb.rpc('marcar_codigo_admin_sms', { p_id: corpo.codigo_admin_id });
   if (ok && corpo.codigo_cliente_id) await sb.rpc('marcar_codigo_cliente_sms', { p_id: corpo.codigo_cliente_id });
   return json({ ok, via: v4.ok ? 'gateway_v4' : antiga?.ok ? 'api_antiga' : null, v4, antiga });
 });

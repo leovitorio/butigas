@@ -75,7 +75,7 @@ export default function Dados() {
       {r.documentos_ok && (
         <div className="cartao">
           <h2>Documentos</h2>
-          <p className="suave">CNPJ e registro da ANP são obrigatórios para receber pedidos.</p>
+          <p className="suave">{r.anp_obrigatorio === false ? 'O CNPJ é obrigatório para receber pedidos. Como o depósito vende só água, a autorização da ANP é opcional.' : 'CNPJ e autorização da ANP são obrigatórios para receber pedidos de gás.'}</p>
           <FormDocumentos sb={sb} revenda={r} onSalvo={recarregarPerfil} />
         </div>
       )}
