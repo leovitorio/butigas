@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { FlaskConical, KeyRound, Plus, Power, PowerOff, Search, Store, Trash2 } from 'lucide-react';
+import { CircleCheck, FlaskConical, KeyRound, LocateFixed, MapPin, Navigation, Plus, Power, PowerOff, Route, Search, Store, Trash2, X } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import Modal from '../../components/Modal.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
-import { moeda, telefoneBonito } from '../../lib/formatar.js';
+import { dataCurta, moeda, telefoneBonito } from '../../lib/formatar.js';
+import { minhaLocalizacao } from '../../lib/geo.js';
 import { abrirWhatsAppCom, mensagemCodigo, mensagemConvite } from './mensagens.js';
 import IconeWhatsApp from '../../components/IconeWhatsApp.jsx';
 import NovaRevenda from './NovaRevenda.jsx';
@@ -14,11 +15,35 @@ import RevendaTeste, { erroRevenda } from './RevendaTeste.jsx';
 const PAGINA = 60; // cards por vez: a lista pode ter centenas de depósitos
 const FILTROS = [
   ['todos', 'Todos', () => true],
+  ['nao_visitados', 'Não visitados', (r) => !r.visitado_em && !r.teste],
+  ['visitados', 'Visitados', (r) => Boolean(r.visitado_em)],
   ['aguardando', 'Aguardando 1º acesso', (r) => r.aguardando_validacao],
   ['ativos', 'Ativos', (r) => r.ativa && !r.bloqueada_financeiro],
   ['inativos', 'Inativos', (r) => !r.ativa && !r.aguardando_validacao],
   ['bloqueados', 'Bloqueados', (r) => r.bloqueada_financeiro],
 ];
+// Distância em linha reta (km)
+const km = (a, b) => {
+  const rad = Math.PI / 180, d1 = (b.lat - a.lat) * rad, d2 = (b.lng - a.lng) * rad;
+  const x = Math.sin(d1 / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(d2 / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(x));
+};
+// Rota de visitas: de onde estou, sempre para o depósito mais perto do anterior
+function montarRota(origem, itens) {
+  const resto = itens.filter((r) => r.lat != null && r.lng != null);
+  const ordem = [];
+  let atual = origem;
+  while (resto.length) {
+    let i = 0, menor = Infinity;
+    resto.forEach((r, n) => { const d = km(atual, r); if (d < menor) { menor = d; i = n; } });
+    const [prox] = resto.splice(i, 1);
+    ordem.push({ id: prox.id, km: menor });
+    atual = { lat: prox.lat, lng: prox.lng };
+  }
+  return ordem;
+}
+const ponto = (x) => `${x.lat},${x.lng}`;
+const MAPS_PARADAS = 10; // o Google Maps aceita até 9 paradas no caminho + o destino
 // Busca sem acento e sem diferença de maiúsculas; telefone pelos números
 const simplificar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -33,6 +58,8 @@ export default function Revendas() {
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('todos');
   const [qtd, setQtd] = useState(PAGINA);
+  const [rota, setRota] = useState(null); // { origem, ordem: [{ id, km }] }
+  const [localizando, setLocalizando] = useState(false);
 
   async function carregar() {
     try { setLista(await rpc(sb, 'admin_revendas')); setErro(null); } catch (e) { setErro(e); }
@@ -71,6 +98,26 @@ export default function Revendas() {
     } catch (err) { setMsg({ tipo: 'erro', texto: erroRevenda(err) }); }
   }
 
+  // Organiza a lista mostrada (filtro e busca) em rota de visita, a partir de onde estou
+  async function organizarRota(base) {
+    setMsg(null); setLocalizando(true);
+    try {
+      const origem = await minhaLocalizacao({ precisa: false });
+      const ordem = montarRota(origem, base.filter((r) => !r.visitado_em));
+      if (!ordem.length) { setMsg({ tipo: 'erro', texto: 'Não há depósitos a visitar nesta lista.' }); return; }
+      setRota({ origem, ordem }); setQtd(PAGINA);
+      const total = ordem.reduce((s, x) => s + x.km, 0);
+      setMsg({ tipo: 'ok', texto: `Rota com ${ordem.length} paradas, uns ${Math.round(total)} km em linha reta. Comece pela parada 1.` });
+    } catch (e) { setMsg({ tipo: 'erro', texto: e.message }); } finally { setLocalizando(false); }
+  }
+
+  async function marcarVisita(r) {
+    const visitado = !r.visitado_em;
+    setLista((l) => l.map((x) => (x.id === r.id ? { ...x, visitado_em: visitado ? new Date().toISOString() : null } : x)));
+    try { await rpc(sb, 'admin_marcar_visita', { p_revenda_id: r.id, p_visitado: visitado }); }
+    catch (e) { setMsg({ tipo: 'erro', texto: erroRevenda(e) }); carregar(); }
+  }
+
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
   const termo = simplificar(busca.trim());
@@ -78,6 +125,13 @@ export default function Revendas() {
   const visiveis = lista.filter(FILTROS.find(([k]) => k === filtro)[2]).filter((r) => !termo
     || simplificar(`${r.nome} ${r.municipio}`).includes(termo)
     || (nums.length >= 4 && r.membros.some((m) => (m.telefone || '').includes(nums))));
+  // Com rota: a lista segue a ordem das paradas; quem não está na rota vai para o fim
+  const parada = new Map((rota?.ordem || []).map((x, i) => [x.id, { n: i + 1, km: x.km }]));
+  const ordenados = rota ? [...visiveis].sort((a, b) => (parada.get(a.id)?.n ?? 1e9) - (parada.get(b.id)?.n ?? 1e9)) : visiveis;
+  // Próximas paradas ainda não visitadas, para abrir no Google Maps
+  const proximas = rota ? rota.ordem.map((x) => lista.find((r) => r.id === x.id)).filter((r) => r && !r.visitado_em).slice(0, MAPS_PARADAS) : [];
+  const linkMaps = proximas.length ? `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${ponto(rota.origem)}&destination=${ponto(proximas.at(-1))}`
+    + (proximas.length > 1 ? `&waypoints=${proximas.slice(0, -1).map(ponto).join('%7C')}` : '') : null;
 
   return (
     <div>
@@ -97,6 +151,13 @@ export default function Revendas() {
             <label className="dep-busca"><Search size={18} />
               <input value={busca} onChange={(e) => { setBusca(e.target.value); setQtd(PAGINA); }} placeholder="Buscar por nome, cidade ou telefone" aria-label="Buscar depósito" />
             </label>
+            <div className="dep-rota">
+              <button type="button" className="btn btn-sec btn-peq" disabled={localizando} onClick={() => organizarRota(visiveis)}>
+                {localizando ? <><span className="girando-mini" />Pegando sua localização…</> : <><Route size={18} />{rota ? 'Refazer rota daqui' : 'Organizar por rota a partir daqui'}</>}
+              </button>
+              {rota && linkMaps && <a className="btn btn-peq" href={linkMaps} target="_blank" rel="noreferrer"><Navigation size={18} />Abrir próximas {proximas.length} no Maps</a>}
+              {rota && <button type="button" className="btn btn-texto btn-peq" onClick={() => { setRota(null); setMsg(null); }}><X size={18} />Tirar rota</button>}
+            </div>
             <div className="dep-filtros" role="group" aria-label="Filtrar depósitos">
               {FILTROS.map(([k, rotulo, f]) => (
                 <button type="button" key={k} aria-pressed={filtro === k} className={filtro === k ? 'ativo' : ''} onClick={() => { setFiltro(k); setQtd(PAGINA); }}>
@@ -107,17 +168,24 @@ export default function Revendas() {
           </div>
           {visiveis.length === 0 ? <p className="suave">Nenhum depósito encontrado.</p> : (
             <div className="dep-grade">
-              {visiveis.slice(0, qtd).map((r) => {
+              {ordenados.slice(0, qtd).map((r) => {
                 const dono = r.membros.find((m) => m.papel === 'dono' && m.ativo);
                 const outros = r.membros.filter((m) => m.ativo && m !== dono).length;
+                const p = parada.get(r.id);
                 return (
                   <div key={r.id} className={`cartao dep-cartao${r.ativa ? '' : ' dep-inativo'}`}>
                     <div className="dep-topo">
+                      {p && <span className="dep-parada" title={`Parada ${p.n}`}>{p.n}</span>}
                       <div className="dep-nome">
                         <strong>{r.nome}</strong>
                         <small>{r.municipio} · {r.regiao}{dono?.telefone && <> · <span className="sem-quebra">{telefoneBonito(dono.telefone)}</span></>}{outros ? ` · +${outros} ${outros === 1 ? 'membro' : 'membros'}` : ''}</small>
                       </div>
                       <div className="acoes-icones">
+                        {r.lat != null && (
+                          <a className="btn-icone mapa" data-dica="Abrir no Maps" aria-label={`Abrir ${r.nome} no Google Maps`} target="_blank" rel="noreferrer"
+                            href={`https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}`}><MapPin size={18} /></a>
+                        )}
+                        <button type="button" className={`btn-icone visita${r.visitado_em ? ' feita' : ''}`} data-dica={r.visitado_em ? 'Desmarcar visita' : 'Marcar visita'} aria-pressed={Boolean(r.visitado_em)} aria-label={`${r.visitado_em ? 'Desmarcar' : 'Marcar'} visita em ${r.nome}`} onClick={() => marcarVisita(r)}><CircleCheck size={18} /></button>
                         {!r.teste && (r.aguardando_validacao || r.dono_nunca_entrou) && (
                           <button type="button" className="btn-icone whats" data-dica="Convidar pelo WhatsApp" aria-label={`Enviar convite pelo WhatsApp para ${r.nome}`} onClick={() => enviarConvite(r)}><IconeWhatsApp size={18} /></button>
                         )}
@@ -137,8 +205,10 @@ export default function Revendas() {
                       {r.bloqueada_financeiro && <span className="selo selo-erro">Bloqueado</span>}
                       {r.teste && <span className="selo selo-info">Teste</span>}
                       {r.origem === 'importado' && <span className="selo">Prospecção</span>}
+                      {r.visitado_em && <span className="selo selo-ok">Visitado em {dataCurta(r.visitado_em)}</span>}
                     </div>
                     <div className="dep-numeros">
+                      {p && <span className="dep-dist"><LocateFixed size={13} />{p.km < 1 ? `${Math.round(p.km * 1000)} m` : `${p.km.toFixed(1).replace('.', ',')} km`} {p.n === 1 ? 'de você' : 'da parada anterior'}</span>}
                       <span>{Number(r.raio_km)} km</span>
                       <span>{r.total_entregas} {r.total_entregas === 1 ? 'entrega' : 'entregas'}{r.total_entregas >= 10 ? ` · ${r.pontualidade_pct}% no prazo` : ''}</span>
                       <span>{r.pendentes}/5 pendentes</span>

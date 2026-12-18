@@ -1602,6 +1602,17 @@ async function main() {
   }
 
   {
+    console.log('\n18n. Visitas aos depósitos (admin)');
+    const linha = async () => (await como(su, admin, 'select * from admin_revendas()')).find((x) => x.id === R1);
+    esperar('depósito começa sem visita', (await linha()).visitado_em === null);
+    await um(su, admin, 'select admin_marcar_visita($1, true)', [R1]);
+    esperar('o admin marca a visita e fica a data', (await linha()).visitado_em !== null);
+    await um(su, admin, 'select admin_marcar_visita($1, false)', [R1]);
+    esperar('e desmarca', (await linha()).visitado_em === null);
+    await esperarErro('depósito não marca visita', () => um(su, dono1, 'select admin_marcar_visita($1, true)', [R1]), 'sem_permissao');
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);
