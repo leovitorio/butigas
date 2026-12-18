@@ -12,4 +12,4 @@ export const EMPRESA = {
   whatsapp: '(31) 99208-1310',
   foro: 'Contagem/MG',
 };
-export const ATUALIZADO_EM = '16 de dezembro de 2026';
+export const ATUALIZADO_EM = '17 de dezembro de 2026';

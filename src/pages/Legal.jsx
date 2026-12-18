@@ -31,7 +31,8 @@ const PRIVACIDADE = [
       <li><strong>Nome e endereço de entrega</strong> (rua, número, complemento, bairro, cidade e CEP), que você informa no pedido.</li>
       <li><strong>Localização do aparelho</strong>, só se você tocar em “Usar minha localização” e permitir: serve para achar o endereço e calcular a distância até as revendas.</li>
       <li><strong>Dados dos pedidos</strong>: itens pedidos (botijões e galões de água), ofertas recebidas, revenda escolhida, valores, horários e o código de entrega.</li>
-      <li><strong>Um identificador anônimo</strong> criado para este aparelho: não pedimos e-mail, senha nem celular de quem compra.</li>
+      <li><strong>Celular</strong>, confirmado por um código enviado por SMS no primeiro pedido do aparelho: serve para evitar pedidos falsos e para a revenda escolhida falar com você durante a entrega.</li>
+      <li><strong>Um identificador anônimo</strong> criado para este aparelho: não pedimos e-mail nem senha de quem compra.</li>
     </ul>
     <h3>Das revendas e da equipe delas</h3>
     <ul>
@@ -55,12 +56,13 @@ const PRIVACIDADE = [
   </>],
   ['compartilhamento', 'Com quem compartilhamos', <>
     <ul>
-      <li><strong>Revendas</strong>: antes da sua escolha, as revendas da região veem só o bairro, a cidade, a distância e os itens pedidos. Depois que você escolhe uma oferta, só essa revenda recebe o seu nome e o endereço completo, para entregar.</li>
+      <li><strong>Revendas</strong>: antes da sua escolha, as revendas da região veem só o bairro, a cidade, a distância e os itens pedidos. Depois que você escolhe uma oferta, só essa revenda recebe o seu nome, o endereço completo e o celular, para entregar.</li>
       <li><strong>Supabase</strong>: banco de dados, contas e funções do app.</li>
       <li><strong>GitHub Pages</strong>: hospedagem do site.</li>
       <li><strong>Mercado Pago</strong>: cobranças Pix das faturas das revendas.</li>
       <li><strong>ViaCEP e OpenStreetMap</strong>: o CEP, o endereço ou a posição informados são enviados a esses serviços para achar o endereço e o ponto no mapa.</li>
-      <li><strong>WhatsApp</strong>: envio de códigos de acesso às revendas.</li>
+      <li><strong>Comtele</strong>: envio por SMS dos códigos de confirmação do celular e de acesso das revendas (recebe só o número e o código).</li>
+      <li><strong>WhatsApp</strong>: envio de códigos de acesso às revendas, quando o SMS não chega.</li>
       <li><strong>Autoridades</strong>, quando a lei exigir.</li>
     </ul>
     <p>Alguns desses serviços podem guardar dados em servidores fora do Brasil. Nesses casos, a transferência segue o que a LGPD permite (arts. 33 e seguintes), com fornecedores que adotam medidas de segurança adequadas.</p>
@@ -71,9 +73,10 @@ const PRIVACIDADE = [
   ['prazo', 'Por quanto tempo guardamos', <>
     <p>Guardamos os seus dados pessoais só pelo tempo em que eles são úteis para a entrega, e a limpeza é automática, todos os dias:</p>
     <ul>
-      <li><strong>Durante a entrega</strong>: a revenda escolhida vê o seu nome e o endereço. Assim que o pedido termina, ela deixa de ver.</li>
+      <li><strong>Durante a entrega</strong>: a revenda escolhida vê o seu nome, o endereço e o celular. Assim que o pedido termina, ela deixa de ver.</li>
       <li><strong>90 dias depois da entrega</strong> (ou 30 dias depois de um pedido cancelado ou sem resposta): apagamos do pedido a localização, o código de entrega e os links de acompanhamento. Fica só o que não identifica você: bairro, cidade, botijões, valor e datas, que usamos nas faturas das revendas e na pontualidade.</li>
-      <li><strong>12 meses sem pedir</strong>: apagamos o nome e o endereço guardados para sugerir no próximo pedido.</li>
+      <li><strong>12 meses sem pedir</strong>: apagamos o nome, o endereço e o celular guardados.</li>
+      <li><strong>Códigos de confirmação por SMS</strong>: valem 10 minutos e são apagados em 1 dia.</li>
       <li><strong>Quando você quiser</strong>: o botão <strong>Excluir meus dados</strong>, em “Meus pedidos” (ou pedindo ao assistente Jãozin), apaga tudo isso na hora. Um pedido em andamento, com o endereço dele, fica até a entrega terminar.</li>
       <li>Registros financeiros das revendas (comissões e faturas): 5 anos, por obrigação fiscal. Eles não têm dados de quem pediu.</li>
       <li>Notificações: apagadas 30 dias depois de lidas, ou em 90 dias. Registros de códigos de acesso: apagados em 2 dias.</li>

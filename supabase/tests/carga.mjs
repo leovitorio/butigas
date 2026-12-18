@@ -22,6 +22,7 @@ async function main() {
   su.on('error', () => {}); await su.connect();
   await su.query(fs.readFileSync(path.join(aqui, 'shim_supabase.sql'), 'utf8'));
   await su.query(fs.readFileSync(path.join(raiz, 'instalar.sql'), 'utf8'));
+  await su.query(`update config set valor = 'nao' where chave = 'verificar_celular_cliente'`); // carga mede o pedido, não o SMS
   const t0 = Date.now();
   console.log(`Enchendo o banco: ${N.revendas} depósitos, ${N.clientes} clientes, ${N.pedidos} pedidos, ${N.notificacoes} notificações…`);
   await su.query(`set session_replication_role = replica`); // sem gatilhos durante a carga

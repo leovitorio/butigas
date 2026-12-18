@@ -1,4 +1,5 @@
 // Envia um SMS pela Comtele.
+// Código do cliente: recebe só { codigo_cliente_id }, do mesmo jeito.
 // Código de acesso: recebe só { otp_id }; telefone e código vêm do banco (otp_para_sms), que só
 // devolve se o número estiver cadastrado e o código ainda pendente. Depois marca como enviado. Só o próprio sistema chama (cabeçalho x-webhook-secret = PUSH_WEBHOOK_SECRET).
 // Secret: COMTELE_API_KEY. Rota opcional: COMTELE_ROTA (número da rota da conta; padrão 17).
@@ -52,6 +53,14 @@ Deno.serve(async (req) => {
     telefone = data.telefone;
     mensagem = `Butigas: seu codigo de acesso e ${data.codigo}. Vale ate voce pedir outro. Nao compartilhe com ninguem.`;
   }
+  if (corpo.codigo_cliente_id) {
+    // Confirmação do celular do cliente no primeiro pedido
+    const { data, error } = await sb.rpc('codigo_cliente_para_sms', { p_id: corpo.codigo_cliente_id });
+    if (error) return json({ ok: false, erro: 'banco', detalhe: error.message });
+    if (!data) return json({ ok: false, erro: 'vencido_ou_ja_enviado' });
+    telefone = data.telefone;
+    mensagem = `Butigas: seu codigo para confirmar o pedido e ${data.codigo}. Nao compartilhe com ninguem.`;
+  }
   let numero = soDigitos(telefone);
   if (numero.length === 10 || numero.length === 11) numero = '55' + numero;
   if (!/^55\d{10,11}$/.test(numero) || !mensagem) return json({ ok: false, erro: 'dados_invalidos' });
@@ -60,5 +69,6 @@ Deno.serve(async (req) => {
   const antiga = v4.ok ? null : await apiAntiga(chave, numero, String(mensagem).slice(0, 160));
   const ok = v4.ok || !!antiga?.ok;
   if (ok && corpo.otp_id) await sb.rpc('marcar_otp_sms', { p_id: corpo.otp_id });
+  if (ok && corpo.codigo_cliente_id) await sb.rpc('marcar_codigo_cliente_sms', { p_id: corpo.codigo_cliente_id });
   return json({ ok, via: v4.ok ? 'gateway_v4' : antiga?.ok ? 'api_antiga' : null, v4, antiga });
 });

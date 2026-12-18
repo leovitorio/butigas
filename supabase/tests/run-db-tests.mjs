@@ -93,6 +93,8 @@ async function main() {
   esperar('reinstalar mantém dados e configurações', JSON.stringify(antesReinstalar) === JSON.stringify(depoisReinstalar) && depoisReinstalar.c === '2.50',
     { antesReinstalar, depoisReinstalar });
   await su.query(`update config set valor = '2.00' where chave = 'comissao_por_botijao'`);
+  // Os cenários antigos criam pedidos direto; a confirmação do celular tem seção própria (18p)
+  await su.query(`update config set valor = 'nao' where chave = 'verificar_celular_cliente'`);
   const pubs = (await su.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)).rows[0].n;
   esperar('Realtime só com ofertas, notificações e OTP (os avisos vão pelos canais)', pubs === 3, pubs);
   console.log('');
@@ -1656,6 +1658,74 @@ async function main() {
     await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
     await limparPendentes();
     await su.query(`delete from limites_ip`);
+  }
+
+  {
+    console.log('\n18p. Celular confirmado por SMS no primeiro pedido');
+    await limparPendentes();
+    await su.query(`update config set valor = 'sim' where chave = 'verificar_celular_cliente'`);
+    const cn = await clienteComTag();
+    await su.query('delete from celulares_cliente where user_id = $1', [cn.uid]);
+    esperar('aparelho novo precisa confirmar o celular', (await um(su, cn.uid, 'select meu_celular() as r')).r.precisa === true);
+    await esperarErro('sem o celular confirmado, o primeiro pedido não sai', () => criarPedido(cn), 'celular_nao_verificado');
+    await esperarErro('número fixo não serve', () => um(su, cn.uid, `select pedir_codigo_cliente('3133334444')`), 'celular_invalido');
+    await um(su, cn.uid, `select pedir_codigo_cliente('(31) 98888-0001')`);
+    const cc = await q1('select * from codigos_cliente where user_id = $1', [cn.uid]);
+    esperar('o código tem 4 números e fica com o celular', /^\d{4}$/.test(cc.codigo) && cc.telefone === '5531988880001', cc);
+    await esperarErro('reenviar só depois de 30 segundos', () => um(su, cn.uid, `select pedir_codigo_cliente('31988880001')`), 'aguarde_reenviar');
+    const errado = cc.codigo === '0000' ? '1111' : '0000';
+    const recusado = (await um(su, cn.uid, 'select confirmar_codigo_cliente($1) as r', [errado])).r;
+    esperar('código errado é recusado e conta a tentativa', recusado.ok === false && recusado.erro === 'codigo_invalido'
+      && (await q1('select tentativas from codigos_cliente where id = $1', [cc.id])).tentativas === 1, recusado);
+    esperar('o SMS recebe telefone e código do banco', (await como(su, null, 'select codigo_cliente_para_sms($1) as r', [cc.id], { role: 'service_role' }))[0].r?.codigo === cc.codigo);
+    await esperarErro('só o sistema lê o código para o SMS', () => como(su, null, 'select codigo_cliente_para_sms($1)', [cc.id], { role: 'anon' }), 'permission denied');
+    await esperarErro('outra pessoa não lê o código', () => um(su, cn.uid, 'select codigo_cliente_para_sms($1)', [cc.id]), 'permission denied');
+    await esperarErro('a tabela de códigos é fechada', () => um(su, cn.uid, 'select * from codigos_cliente'), 'permission denied');
+    const ok = (await um(su, cn.uid, 'select confirmar_codigo_cliente($1) as r', [cc.codigo])).r;
+    esperar('código certo confirma o celular', ok.ok && ok.telefone === '5531988880001');
+    esperar('o número vai para o endereço (o depósito escolhido vê)', (await q1('select telefone_cliente t from tags where user_id = $1', [cn.uid])).t === '5531988880001');
+    esperar('confirmado, não pede de novo', (await um(su, cn.uid, 'select meu_celular() as r')).r.precisa === false);
+    const pid = await criarPedido(cn);
+    esperar('com o celular confirmado, o pedido sai', Boolean(pid));
+    await um(su, cn.uid, 'select cancelar_pedido($1)', [pid]);
+    await esperarErro('código usado não vale de novo', () => um(su, cn.uid, 'select confirmar_codigo_cliente($1)', [cc.codigo]), 'codigo_expirado');
+
+    // Cinco erros travam o código
+    const ct = await clienteComTag();
+    await su.query('delete from celulares_cliente where user_id = $1', [ct.uid]);
+    await um(su, ct.uid, `select pedir_codigo_cliente('31988880002')`);
+    const cod2 = (await q1('select codigo from codigos_cliente where user_id = $1', [ct.uid])).codigo;
+    const err2 = cod2 === '0000' ? '1111' : '0000';
+    for (let i = 0; i < 5; i++) await um(su, ct.uid, 'select confirmar_codigo_cliente($1)', [err2]).catch(() => {});
+    await esperarErro('depois de 5 erros, nem o certo vale', () => um(su, ct.uid, 'select confirmar_codigo_cliente($1)', [cod2]), 'codigo_travado');
+    // Limite por celular: 3 por hora
+    await su.query(`update codigos_cliente set criado_em = now() - interval '1 minute' where telefone = '5531988880002'`);
+    for (const cli of [await clienteComTag(), await clienteComTag()]) {
+      await su.query('delete from celulares_cliente where user_id = $1', [cli.uid]);
+      await um(su, cli.uid, `select pedir_codigo_cliente('31988880002')`);
+      await su.query(`update codigos_cliente set criado_em = now() - interval '1 minute' where telefone = '5531988880002'`);
+    }
+    const c4 = await clienteComTag();
+    await esperarErro('o mesmo celular não recebe mais de 3 códigos por hora', () => um(su, c4.uid, `select pedir_codigo_cliente('31988880002')`), 'muitos_codigos');
+    // Celular de quem foi bloqueado por trote
+    await su.query(`update tags set status = 'bloqueada' where user_id = $1`, [cn.uid]);
+    await esperarErro('celular de conta bloqueada não confirma outra conta', () => um(su, c4.uid, `select pedir_codigo_cliente('31988880001')`), 'tag_bloqueada');
+    await su.query(`update tags set status = 'ativa' where user_id = $1`, [cn.uid]);
+    // Quem já recebeu entrega não precisa
+    await su.query('delete from celulares_cliente where user_id = $1', [c4.uid]);
+    const tg4 = await q1('select id from tags where user_id = $1', [c4.uid]);
+    await su.query(`insert into pedidos (tag_id, quantidade, itens, status, ofertas_ate, entregue_em) values ($1, 1, '[{"tipo":"P13","quantidade":1}]', 'entregue', now(), now())`, [tg4.id]);
+    esperar('quem já recebeu uma entrega não precisa confirmar', (await um(su, c4.uid, 'select meu_celular() as r')).r.precisa === false);
+    // 12 meses sem pedir: o celular confirmado é apagado
+    await su.query(`update celulares_cliente set verificado_em = now() - interval '13 months' where user_id = $1`, [cn.uid]);
+    await su.query(`update pedidos set criado_em = now() - interval '13 months' where tag_id in (select id from tags where user_id = $1)`, [cn.uid]);
+    await su.query('select _limpar_celulares()');
+    esperar('12 meses sem pedir: o celular confirmado é apagado', !(await q1('select 1 x from celulares_cliente where user_id = $1', [cn.uid])));
+    // Desligado pelo admin, não pede
+    await su.query(`update config set valor = 'nao' where chave = 'verificar_celular_cliente'`);
+    esperar('trava desligada, não pede o celular', (await um(su, ct.uid, 'select meu_celular() as r')).r.precisa === false);
+    await su.query('delete from codigos_cliente'); await su.query('delete from limites_ip');
+    await limparPendentes();
   }
 
   {
