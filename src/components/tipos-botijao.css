@@ -27,6 +27,7 @@
 .tipo-qtd > button { width: 34px; height: 34px; }
 /* Espaço do rodapé reservado nos não marcados: marcar não muda o arranjo do cartão */
 .tipo-rodape-reservado { visibility: hidden; }
+.tipo-item:not(.ativo) { cursor: pointer; }
 /* Todos os cartões com a mesma altura (o que mostra a quantidade não fica maior que os outros) */
 .tipos { grid-auto-rows: 1fr; }
 .tipo-item > button { flex: 1; }

@@ -174,7 +174,8 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     ir(revisando ? RESUMO : etapa + 1);
   }
 
-  const mudarQtd = (id, n) => { setErro(null); setQtds((x) => ({ ...x, [id]: n })); };
+  // Abaixo de 1, o produto sai do pedido (o mesmo que desmarcar o card)
+  const mudarQtd = (id, n) => { if (n < 1) { alternar(id); return; } setErro(null); setQtds((x) => ({ ...x, [id]: n })); };
   let conteudo;
   if (etapa === 0) conteudo = (
     <>
@@ -260,11 +261,11 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
 }
 
 // Quantidade dentro do cartão do produto: − 2 botijões +. cheio: o pedido já está no limite.
-// Para tirar o produto, desmarque o cartão.
+// Com 1 unidade, o − tira o produto do pedido.
 function Contador({ tipo, valor, cheio, onMudar }) {
   return (
     <div className="tipo-qtd" role="group" aria-label={`Quantidade de ${unidade(2, tipo)} ${tipo}`}>
-      <button type="button" onClick={() => onMudar(valor - 1)} disabled={valor <= 1} aria-label={`Tirar um ${tipo}`}><Minus size={18} /></button>
+      <button type="button" onClick={() => onMudar(valor - 1)} aria-label={valor <= 1 ? `Tirar ${tipo} do pedido` : `Tirar um ${tipo}`}><Minus size={18} /></button>
       <span aria-live="polite"><strong>{valor}</strong><small>{unidade(valor, tipo)}</small></span>
       <button type="button" onClick={() => onMudar(valor + 1)} disabled={cheio} aria-label={`Adicionar um ${tipo}`}><Plus size={18} /></button>
     </div>

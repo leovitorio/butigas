@@ -27,7 +27,8 @@ export default function TiposBotijao({ marcados, onAlternar, destacarComum, roda
         if (!rodape) return botao;
         // Com rodapé, o cartão é a caixa toda: o botão marca o tipo e os campos ficam embaixo
         return (
-          <div key={t.id} className={`tipo-item${ativo ? ' ativo' : ''}`}>
+          // Card não marcado: tocar em qualquer parte dele (até na área da quantidade) seleciona
+          <div key={t.id} className={`tipo-item${ativo ? ' ativo' : ''}`} onClick={ativo ? undefined : (e) => { if (e.target === e.currentTarget || e.target.closest('.tipo-rodape-reservado')) onAlternar(t.id); }}>
             {botao}
             {ativo ? <div className="tipo-rodape">{rodape(t)}</div>
               : reservarRodape && <div className="tipo-rodape tipo-rodape-reservado" aria-hidden="true" inert="">{rodape(t)}</div>}
