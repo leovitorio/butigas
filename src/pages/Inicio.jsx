@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, LayoutDashboard, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
@@ -16,6 +16,51 @@ import './inicio.css';
 const VIDEO_NO_FUNDO = true;
 const VIDEO_FUNDO = `${import.meta.env.BASE_URL}video/video_fundo.mp4`;
 const semMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// Quanto tempo o vídeo fica como cartão ao lado do texto antes de crescer para o fundo
+const ESPERA_FUNDO = 6000;
+
+// O vídeo surge num cartão na coluna da direita e, depois de alguns segundos, cresce até cobrir a faixa.
+// No celular (uma coluna só) e com "reduzir movimento" ele já começa no fundo.
+function VideoAbertura() {
+  const lugar = useRef(null);
+  const [fundo, setFundo] = useState(semMovimento);
+  const [caixa, setCaixa] = useState(null);
+  const [proporcao, setProporcao] = useState(16 / 9);
+  const [tocando, setTocando] = useState(false);
+
+  useLayoutEffect(() => {
+    if (fundo) return undefined;
+    const medir = () => {
+      const l = lugar.current;
+      if (!l || !l.offsetWidth) { setFundo(true); return; } // coluna escondida: celular
+      setCaixa({ top: l.offsetTop, left: l.offsetLeft, width: l.offsetWidth, height: l.offsetHeight });
+    };
+    medir();
+    window.addEventListener('resize', medir);
+    return () => window.removeEventListener('resize', medir);
+  }, [fundo, proporcao]);
+
+  useEffect(() => {
+    if (fundo || !tocando) return undefined;
+    const t = setTimeout(() => setFundo(true), ESPERA_FUNDO);
+    return () => clearTimeout(t);
+  }, [fundo, tocando]);
+
+  const estilo = fundo ? { top: 0, left: 0, width: '100%', height: '100%' }
+    : caixa ? { top: caixa.top, left: caixa.left, width: caixa.width, height: caixa.height } : { opacity: 0 };
+  return (
+    <>
+      <video
+        className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}`} style={estilo}
+        src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1}
+        onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setProporcao(v.videoWidth / v.videoHeight); }}
+        onPlaying={() => setTocando(true)}
+      />
+      <div className={`ini-heroi-veu${fundo ? ' ligado' : ''}`} aria-hidden="true" />
+      <div ref={lugar} className="ini-heroi-lugar" style={{ aspectRatio: proporcao }} aria-hidden="true" />
+    </>
+  );
+}
 
 const VANTAGENS = [
   { Icone: Smartphone, texto: 'Sem baixar app' },
@@ -57,9 +102,6 @@ export default function Inicio() {
       </header>
 
       <section className={`ini-heroi${VIDEO_NO_FUNDO ? ' com-video' : ''}`}>
-        {VIDEO_NO_FUNDO && (
-          <video className="ini-heroi-video" src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1} />
-        )}
         <div className="ini-heroi-texto">
           <h1><span>Ó o gás!</span> Peça agora, do depósito mais perto.</h1>
           <p>Diga onde entregar, receba as ofertas dos depósitos abertos perto de você e escolha a melhor.</p>
@@ -68,7 +110,7 @@ export default function Inicio() {
             <Link to="/meus-pedidos" className="btn btn-gigante ini-vidro"><ClipboardList />Meus pedidos</Link>
           </div>
         </div>
-        {!VIDEO_NO_FUNDO && <CenaPedido />}
+        {VIDEO_NO_FUNDO ? <VideoAbertura /> : <CenaPedido />}
       </section>
 
       <ul className="ini-vantagens">

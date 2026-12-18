@@ -25,12 +25,20 @@
 .ini-vidro.btn-gigante:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
 @media (min-width: 900px) { .ini-heroi { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
 
-/* Vídeo no fundo da abertura: cobre a faixa toda; um véu azul à esquerda mantém o texto legível */
-.ini-heroi-video { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.ini-heroi.com-video::after {
-  content: ''; position: absolute; inset: 0; z-index: -2; pointer-events: none;
-  background: rgba(11, 58, 120, 0.9);
+/* Vídeo da abertura: surge num cartão ao lado do texto e depois cresce até cobrir a faixa, com o véu azul por cima */
+.ini-heroi-video {
+  position: absolute; z-index: -3; object-fit: cover; pointer-events: none; background: #0b3a78;
+  transition: top 1.2s cubic-bezier(0.65, 0, 0.35, 1), left 1.2s cubic-bezier(0.65, 0, 0.35, 1), width 1.2s cubic-bezier(0.65, 0, 0.35, 1), height 1.2s cubic-bezier(0.65, 0, 0.35, 1), border-radius 1.2s ease, box-shadow 1.2s ease, opacity 0.4s ease;
 }
+.ini-heroi-video.cartao { border-radius: 24px; box-shadow: 0 24px 60px rgba(4, 20, 47, 0.45); animation: ini-video-surge 0.8s cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+.ini-heroi-video.no-fundo { border-radius: 0; box-shadow: none; }
+@keyframes ini-video-surge { from { opacity: 0; transform: translateY(24px) scale(0.92); } to { opacity: 1; transform: none; } }
+.ini-heroi-veu { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: rgba(11, 58, 120, 0.9); opacity: 0; transition: opacity 1.2s ease 0.4s; }
+.ini-heroi-veu.ligado { opacity: 1; }
+/* Lugar do cartão na coluna da direita (só existe com duas colunas) */
+.ini-heroi-lugar { width: 100%; max-width: 640px; max-height: 70vh; justify-self: center; }
+@media (max-width: 899px) { .ini-heroi-lugar { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ini-heroi-video, .ini-heroi-veu { transition: none; animation: none; } }
 .ini-heroi.com-video { min-height: clamp(420px, 48vw, 640px); }
 .ini-heroi.com-video::before { display: none; } /* sem a malha de pontinhos por cima do vídeo */
 
