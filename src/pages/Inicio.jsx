@@ -7,6 +7,7 @@ import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
 import Assistente from '../components/Assistente.jsx';
 import CenaPedido from '../components/CenaPedido.jsx';
+import LogoAnimado from '../components/LogoAnimado.jsx';
 import RodapeLegal from '../components/RodapeLegal.jsx';
 import CompartilharApp from '../components/CompartilharApp.jsx';
 import { TIPOS_BOTIJAO, rotuloTipo } from '../lib/botijoes.js';
@@ -18,15 +19,30 @@ const VIDEO_FUNDO = `${import.meta.env.BASE_URL}video/video_fundo.mp4`;
 const semMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 // Quanto tempo o vídeo fica como cartão ao lado do texto antes de crescer para o fundo
 const ESPERA_FUNDO = 6000;
+// Intervalo entre uma volta e outra do vídeo: a logo animada fica na tela por esse tempo
+const INTERVALO_LOGO = 10000;
 
 // O vídeo surge num cartão na coluna da direita e, depois de alguns segundos, cresce até cobrir a faixa.
+// Cada vez que termina, a logo animada aparece por 10 s e o vídeo recomeça.
 // No celular (uma coluna só) e com "reduzir movimento" ele já começa no fundo.
 function VideoAbertura() {
   const lugar = useRef(null);
+  const video = useRef(null);
   const [fundo, setFundo] = useState(semMovimento);
   const [caixa, setCaixa] = useState(null);
   const [proporcao, setProporcao] = useState(16 / 9);
   const [tocando, setTocando] = useState(false);
+  const [logo, setLogo] = useState(0); // 0 = vídeo; >0 = logo na tela (muda a cada intervalo para a animação recomeçar)
+
+  useEffect(() => {
+    if (!logo) return undefined;
+    const t = setTimeout(() => {
+      setLogo(0);
+      const v = video.current;
+      if (v) { v.currentTime = 0; v.play().catch(() => {}); }
+    }, INTERVALO_LOGO);
+    return () => clearTimeout(t);
+  }, [logo]);
 
   useLayoutEffect(() => {
     if (fundo) return undefined;
@@ -51,13 +67,16 @@ function VideoAbertura() {
   return (
     <>
       <video
-        className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}`} style={estilo}
-        src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1}
+        ref={video} className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}${logo ? ' oculto' : ''}`} style={estilo}
+        src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1}
         onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setProporcao(v.videoWidth / v.videoHeight); }}
         onPlaying={() => setTocando(true)}
+        onEnded={() => { setFundo(true); setLogo((n) => n + 1); }}
       />
       <div className={`ini-heroi-veu${fundo ? ' ligado' : ''}`} aria-hidden="true" />
-      <div ref={lugar} className="ini-heroi-lugar" style={{ aspectRatio: proporcao }} aria-hidden="true" />
+      <div ref={lugar} className="ini-heroi-lugar" style={{ aspectRatio: proporcao }} aria-hidden="true">
+        {logo > 0 && <LogoAnimado key={logo} tamanho={180} texto className="ini-heroi-logo" />}
+      </div>
     </>
   );
 }
