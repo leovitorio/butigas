@@ -66,13 +66,16 @@ function VideoAbertura() {
     : caixa ? { top: caixa.top, left: caixa.left, width: caixa.width, height: caixa.height } : { opacity: 0 };
   return (
     <>
-      <video
-        ref={video} className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}${logo ? ' oculto' : ''}`} style={estilo}
-        src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1}
-        onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setProporcao(v.videoWidth / v.videoHeight); }}
-        onPlaying={() => setTocando(true)}
-        onEnded={() => { setFundo(true); setLogo((n) => n + 1); }}
-      />
+      {/* moldura que se move e cresce; o vídeo fica um pouco maior dentro dela para cortar a faixa clara das bordas do arquivo */}
+      <div className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}${logo ? ' oculto' : ''}`} style={estilo} aria-hidden="true">
+        <video
+          ref={video} className="ini-heroi-video-el"
+          src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted playsInline preload="auto" tabIndex={-1}
+          onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setProporcao(v.videoWidth / v.videoHeight); }}
+          onPlaying={() => setTocando(true)}
+          onEnded={() => { setFundo(true); setLogo((n) => n + 1); }}
+        />
+      </div>
       <div className={`ini-heroi-veu${fundo ? ' ligado' : ''}`} aria-hidden="true" />
       <div className={`ini-heroi-logo-fundo${logo ? ' ligado' : ''}`} aria-hidden="true">
         {logo > 0 && <LogoAnimado key={logo} tamanho={180} texto className="ini-heroi-logo" />}
