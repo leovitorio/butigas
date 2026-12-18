@@ -863,7 +863,7 @@ async function main() {
     esperar('membro de revenda também entra com código', (await entrar(c5.telefone, c5.codigo)).ok === true);
     // Empresa que já é revenda
     const codP = async (pid) => (await um(su, admin, `select admin_codigo_prospect($1) as r`, [pid])).r;
-    const pedirCod = (tel) => um(su, null, `select pedir_codigo_empresa($1) as r`, [tel], { role: 'anon' });
+    const pedirCod = (tel) => um(su, null, `select pedir_codigo_empresa($1) as r`, [tel], { role: 'service_role' });
     const naFila = async (tel) => (await su.query(`select codigo from otp_pendentes where telefone=$1 and tipo='empresa'`, [tel])).rows;
     const cr = await codP(id);
     esperar('a prospecção envia código para quem já é revenda', cr.telefone === '5531977770001' && (await entrar(cr.telefone, cr.codigo)).ok === true, cr);
@@ -947,7 +947,7 @@ async function main() {
     const idA = (await add('31977770009', 'Telefone do admin')).r.prospect_id;
     await esperarErro('código nunca dá acesso à conta do admin', () => um(su, admin, `select admin_codigo_prospect($1)`, [idA]), 'telefone_de_outra_conta');
     await su.query(`update auth.users set phone=null where id=$1`, [admin]);
-    const pedir = (tel) => um(su, null, `select pedir_codigo_empresa($1) as r`, [tel], { role: 'anon' });
+    const pedir = (tel) => um(su, null, `select pedir_codigo_empresa($1) as r`, [tel], { role: 'service_role' });
     const fila = async (tel) => (await su.query(`select codigo from otp_pendentes where telefone=$1 and tipo='empresa'`, [tel])).rows;
     const r1 = (await pedir('31977770004')).r, r2 = (await pedir('31900009999')).r;
     const fl = await fila('5531977770004');
@@ -1283,7 +1283,7 @@ async function main() {
     await esperarErro('número incompleto é recusado', () => ver('3199'), 'telefone_invalido');
     const naoVe = await como(su, null, `select verificar_revenda('31966660001')::text as r`, [], { role: 'anon' });
     esperar('não mostra telefone, endereço nem dono', !/5531|Rua|dono|lat/i.test(naoVe[0].r), naoVe[0].r);
-    const pedir = async (tel, nome = 'Gás do Zé') => (await como(su, null, `select solicitar_cadastro_revenda($1,$2,'Itabira') as r`, [nome, tel], { role: 'anon' }))[0].r;
+    const pedir = async (tel, nome = 'Gás do Zé') => (await como(su, null, `select solicitar_cadastro_revenda($1,$2,'Itabira') as r`, [nome, tel], { role: 'service_role' }))[0].r;
     const n0 = (await q1(`select count(*)::int n from notificacoes where tipo='cadastro_revenda'`)).n;
     esperar('visitante pede cadastro e o admin é avisado', (await pedir('31955550001')).ok && (await q1(`select count(*)::int n from notificacoes n join admins a on a.user_id = n.user_id where tipo='cadastro_revenda' and corpo like '%Gás do Zé%Itabira%(31) 955550001%'`)).n >= 1);
     await pedir('31955550001');
@@ -1300,9 +1300,11 @@ async function main() {
   {
     console.log('\n18g. O dono cadastra o próprio depósito');
     const cad = async (tel, nome = 'Gás do Dono') => (await como(su, null,
-      `select cadastrar_deposito($1,$2,'Rua D, 5 - Centro','Itabira','Itabira',-19.62,-43.22) as r`, [nome, tel], { role: 'anon' }))[0].r;
+      `select cadastrar_deposito($1,$2,'Rua D, 5 - Centro','Itabira','Itabira',-19.62,-43.22) as r`, [nome, tel], { role: 'service_role' }))[0].r;
     const r1 = await cad('(31) 97777-0001');
     const rv = await q1(`select r.*, m.user_id, m.papel from revendas r join revenda_membros m on m.revenda_id = r.id where m.telefone = '5531977770001'`);
+    await esperarErro('visitante não chama o cadastro direto (só pela função protegida contra robôs)', () => como(su, null, `select cadastrar_deposito('X','31977770009','Rua','Itabira','Itabira',-19.62,-43.22)`, [], { role: 'anon' }), 'permission denied');
+    await esperarErro('nem o pedido de código', () => como(su, null, `select pedir_codigo_empresa('31977770009')`, [], { role: 'anon' }), 'permission denied');
     esperar('cadastro sem login cria o depósito aguardando validação, sem pedidos', r1.ok && !r1.ja_cadastrada && rv.aguardando_validacao && !rv.ativa && rv.papel === 'dono', rv);
     const otp = await q1(`select codigo from otp_pendentes where telefone = '5531977770001' and tipo = 'empresa' order by criado_em desc limit 1`);
     esperar('o código de acesso vai para a lista de códigos a enviar', /^[0-9]{6}$/.test(otp?.codigo || ''), otp);
@@ -1312,8 +1314,8 @@ async function main() {
     esperar('enquanto não valida, o dono não usa o painel', (await um(su, rv.user_id, 'select meu_perfil_empresa() as r')).r === null);
     const r2 = await cad('31977770001', 'Gás do Dono Certo');
     esperar('cadastrar de novo antes de validar só corrige os dados', !r2.ja_cadastrada && (await q1(`select count(*)::int n, max(nome) nome from revendas where telefone_principal = '5531977770001'`)).nome === 'Gás do Dono Certo');
-    await esperarErro('sem posição no mapa não cadastra', () => como(su, null, `select cadastrar_deposito('X','31977770002','Rua','Itabira','Itabira',null,null)`, [], { role: 'anon' }), 'localizacao_obrigatoria');
-    await esperarErro('cidade fora da região não cadastra', () => como(su, null, `select cadastrar_deposito('X','31977770002','Rua','Recife','PE',-8.0,-34.9)`, [], { role: 'anon' }), 'dados_invalidos');
+    await esperarErro('sem posição no mapa não cadastra', () => como(su, null, `select cadastrar_deposito('X','31977770002','Rua','Itabira','Itabira',null,null)`, [], { role: 'service_role' }), 'localizacao_obrigatoria');
+    await esperarErro('cidade fora da região não cadastra', () => como(su, null, `select cadastrar_deposito('X','31977770002','Rua','Recife','PE',-8.0,-34.9)`, [], { role: 'service_role' }), 'dados_invalidos');
     esperar('número de depósito já ativo só é mandado entrar', (await cad('5531900000001')).ja_cadastrada === true);
     await su.query(`select pedir_codigo_empresa('31977770001')`);
     const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531977770001'`)).codigo;
@@ -1506,7 +1508,7 @@ async function main() {
     const ver = (await como(su, null, `select verificar_revenda('31988881001') as r`, [], { role: 'anon' }))[0].r;
     esperar('o Jãozin diz que está pré-cadastrado, aguardando ativação', ver.encontrada && ver.aguardando === true && ver.ativa === false, ver);
     await su.query(`update revendas set criado_em = now() - interval '10 days' where id = $1`, [rv.id]);
-    await como(su, null, `select cadastrar_deposito('Outro','31988881003','Rua','Itabira','Itabira',-19.62,-43.22)`, [], { role: 'anon' });
+    await como(su, null, `select cadastrar_deposito('Outro','31988881003','Rua','Itabira','Itabira',-19.62,-43.22)`, [], { role: 'service_role' });
     esperar('a limpeza de 7 dias não apaga o pré-cadastro da lista', Boolean(await q1(`select 1 x from revendas where id = $1`, [rv.id])));
     await su.query(`select pedir_codigo_empresa('31988881001')`);
     const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531988881001'`)).codigo;

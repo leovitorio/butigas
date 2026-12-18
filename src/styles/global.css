@@ -651,3 +651,6 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 
 /* Rolagem infinita */
 .fim-da-lista { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem 0; color: var(--texto-suave); font-size: 0.9rem; }
+
+/* Verificação anti-robô: só fica visível quando o Cloudflare pede para marcar */
+.captcha-caixa { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 5000; }

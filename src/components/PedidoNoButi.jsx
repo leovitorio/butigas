@@ -7,6 +7,7 @@ import { Carregando } from './Estados.jsx';
 import FazerPedido from '../pages/cliente/FazerPedido.jsx';
 import PedidoEmAndamento from '../pages/cliente/PedidoEmAndamento.jsx';
 import '../pages/cliente/cliente.css';
+import { tokenCaptcha } from '../lib/turnstile.js';
 
 /**
  * O atendimento do cliente inteiro dentro do Jãozin: as mesmas telas de /pedir, do botijão à entrega
@@ -25,7 +26,7 @@ export default function PedidoNoButi({ soAcompanhar, onFala, onRolar }) {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) {
         if (soAcompanhar) { setEstado({ semPedido: true }); return; } // nunca pediu aqui: não cria conta à toa
-        const { error } = await sb.auth.signInAnonymously();
+        const { error } = await sb.auth.signInAnonymously({ options: { captchaToken: await tokenCaptcha() } });
         if (error) throw error;
       }
       const cod = codigo || (await rpc(sb, 'pedir_pelo_site')).codigo;

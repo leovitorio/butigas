@@ -11,6 +11,7 @@ import { idDoAparelho } from '../../lib/aparelho.js';
 import FazerPedido from './FazerPedido.jsx';
 import PedidoEmAndamento from './PedidoEmAndamento.jsx';
 import './cliente.css';
+import { tokenCaptcha } from '../../lib/turnstile.js';
 
 // /t/:codigo — pedido em etapas e ofertas, sem login visível. O primeiro pedido também ativa o ímã.
 export default function TagPage() {
@@ -26,7 +27,7 @@ export default function TagPage() {
       idDoAparelho();
       const { data: { session } } = await sb.auth.getSession();
       if (!session) {
-        const { error } = await sb.auth.signInAnonymously();
+        const { error } = await sb.auth.signInAnonymously({ options: { captchaToken: await tokenCaptcha() } });
         if (error) throw error;
       }
       const e = await rpc(sb, 'estado_tag', { p_codigo: codigo });

@@ -6,7 +6,7 @@ import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { Aviso } from '../../components/Estados.jsx';
 import { CampoTelefone } from '../../components/Campos.jsx';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
-import { supabase, rpc } from '../../lib/supabase.js';
+import { supabase, rpcProtegido } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { telefoneBonito, telefoneE164 } from '../../lib/formatar.js';
 import { acharNoMapa, minhaLocalizacao } from '../../lib/geo.js';
@@ -45,7 +45,7 @@ export default function Cadastro() {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
       const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
-      const r = await rpc(sb, 'cadastrar_deposito', {
+      const r = await rpcProtegido(sb, 'cadastrar_deposito', {
         p_nome: nome.trim(), p_telefone: e164, p_endereco: [rua, bairro].filter(Boolean).join(' - '),
         p_municipio: cidade.municipio, p_regiao: cidade.regiao, p_lat: pos.lat, p_lng: pos.lng,
       });

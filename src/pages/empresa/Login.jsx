@@ -4,10 +4,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Marca from '../../components/Marca.jsx';
 import { Aviso, Erro } from '../../components/Estados.jsx';
 import { CampoCodigo, CampoTelefone } from '../../components/Campos.jsx';
-import { supabase, rpc } from '../../lib/supabase.js';
+import { supabase, rpc, rpcProtegido } from '../../lib/supabase.js';
 import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
+import { tokenCaptcha } from '../../lib/turnstile.js';
 
 // A revenda entra com o número e o código que a equipe envia pelo WhatsApp.
 // "Receber código" serve para confirmar a empresa no primeiro acesso ou pedir um novo.
@@ -39,7 +40,7 @@ export default function EmpresaLogin() {
     if (!e164) { setErro('Informe o WhatsApp com DDD para receber o código.'); return; }
     setOcupado('pedir');
     try {
-      await rpc(sb, 'pedir_codigo_empresa', { p_telefone: e164 });
+      await rpcProtegido(sb, 'pedir_codigo_empresa', { p_telefone: e164 });
       setCod('');
       setAviso('Pedido recebido! Se este número estiver cadastrado, a equipe do Butigás envia um código novo no seu WhatsApp, e o anterior deixa de valer. Quando chegar, digite acima e toque em Entrar.');
     } catch (err) { setErro(err); } finally { setOcupado(null); }
@@ -54,7 +55,7 @@ export default function EmpresaLogin() {
     try {
       const r = await rpc(sb, 'entrar_com_codigo', { p_telefone: e164, p_codigo: cod });
       if (!r.ok) throw new Error(r.erro === 'codigo_incorreto' ? 'acesso_incorreto' : r.erro);
-      const { error } = await sb.auth.signInWithPassword({ email: r.email, password: r.senha });
+      const { error } = await sb.auth.signInWithPassword({ email: r.email, password: r.senha, options: { captchaToken: await tokenCaptcha() } });
       if (error) throw error;
       const perfil = await rpc(sb, 'meu_perfil_empresa');
       if (!perfil) {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Marca from '../../components/Marca.jsx';
 import { Erro } from '../../components/Estados.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
+import { tokenCaptcha } from '../../lib/turnstile.js';
 
 export default function AdminLogin() {
   const sb = supabase('admin');
@@ -17,7 +18,7 @@ export default function AdminLogin() {
     if (!email.trim() || !senha) { setErro('Preencha o e-mail e a senha.'); return; }
     setErro(null); setOcupado(true);
     try {
-      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password: senha });
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password: senha, options: { captchaToken: await tokenCaptcha() } });
       if (error) throw error;
       if (!(await rpc(sb, 'sou_admin'))) {
         await sb.auth.signOut();

@@ -37,3 +37,14 @@ export async function rpc(cliente, nome, args = {}) {
   if (error) throw new ErroApp(error.message || 'erro', error);
   return data;
 }
+
+// Ações de visitante protegidas contra robôs (cadastro de depósito, pedido de código):
+// passam pela função "protegido", que confere a verificação anti-robô antes de chamar o banco
+export async function rpcProtegido(cliente, acao, params = {}) {
+  const { tokenCaptcha } = await import('./turnstile.js');
+  const token = await tokenCaptcha();
+  const { data, error } = await cliente.functions.invoke('protegido', { body: { acao, params, token } });
+  if (error) throw new ErroApp('erro_conexao', error);
+  if (!data?.ok) throw new ErroApp(data?.erro || 'erro');
+  return data.dados;
+}
