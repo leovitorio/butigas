@@ -9,6 +9,7 @@ import { useRolagemInfinita } from '../../lib/hooks.js';
 import FimDaLista from '../../components/FimDaLista.jsx';
 import { dataCurta, moeda, telefoneBonito } from '../../lib/formatar.js';
 import { minhaLocalizacao } from '../../lib/geo.js';
+import { MAPS_PARADAS, montarRota, ponto } from '../../lib/rota.js';
 import { abrirWhatsAppCom, mensagemCodigo, mensagemConvite } from './mensagens.js';
 import IconeWhatsApp from '../../components/IconeWhatsApp.jsx';
 import NovaRevenda from './NovaRevenda.jsx';
@@ -24,28 +25,6 @@ const FILTROS = [
   ['inativos', 'Inativos', (r) => !r.ativa && !r.aguardando_validacao],
   ['bloqueados', 'Bloqueados', (r) => r.bloqueada_financeiro],
 ];
-// Distância em linha reta (km)
-const km = (a, b) => {
-  const rad = Math.PI / 180, d1 = (b.lat - a.lat) * rad, d2 = (b.lng - a.lng) * rad;
-  const x = Math.sin(d1 / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(d2 / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(x));
-};
-// Rota de visitas: de onde estou, sempre para o depósito mais perto do anterior
-function montarRota(origem, itens) {
-  const resto = itens.filter((r) => r.lat != null && r.lng != null);
-  const ordem = [];
-  let atual = origem;
-  while (resto.length) {
-    let i = 0, menor = Infinity;
-    resto.forEach((r, n) => { const d = km(atual, r); if (d < menor) { menor = d; i = n; } });
-    const [prox] = resto.splice(i, 1);
-    ordem.push({ id: prox.id, km: menor });
-    atual = { lat: prox.lat, lng: prox.lng };
-  }
-  return ordem;
-}
-const ponto = (x) => `${x.lat},${x.lng}`;
-const MAPS_PARADAS = 10; // o Google Maps aceita até 9 paradas no caminho + o destino
 // Busca sem acento e sem diferença de maiúsculas; telefone pelos números
 const simplificar = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 

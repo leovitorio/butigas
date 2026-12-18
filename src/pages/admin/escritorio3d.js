@@ -129,6 +129,117 @@ function decoracao(cena) {
   mesinha.position.set(4, 0, -5.8); cena.add(mesinha);
 }
 
+// Texto quebrado em linhas num canvas (até 'max' linhas, com reticências)
+function escrever(g, texto, x, y, largura, altLinha, max) {
+  const palavras = String(texto || '').split(/\s+/);
+  let linha = '', n = 0;
+  for (let i = 0; i < palavras.length; i++) {
+    const teste = linha ? `${linha} ${palavras[i]}` : palavras[i];
+    if (g.measureText(teste).width > largura && linha) {
+      if (n === max - 1) { g.fillText(`${linha}…`, x, y + n * altLinha); return; }
+      g.fillText(linha, x, y + n * altLinha); n++; linha = palavras[i];
+    } else linha = teste;
+  }
+  if (linha) g.fillText(linha, x, y + n * altLinha);
+}
+
+// Quadro branco das oportunidades: os agentes andam até ele e "colam" o que encontraram
+const QUADRO_POS = new THREE.Vector3(-2.1, 0, -1.1);
+function quadroOportunidades(cena) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 600;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const g = new THREE.Group();
+  const branco = mat(BRANCO, { roughness: 0.35 }), metal = mat(CINZA, { metalness: 0.4, roughness: 0.4 });
+  g.add(caixa(2.56, 1.56, 0.06, metal, 0, 1.58, 0));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(2.44, 1.43), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+  face.position.set(0, 1.58, 0.035); g.add(face);
+  for (const s of [-1, 1]) { g.add(cilindro(0.035, 0.035, 0.85, metal, s * 1.05, 0.42, 0, 8)); g.add(caixa(0.5, 0.04, 0.08, metal, s * 1.05, 0.02, 0)); }
+  g.add(caixa(1.2, 0.04, 0.12, branco, 0, 0.8, 0.08)); // apoio das canetas
+  g.add(cilindro(0.02, 0.02, 0.16, mat(AZUL), -0.2, 0.84, 0.1, 8), cilindro(0.02, 0.02, 0.16, mat(0xd64545), 0.05, 0.84, 0.1, 8));
+  for (const o of g.children) o.rotation.z = o.geometry?.type === 'CylinderGeometry' && o.position.y > 0.8 ? Math.PI / 2 : o.rotation.z;
+  g.position.copy(QUADRO_POS); g.scale.setScalar(1.25);
+  g.rotation.y = Math.atan2(CAMERA_PADRAO.x - QUADRO_POS.x, CAMERA_PADRAO.z - QUADRO_POS.z);
+  cena.add(g);
+  const frente = new THREE.Vector3(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y));
+  let itens = [];
+  const cores = ['#fff4c2', '#dcebff', '#e3f6eb', '#ffe3d6'];
+  function desenhar() {
+    const x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1024, 600);
+    x.fillStyle = '#104fa2'; x.fillRect(0, 0, 1024, 92);
+    x.fillStyle = '#ffffff'; x.font = '800 54px system-ui, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    x.fillText('Oportunidades', 34, 48);
+    x.font = '600 30px system-ui, sans-serif'; x.textAlign = 'right'; x.globalAlpha = 0.85;
+    x.fillText(new Date().toLocaleDateString('pt-BR'), 990, 50); x.globalAlpha = 1;
+    if (!itens.length) {
+      x.fillStyle = '#5b6576'; x.textAlign = 'center'; x.font = '600 38px system-ui, sans-serif';
+      x.fillText('Quando um agente achar algo novo,', 512, 300); x.fillText('ele vem colar aqui.', 512, 352); tex.needsUpdate = true; return;
+    }
+    itens.slice(0, 4).forEach((it, i) => {
+      const cx = 30 + (i % 2) * 497, cy = 118 + Math.floor(i / 2) * 236;
+      x.save(); x.translate(cx + 233, cy + 108); x.rotate(((i * 37) % 5 - 2) * 0.006); x.translate(-(cx + 233), -(cy + 108));
+      x.fillStyle = 'rgba(20,32,51,0.12)'; x.fillRect(cx + 6, cy + 8, 466, 216);
+      x.fillStyle = cores[i % cores.length]; x.fillRect(cx, cy, 466, 216);
+      x.fillStyle = '#104fa2'; x.font = '800 28px system-ui, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'top';
+      x.fillText(it.agente.toUpperCase(), cx + 22, cy + 20);
+      x.fillStyle = '#142033'; x.font = '700 33px system-ui, sans-serif';
+      escrever(x, it.titulo, cx + 22, cy + 64, 422, 40, 4);
+      x.restore();
+    });
+    tex.needsUpdate = true;
+  }
+  desenhar();
+  g.traverse((o) => { o.userData.quadro = 'oportunidades'; });
+  return {
+    grupo: g, frente: QUADRO_POS.clone().add(frente.clone().multiplyScalar(1.0)), centro: QUADRO_POS.clone(),
+    definir(lista) { itens = lista.slice(0, 4); desenhar(); },
+    colar(item) { itens = [item, ...itens.filter((x) => x.titulo !== item.titulo)].slice(0, 4); desenhar(); },
+  };
+}
+
+// TV na parede com os números da gestão à vista
+function telaGestao(cena) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 576;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const g = new THREE.Group();
+  g.add(caixa(3.3, 1.9, 0.08, mat(0x1d2433, { roughness: 0.3 }), 0, 0, 0));
+  const tela = new THREE.Mesh(new THREE.PlaneGeometry(3.14, 1.76), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.55, roughness: 0.4 }));
+  tela.position.z = 0.045; g.add(tela);
+  g.position.set(7.4, 2.55, -7.64); cena.add(g);
+  function desenhar(d) {
+    const x = c.getContext('2d');
+    x.fillStyle = '#0b2f63'; x.fillRect(0, 0, 1024, 576);
+    x.fillStyle = '#ffffff'; x.textBaseline = 'top'; x.textAlign = 'left'; x.font = '800 44px system-ui, sans-serif';
+    x.fillText('Gestão à vista', 40, 30);
+    if (!d) { x.font = '600 32px system-ui, sans-serif'; x.globalAlpha = 0.8; x.fillText('Carregando os números…', 40, 120); x.globalAlpha = 1; tex.needsUpdate = true; return; }
+    const ult4 = d.semanas.slice(-4).reduce((s, w) => s + Number(w.comissao), 0);
+    const ped30 = d.dias.reduce((s, w) => s + w.pedidos, 0);
+    const blocos = [
+      ['Comissão 4 sem.', ult4.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })],
+      ['Pedidos 30 dias', String(ped30)],
+      ['Depósitos ativos', `${d.depositos.recebendo} / ${d.depositos.total}`],
+      ['Visitados', `${d.visitas.visitados} / ${d.visitas.visitados + d.visitas.nao_visitados}`],
+    ];
+    blocos.forEach(([r, v], i) => {
+      const bx = 40 + i * 240;
+      x.fillStyle = 'rgba(255,255,255,0.1)'; x.fillRect(bx, 104, 222, 150);
+      x.fillStyle = '#9ec3f5'; x.font = '600 24px system-ui, sans-serif'; x.fillText(r, bx + 16, 120);
+      x.fillStyle = '#ffffff'; x.font = '800 40px system-ui, sans-serif'; escrever(x, v, bx + 16, 168, 200, 44, 2);
+    });
+    // comissão por semana (12 barras)
+    x.fillStyle = '#9ec3f5'; x.font = '600 24px system-ui, sans-serif'; x.fillText('Comissão por semana', 40, 282);
+    const vals = d.semanas.map((w) => Number(w.comissao)), max = Math.max(1, ...vals);
+    vals.forEach((v, i) => {
+      const h = Math.max(v > 0 ? 6 : 2, (v / max) * 220), bw = 66, bx = 40 + i * 79;
+      x.fillStyle = v > 0 ? '#ffffff' : 'rgba(255,255,255,0.25)'; x.fillRect(bx, 548 - h, bw, h);
+    });
+    tex.needsUpdate = true;
+  }
+  desenhar(null);
+  g.traverse((o) => { o.userData.quadro = 'gestao'; });
+  return { desenhar, grupo: g };
+}
+
 // Estação de trabalho: cadeira, mesa, notebook e a pessoa (de frente para a câmera)
 function estacao(a) {
   const g = new THREE.Group();
@@ -161,10 +272,15 @@ function estacao(a) {
 
   // pessoa sentada
   const p = new THREE.Group();
+  const pernas = [];
   for (const s of [-1, 1]) {
-    p.add(caixa(0.17, 0.15, 0.5, calca, s * 0.12, 0.6, 0.18));       // coxa
-    p.add(caixa(0.15, 0.48, 0.15, calca, s * 0.12, 0.33, 0.42));     // canela
-    p.add(caixa(0.16, 0.08, 0.26, escuro, s * 0.12, 0.05, 0.48));    // sapato
+    const quadril = new THREE.Group(); quadril.position.set(s * 0.12, 0.6, -0.05); p.add(quadril);
+    quadril.add(caixa(0.17, 0.4, 0.17, calca, 0, -0.19, 0));          // coxa
+    const joelho = new THREE.Group(); joelho.position.y = -0.38; quadril.add(joelho);
+    joelho.add(caixa(0.15, 0.5, 0.15, calca, 0, -0.25, 0));           // canela
+    joelho.add(caixa(0.16, 0.08, 0.26, escuro, 0, -0.52, 0.06));      // sapato
+    quadril.rotation.x = -Math.PI / 2; joelho.rotation.x = Math.PI / 2; // sentado
+    pernas.push({ quadril, joelho, lado: s });
   }
   const tronco = new THREE.Group(); tronco.position.set(0, 0.62, -0.05); p.add(tronco);
   const corpo = capsula(0.21, 0.36, camisa); corpo.position.y = 0.36; corpo.scale.z = 0.72; tronco.add(corpo);
@@ -213,14 +329,14 @@ function estacao(a) {
   // virados um pouco para a câmera, como numa maquete
   g.rotation.y = Math.atan2(CAMERA_PADRAO.x - a.x, CAMERA_PADRAO.z - a.z) * 0.55;
   g.traverse((o) => { o.userData.agente = a.id; });
-  return { grupo: g, tronco, cabeca, bracos, telaMat, luzTela, anel, fase: Math.random() * 10 };
+  return { grupo: g, pessoa: p, pernas, tronco, cabeca, bracos, telaMat, luzTela, anel, fase: Math.random() * 10 };
 }
 
 /**
  * Monta o escritório dentro de 'caixa'. aoEscolher(id | null) quando tocam num agente.
  * Devolve: atualizar(estados), selecionar(id | null), destruir().
  */
-export function criarEscritorio(caixaEl, { aoEscolher }) {
+export function criarEscritorio(caixaEl, { aoEscolher, aoAbrirQuadro }) {
   const leve = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || matchMedia('(max-width: 640px)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: !leve, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, leve ? 1.25 : 1.75));
@@ -245,8 +361,10 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
   cena.add(sol);
 
   sala(cena); decoracao(cena);
+  const quadro = quadroOportunidades(cena);
+  const tv = telaGestao(cena);
   const est = {};
-  for (const a of AGENTES) { est[a.id] = { ...estacao(a), dados: a, status: 'parado' }; cena.add(est[a.id].grupo); }
+  for (const a of AGENTES) { est[a.id] = { ...estacao(a), dados: a, status: 'parado', fila: [], vistoEm: null, passeio: null }; cena.add(est[a.id].grupo); }
 
   const controles = new OrbitControls(camera, renderer.domElement);
   controles.target.copy(ALVO_PADRAO);
@@ -274,17 +392,21 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
     const r = renderer.domElement.getBoundingClientRect();
     ponteiro.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ponteiro, camera);
-    const hit = ray.intersectObjects(AGENTES.map((a) => est[a.id].grupo), true)[0];
+    const hit = ray.intersectObjects([...AGENTES.map((a) => est[a.id].grupo), quadro.grupo, tv.grupo], true)[0];
+    if (hit?.object.userData.quadro) return { quadro: hit.object.userData.quadro };
     return hit?.object.userData.agente || null;
   };
   const aoDescer = (ev) => { inicio = { x: ev.clientX, y: ev.clientY }; };
   const aoSubir = (ev) => {
     if (!inicio || Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) > 6) { inicio = null; return; }
-    inicio = null; aoEscolher(acharAgente(ev));
+    inicio = null;
+    const alvo = acharAgente(ev);
+    if (alvo?.quadro) aoAbrirQuadro?.(alvo.quadro); else aoEscolher(alvo);
   };
   const aoMover = (ev) => {
     if (ev.pointerType !== 'mouse') return;
-    sobre = acharAgente(ev); renderer.domElement.style.cursor = sobre ? 'pointer' : 'grab';
+    const alvo = acharAgente(ev);
+    sobre = typeof alvo === 'string' ? alvo : null; renderer.domElement.style.cursor = alvo ? 'pointer' : 'grab';
   };
   renderer.domElement.addEventListener('pointerdown', aoDescer);
   renderer.domElement.addEventListener('pointerup', aoSubir);
@@ -306,7 +428,25 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
   controles.addEventListener('start', () => { alvoCam.pos = null; mexeu = true; }); // a pessoa mexeu: para a viagem
 
   const TELAS = { parado: [0x000000, 0], na_fila: [0x2d4b7a, 0.25], trabalhando: [0x4f8ff0, 1.1], pronto: [0x3fbf7f, 0.8], erro: [0xd64545, 0.7] };
+  // Novidade: relatório pronto → o agente leva o relatório até a mesa do Diretor (pilha para você avaliar)
+  // e cola a principal oportunidade no quadro; sugestão executada → cola no quadro. Depois volta e senta.
+  let comecou = false, relatoriosPendentes = 0;
+  function novidades(estados) {
+    const lista = [];
+    for (const a of AGENTES) {
+      const n = estados?.[a.id]?.novidade;
+      if (!n?.em) continue;
+      if (n.titulo) lista.push({ agente: a.nome, titulo: n.titulo, em: n.em });
+      const e = est[a.id];
+      if (comecou && (!e.vistoEm || n.em > e.vistoEm)) e.fila.push({ agente: a.nome, titulo: n.titulo, relatorio: n.tipo !== 'execucao' && a.id !== 'diretor' });
+      e.vistoEm = n.em > (e.vistoEm || '') ? n.em : e.vistoEm;
+    }
+    if (!comecou) { quadro.definir(lista.sort((x, y) => (x.em < y.em ? 1 : -1))); comecou = true; }
+    // Relatórios com sugestões esperando sua decisão = papéis na mesa do Diretor
+    relatoriosPendentes = AGENTES.filter((a) => a.id !== 'diretor' && (estados?.[a.id]?.sugestoes || []).some((x) => x.status === 'pendente')).length;
+  }
   function atualizar(estados) {
+    if (estados) novidades(estados);
     for (const a of AGENTES) {
       const s = estados?.[a.id] || {}; const status = s.status || 'parado';
       est[a.id].status = status;
@@ -330,6 +470,125 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
   const obs = new ResizeObserver(redimensionar); obs.observe(caixaEl); redimensionar();
 
   const relogio = new THREE.Clock(); const v = new THREE.Vector3();
+  let ultimoT = null;
+
+  // Pilha de relatórios na mesa do Diretor
+  const pilha = new THREE.Group(); pilha.position.set(0.62, 0.79, 0.86); est.diretor.grupo.add(pilha);
+  const folhaMat = mat(BRANCO, { roughness: 0.6 }), capaMat = mat(AZUL);
+  let naPilha = -1;
+  function mostrarPilha(n) {
+    n = Math.min(10, Math.max(0, n));
+    if (n === naPilha) return; naPilha = n;
+    while (pilha.children.length) { const c = pilha.children.pop(); c.geometry.dispose(); }
+    for (let i = 0; i < n; i++) {
+      const f = caixa(0.3, 0.014, 0.4, i % 2 ? folhaMat : capaMat, Math.sin(i * 2.1) * 0.02, i * 0.018, Math.cos(i * 1.7) * 0.02);
+      f.rotation.y = Math.sin(i * 1.3) * 0.18; f.userData.agente = 'diretor'; pilha.add(f);
+    }
+  }
+  for (const a of AGENTES) {
+    const papel = caixa(0.26, 0.015, 0.34, folhaMat, 0, -0.6, 0.1); papel.visible = false;
+    papel.userData.agente = a.id; est[a.id].bracos[1].add(papel); est[a.id].papel = papel;
+  }
+
+  // Caminho (em coordenadas do mundo) de um ponto a outro, dando a volta no quadro se precisar atravessá-lo
+  const viradoW = quadro.frente.clone().sub(quadro.centro).setY(0).normalize();
+  const planoW = new THREE.Vector3(viradoW.z, 0, -viradoW.x);
+  function trecho(de, para) {
+    const C = quadro.centro, s0 = de.clone().sub(C).dot(viradoW), s1 = para.clone().sub(C).dot(viradoW);
+    const pts = [];
+    if ((s0 < 0.25) !== (s1 < 0.25)) {
+      const t = Math.min(1, Math.max(0, (s0 - 0.25) / ((s0 - s1) || 1e-6)));
+      const off = de.clone().lerp(para, t).sub(C).dot(planoW);
+      if (Math.abs(off) < 2.3) pts.push(C.clone().add(planoW.clone().multiplyScalar(off >= 0 ? 2.3 : -2.3)).add(viradoW.clone().multiplyScalar(0.35)));
+    }
+    pts.push(para.clone());
+    return pts;
+  }
+  function iniciarPasseio(e, item) {
+    e.grupo.position.y = 0; e.grupo.updateMatrixWorld(true); est.diretor.grupo.updateMatrixWorld(true);
+    const local = (w) => e.grupo.worldToLocal(w.clone());
+    const paradas = [];
+    if (item.relatorio) {
+      const d = est.diretor.grupo;
+      paradas.push({ pos: d.localToWorld(new THREE.Vector3(0.3, 0, 1.85)), olhar: d.localToWorld(new THREE.Vector3(0.62, 0, 0.86)), acao: 'entregar' });
+    }
+    if (item.titulo) paradas.push({ pos: quadro.frente.clone(), olhar: quadro.centro.clone(), acao: 'colar' });
+    if (!paradas.length) return null;
+    const lado = local(paradas[0].pos).x >= 0 ? 1 : -1;
+    const saidaL = new THREE.Vector3(lado * 1.3, 0, -0.15), saidaW = e.grupo.localToWorld(saidaL.clone());
+    const etapas = [{ tipo: 'levantar' }];
+    let pts = [new THREE.Vector3(0, 0, 0), saidaL], atual = saidaW;
+    for (const pa of paradas) {
+      pts.push(...trecho(atual, pa.pos).map(local));
+      etapas.push({ tipo: 'andar', pts });
+      const q = local(pa.pos), o = local(pa.olhar);
+      etapas.push({ tipo: pa.acao, olhar: Math.atan2(o.x - q.x, o.z - q.z) });
+      pts = [q]; atual = pa.pos;
+    }
+    pts.push(...trecho(atual, saidaW).map(local), new THREE.Vector3(0, 0, 0));
+    etapas.push({ tipo: 'andar', pts }, { tipo: 'sentar' });
+    return { item, etapas, i: 0, tempo: 0, trecho: 0, entregou: !item.relatorio };
+  }
+  const SUAVE = (k) => k * k * (3 - 2 * k);
+  function pose(e, k, andando, f) { // k: 0 sentado → 1 em pé
+    e.pessoa.position.y = 0.34 * k;
+    for (const pe of e.pernas) {
+      const passo = andando ? Math.sin(f * 9) * 0.55 * pe.lado : 0;
+      pe.quadril.rotation.x = -Math.PI / 2 * (1 - k) + passo * k;
+      pe.joelho.rotation.x = Math.PI / 2 * (1 - k) + (andando ? Math.max(0, Math.sin(f * 9 + pe.lado * 1.6)) * 0.6 * k : 0);
+    }
+    e.bracos.forEach((b, i) => {
+      b.rotation.x = -0.95 * (1 - k) + (andando ? Math.sin(f * 9) * 0.45 * (i ? 1 : -1) : -0.05) * k;
+      b.rotation.z = (i ? 1 : -1) * (0.12 * (1 - k) + 0.07 * k);
+    });
+    e.tronco.rotation.x = -0.04 * (1 - k); e.cabeca.rotation.set(0, 0, 0);
+  }
+  function andar(e, pontos, dt) {
+    const p = e.pessoa.position, alvo = pontos[e.passeio.trecho + 1];
+    if (!alvo) return true;
+    const dx = alvo.x - p.x, dz = alvo.z - p.z, dist = Math.hypot(dx, dz), passo = 1.7 * dt;
+    if (dist > 0.001) {
+      let dif = Math.atan2(dx, dz) - e.pessoa.rotation.y; dif = Math.atan2(Math.sin(dif), Math.cos(dif));
+      e.pessoa.rotation.y += dif * Math.min(1, dt * 10);
+    }
+    if (dist <= passo) { p.x = alvo.x; p.z = alvo.z; e.passeio.trecho += 1; return e.passeio.trecho >= pontos.length - 1; }
+    p.x += (dx / dist) * passo; p.z += (dz / dist) * passo;
+    return false;
+  }
+  const virar = (e, ang, dt, vel = 8) => { let d = ang - e.pessoa.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.pessoa.rotation.y += d * Math.min(1, dt * vel); };
+  function passear(e, dt, t) {
+    const ps = e.passeio, et = ps.etapas[ps.i];
+    ps.tempo += dt;
+    const seguir = () => { ps.i += 1; ps.tempo = 0; ps.trecho = 0; };
+    const carregando = !ps.entregou;
+    if (et.tipo === 'levantar') {
+      pose(e, SUAVE(Math.min(1, ps.tempo / 0.6)), false, t); e.papel.visible = carregando;
+      if (ps.tempo >= 0.6) seguir(); return;
+    }
+    if (et.tipo === 'andar') {
+      pose(e, 1, true, t);
+      if (carregando) { e.bracos[1].rotation.x = -0.75; e.bracos[1].rotation.z = 0.15; } // leva o relatório na mão
+      if (andar(e, et.pts, dt)) seguir(); return;
+    }
+    if (et.tipo === 'entregar') {
+      pose(e, 1, false, t); virar(e, et.olhar, dt);
+      const k = Math.min(1, ps.tempo / 0.7);
+      e.bracos[1].rotation.x = -0.75 - 0.6 * k; e.tronco.rotation.x = 0.25 * k; e.cabeca.rotation.x = 0.3 * k;
+      if (!ps.entregou && ps.tempo > 0.8) { ps.entregou = true; e.papel.visible = false; }
+      if (ps.tempo > 1.5) seguir(); return;
+    }
+    if (et.tipo === 'colar') {
+      pose(e, 1, false, t); virar(e, et.olhar, dt);
+      const b = e.bracos[1]; b.rotation.x = -2.5 + Math.sin(t * 7) * 0.18; b.rotation.z = 0.25 + Math.sin(t * 5) * 0.12; // escrevendo
+      e.cabeca.rotation.x = -0.15;
+      if (!et.feito && ps.tempo > 1.2) { quadro.colar({ agente: ps.item.agente, titulo: ps.item.titulo }); et.feito = true; }
+      if (ps.tempo > 2.6) seguir(); return;
+    }
+    // sentar: vira para a mesa e senta
+    virar(e, 0, dt, 10);
+    pose(e, 1 - SUAVE(Math.min(1, ps.tempo / 0.6)), false, t);
+    if (ps.tempo >= 0.6) { e.pessoa.rotation.y = 0; e.pessoa.position.set(0, 0, 0); pose(e, 0, false, t); e.papel.visible = false; e.passeio = null; }
+  }
   let visivel = true;
   const io = new IntersectionObserver(([e]) => { visivel = e.isIntersecting; }); io.observe(caixaEl);
   renderer.setAnimationLoop(() => {
@@ -340,8 +599,13 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
       if (camera.position.distanceTo(alvoCam.pos) < 0.05) alvoCam.pos = null;
     }
     controles.update();
+    const dt = Math.min(0.05, t - (ultimoT ?? t)); ultimoT = t;
+    let aCaminho = 0;
     for (const a of AGENTES) {
       const e = est[a.id], f = t + e.fase;
+      if (!e.passeio && e.fila.length) e.passeio = iniciarPasseio(e, e.fila.shift());
+      if (e.passeio || e.fila.some((x) => x.relatorio)) aCaminho += e.fila.filter((x) => x.relatorio).length + (e.passeio && !e.passeio.entregou ? 1 : 0);
+      if (e.passeio) { passear(e, dt, t); } else {
       const trab = e.status === 'trabalhando';
       e.tronco.scale.y = 1 + Math.sin(f * 2) * 0.012;                                    // respiração
       e.tronco.rotation.x = trab ? 0.1 + Math.sin(f * 1.3) * 0.02 : -0.04;               // inclina para o notebook
@@ -350,16 +614,18 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
       e.bracos.forEach((b, i) => { b.rotation.x = trab ? -1.05 + Math.sin(f * 14 + i * Math.PI) * 0.12 : -0.95; });
       if (e.status === 'pronto') e.grupo.position.y = Math.max(0, Math.sin(f * 3)) * 0.04;  // pulinho de alegria
       else e.grupo.position.y = 0;
+      }
       const alvo = a.id === selecionado ? 0.95 : a.id === sobre ? 0.5 : 0;
       e.anel.material.opacity += (alvo - e.anel.material.opacity) * 0.15;
       // rótulo sobre a cabeça
-      v.set(0, 2.05, 0.1); e.grupo.localToWorld(v); v.project(camera);
+      v.set(0, 2.05, 0.1); e.pessoa.localToWorld(v); v.project(camera);
       const el = rotulos[a.id];
       if (v.z > 1) { el.style.display = 'none'; continue; }
       el.style.display = '';
       el.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * caixaEl.clientWidth}px, ${((1 - v.y) / 2) * caixaEl.clientHeight}px)`;
       el.style.zIndex = String(1000 - Math.round(v.z * 1000));
     }
+    mostrarPilha(relatoriosPendentes - aCaminho);
     renderer.render(cena, camera);
   });
 
@@ -375,5 +641,5 @@ export function criarEscritorio(caixaEl, { aoEscolher }) {
     renderer.dispose(); renderer.domElement.remove(); camada.remove();
   }
 
-  return { atualizar, selecionar, destruir };
+  return { atualizar, selecionar, destruir, quadros: (g) => tv.desenhar(g) };
 }

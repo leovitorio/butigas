@@ -4,6 +4,9 @@
 // 1) lê os números no banco (só dados agregados: nada de nome, endereço ou celular de cliente);
 // 2) roda o agente (~/.claude/agents/butigas-<agente>.md) pelo Claude Code, sem ferramentas;
 // 3) grava o relatório e as sugestões, que esperam o admin aprovar.
+// Sugestão aprovada volta para o mesmo agente em "modo execução": ele entrega o material pronto,
+// deixa tarefas no quadro e (Depósitos) monta a rota do dia. Interromper na tela para o agente na hora.
+// Com a rotina automática ligada, a empresa toda trabalha uma vez por dia a partir da hora configurada.
 // Usa o acesso ao banco do .env.local (nunca vai para o site) e o login do Claude Code deste computador.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +15,7 @@ import { spawn, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
-const VERSAO = '1';
+const VERSAO = '2';
 const MODELO = process.env.ESCRITORIO_MODELO || 'sonnet';
 const LIMITE_MS = 8 * 60 * 1000;
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,6 +69,8 @@ async function semana(atras = 0) {
 
 async function gerais() {
   return {
+    tarefas_abertas: await q(`select agente, titulo, tipo, to_char(prazo, 'DD/MM') prazo, (prazo < public._hoje_sp()) atrasada
+                                from escritorio_tarefas where status = 'aberta' order by prazo nulls last limit 30`),
     hoje: new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
     comissao_percentual: (await q1(`select valor from config where chave = 'comissao_percentual'`))?.valor,
     semana_atual: await semana(0),
@@ -106,11 +111,21 @@ const DADOS = {
                        where r.aguardando_validacao and r.visitado_em is null and r.excluida_em is null and r.lat is not null),
              dem as (select lat, lng from pedidos where criado_em > now() - interval '60 days' and lat is not null),
              ativos as (select lat, lng from revendas where ativa and not teste and excluida_em is null and lat is not null)
-        select a.nome, a.municipio, a.regiao, a.endereco,
+        select a.id, a.nome, a.municipio, a.regiao, a.endereco,
                (select count(*) from dem d where public.distancia_km(a.lat, a.lng, d.lat, d.lng) <= 5)::int pedidos_ate_5km_60d,
                (select count(*) from alvo b where b.id <> a.id and public.distancia_km(a.lat, a.lng, b.lat, b.lng) <= 2)::int vizinhos_nao_visitados_ate_2km,
                round((select min(public.distancia_km(a.lat, a.lng, x.lat, x.lng)) from ativos x)::numeric, 1) km_ate_deposito_ativo
-          from alvo a order by 5 desc, 6 desc limit 40`),
+          from alvo a order by 6 desc, 7 desc limit 40`),
+      ritmo_de_visitas: await q1(`
+        with m as (select coalesce((select valor from config where chave = 'meta_visitas_dia')::int, 20) meta)
+        select m.meta meta_por_dia,
+               count(*) filter (where r.aguardando_validacao and r.visitado_em is null)::int faltam_visitar,
+               ceil(count(*) filter (where r.aguardando_validacao and r.visitado_em is null)::numeric / m.meta)::int dias_uteis_para_cobrir_todos,
+               count(*) filter (where (r.visitado_em at time zone 'America/Sao_Paulo')::date = public._hoje_sp())::int visitados_hoje
+          from revendas r, m where r.excluida_em is null and not r.teste group by m.meta`),
+      rota_de_hoje: await q1(`select criada_por, cardinality(paradas) paradas,
+               (select count(*) from revendas r where r.id = any (rd.paradas) and r.visitado_em is not null)::int ja_visitadas
+          from rotas_dia rd where dia = public._hoje_sp()`) || null,
       // Visitados que ainda não entraram: pedem retorno (ligação ou nova visita)
       visitados_sem_entrar: await q(`
         select nome, municipio, regiao, (current_date - (visitado_em at time zone 'America/Sao_Paulo')::date) dias_desde_a_visita
@@ -188,8 +203,17 @@ const DADOS = {
   },
 };
 
+// O que o admin decidiu sobre as sugestões deste agente nos últimos 45 dias
+async function decisoes(agente) {
+  return q(`select s ->> 'titulo' titulo, s ->> 'status' decisao, s ->> 'execucao' execucao, s ->> 'resultado' resultado,
+                    to_char(r.concluido_em at time zone 'America/Sao_Paulo', 'DD/MM') sugerida_em
+               from agentes_rotinas r, jsonb_array_elements(r.sugestoes) s
+              where r.agente = $1 and r.tipo = 'rotina' and r.concluido_em > now() - interval '45 days' and s ->> 'status' <> 'pendente'
+              order by r.concluido_em desc limit 25`, [agente]);
+}
+
 async function dadosDo(r) {
-  const base = await gerais();
+  const base = { ...(await gerais()), decisoes_do_admin: await decisoes(r.agente) };
   if (r.agente !== 'diretor') return { ...base, ...(await DADOS[r.agente]()) };
   // O Diretor lê os relatórios mais recentes dos outros (os da mesma rotina, quando é a da empresa)
   const rel = await q(`select distinct on (agente) agente, resumo, relatorio, sugestoes, concluido_em
@@ -213,23 +237,40 @@ function acharClaude() {
 const CLAUDE = acharClaude();
 const pastaVazia = fs.mkdtempSync(path.join(os.tmpdir(), 'butigas-escritorio-'));
 
-function rodarAgente(agente, dados) {
-  const pedido = `Rotina de trabalho de ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.
+const hojeBR = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+const pedidoRotina = (dados) => `Rotina de trabalho de ${hojeBR()}.
 Estes são os números atuais do Butigás (JSON, agregados, sem dados pessoais de clientes):
 
 ${JSON.stringify(dados, null, 1)}
 
 Faça a sua análise e responda só com o JSON no formato combinado.`;
+const pedidoExecucao = (sug, origem, dados) => `MODO EXECUÇÃO — ${hojeBR()}.
+O admin APROVOU esta sugestão sua e quer ela executada agora:
+${JSON.stringify({ titulo: sug.titulo, detalhe: sug.detalhe, prioridade: sug.prioridade }, null, 1)}
+
+Resumo do relatório em que você sugeriu: ${origem.resumo || '-'}
+
+Números atuais do Butigás (JSON, agregados, sem dados pessoais de clientes):
+${JSON.stringify(dados, null, 1)}
+
+Entregue o trabalho pronto e responda só com o JSON do modo execução.`;
+
+class Interrompida extends Error {}
+let filhoAtual = null;
+
+function rodarAgente(agente, pedido) {
   return new Promise((ok, falha) => {
     const filho = spawn(CLAUDE, ['-p', '--agent', `butigas-${agente}`, '--tools', '', '--model', MODELO, '--output-format', 'json',
       '--no-session-persistence', '--strict-mcp-config', '--setting-sources', 'user'], { cwd: pastaVazia, windowsHide: true });
+    filhoAtual = filho;
     let saida = '', erros = '';
     const relogio = setTimeout(() => { filho.kill(); falha(new Error('O agente demorou demais (mais de 8 minutos).')); }, LIMITE_MS);
     filho.stdout.on('data', (d) => { saida += d; });
     filho.stderr.on('data', (d) => { erros += d; });
     filho.on('error', (e) => { clearTimeout(relogio); falha(e); });
     filho.on('close', (codigo) => {
-      clearTimeout(relogio);
+      clearTimeout(relogio); filhoAtual = null;
+      if (filho.interrompido) { falha(new Interrompida()); return; }
       if (codigo !== 0 && !saida) { falha(new Error(`O Claude Code parou (código ${codigo}). ${erros.slice(0, 300)}`)); return; }
       try { ok(JSON.parse(saida)); } catch { falha(new Error('Resposta do Claude Code ilegível: ' + saida.slice(0, 300))); }
     });
@@ -249,6 +290,19 @@ function lerRelatorio(texto) {
   return { resumo: String(r.resumo || '').slice(0, 600), relatorio: String(r.relatorio || '').slice(0, 20000), sugestoes };
 }
 
+function lerExecucao(texto) {
+  const i = texto.indexOf('{'), f = texto.lastIndexOf('}');
+  if (i < 0 || f < i) throw new Error('O agente não devolveu a entrega no formato combinado.');
+  const r = JSON.parse(texto.slice(i, f + 1));
+  const tipos = ['visita', 'divulgacao', 'contato', 'app', 'outra'];
+  const tarefas = (Array.isArray(r.tarefas) ? r.tarefas : []).slice(0, 8).map((t) => ({
+    titulo: String(t.titulo || '').slice(0, 160), detalhe: String(t.detalhe || '').slice(0, 1200),
+    tipo: tipos.includes(t.tipo) ? t.tipo : 'outra', prazo_dias: Math.min(60, Math.max(0, Number.parseInt(t.prazo_dias, 10) || 0)),
+  })).filter((t) => t.titulo);
+  const rota = (Array.isArray(r.rota_do_dia) ? r.rota_do_dia : []).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 30);
+  return { feito: String(r.feito || 'Execução concluída.').slice(0, 600), entrega: String(r.entrega || '').slice(0, 20000), tarefas, rota };
+}
+
 // ---------------------------------------------------------------- fila
 async function proxima() {
   return q1(`
@@ -258,31 +312,109 @@ async function proxima() {
         where r.status = 'na_fila'
           and (r.agente <> 'diretor' or r.grupo is null or not exists (
                 select 1 from agentes_rotinas o where o.grupo = r.grupo and o.agente <> 'diretor' and o.status in ('na_fila', 'trabalhando')))
-        order by r.pedido_em, (r.agente = 'diretor')
+        order by (r.tipo = 'execucao') desc, r.pedido_em, (r.agente = 'diretor')
         limit 1 for update skip locked)
     returning *`);
 }
 
+// Enquanto o agente trabalha, confere se o admin interrompeu (a linha sai de 'trabalhando')
+function vigiar(id) {
+  return setInterval(async () => {
+    try {
+      const x = await q1('select status from agentes_rotinas where id = $1', [id]);
+      if ((!x || x.status !== 'trabalhando') && filhoAtual) { filhoAtual.interrompido = true; filhoAtual.kill(); }
+    } catch { /* tenta de novo */ }
+  }, 3000);
+}
+
+async function executar(r) {
+  const nome = NOMES[r.agente];
+  console.log(`▶ ${nome}: executando "${r.titulo}"`);
+  const etapas = ['Lendo a sugestão aprovada…', 'Preparando o material…', 'Revisando a entrega…', 'Organizando as tarefas…'];
+  let n = 0;
+  const etapa = (t) => db.query(`update agentes_rotinas set etapa = $2 where id = $1 and status = 'trabalhando'`, [r.id, t]).catch(() => {});
+  await etapa(etapas[0]);
+  await db.query(`select public._marcar_execucao($1, $2, 'executando')`, [r.origem_rotina, r.sugestao_id]);
+  const giro = setInterval(() => { n = (n + 1) % etapas.length; etapa(etapas[n]); }, 25000);
+  const vigia = vigiar(r.id);
+  try {
+    const origem = await q1('select * from agentes_rotinas where id = $1', [r.origem_rotina]);
+    const sug = (origem?.sugestoes || []).find((s) => s.id === r.sugestao_id);
+    if (!sug) throw new Error('A sugestão aprovada não existe mais.');
+    const res = await rodarAgente(r.agente, pedidoExecucao(sug, origem, await dadosDo(r)));
+    if (res.is_error) throw new Error(String(res.result || 'erro no Claude Code').slice(0, 300));
+    const ex = lerExecucao(String(res.result || ''));
+    await db.query('begin');
+    try {
+      const agora = await q1(`select status from agentes_rotinas where id = $1 for update`, [r.id]);
+      if (agora?.status !== 'trabalhando') throw new Interrompida();
+      for (const t of ex.tarefas) {
+        await db.query(`insert into escritorio_tarefas (agente, rotina_id, titulo, detalhe, tipo, prazo)
+                         values ($1, $2, $3, $4, $5, public._hoje_sp() + $6::int)`, [r.agente, r.id, t.titulo, t.detalhe, t.tipo, t.prazo_dias]);
+      }
+      let rota = 0;
+      if (r.agente === 'depositos' && ex.rota.length) {
+        // Não passa por cima de uma rota que o admin montou hoje
+        const v = await q1(`insert into rotas_dia (dia, criada_por, paradas)
+            select public._hoje_sp(), 'agente', coalesce(array_agg(x.id order by x.ord), '{}')
+              from (select distinct on (p.id) p.id, p.ord from unnest($1::uuid[]) with ordinality p(id, ord)
+                     join revendas rv on rv.id = p.id and rv.excluida_em is null order by p.id, p.ord) x
+            having count(x.id) > 0
+            on conflict (dia) do update set paradas = excluded.paradas, criada_em = now(), criada_por = 'agente', origem_lat = null, origem_lng = null
+             where rotas_dia.criada_por = 'agente'
+            returning cardinality(paradas) n`, [ex.rota]);
+        rota = v?.n || 0;
+      }
+      const feito = ex.feito + (ex.tarefas.length ? ` ${ex.tarefas.length} tarefa(s) no quadro.` : '') + (rota ? ` Rota de hoje com ${rota} paradas.` : '');
+      await db.query(`update agentes_rotinas set status = 'pronto', concluido_em = now(), etapa = null, resumo = $2, relatorio = $3, erro = null where id = $1`,
+        [r.id, feito, ex.entrega]);
+      await db.query(`select public._marcar_execucao($1, $2, 'feita', $3)`, [r.origem_rotina, r.sugestao_id, feito]);
+      await db.query('commit');
+      console.log(`✔ ${nome}: executou "${r.titulo}"`);
+    } catch (e) { await db.query('rollback'); throw e; }
+  } catch (e) {
+    if (e instanceof Interrompida) { console.log(`■ ${nome}: execução interrompida`); return; }
+    await db.query(`update agentes_rotinas set status = 'erro', concluido_em = now(), etapa = null, erro = $2 where id = $1 and status = 'trabalhando'`, [r.id, String(e.message).slice(0, 500)]);
+    await db.query(`select public._marcar_execucao($1, $2, 'erro', $3)`, [r.origem_rotina, r.sugestao_id, String(e.message).slice(0, 300)]).catch(() => {});
+    console.log(`✘ ${nome}: ${e.message}`);
+  } finally { clearInterval(giro); clearInterval(vigia); }
+}
+
 async function trabalhar(r) {
+  if (r.tipo === 'execucao') return executar(r);
   const nome = NOMES[r.agente];
   console.log(`▶ ${nome}: começou`);
   const etapas = ETAPAS[r.agente];
   let n = 0;
-  const etapa = (t) => db.query('update agentes_rotinas set etapa = $2 where id = $1', [r.id, t]).catch(() => {});
+  const etapa = (t) => db.query(`update agentes_rotinas set etapa = $2 where id = $1 and status = 'trabalhando'`, [r.id, t]).catch(() => {});
   await etapa(etapas[0]);
   const giro = setInterval(() => { n = (n + 1) % etapas.length; etapa(etapas[n]); }, 25000);
+  const vigia = vigiar(r.id);
   try {
     const dados = await dadosDo(r);
-    const res = await rodarAgente(r.agente, dados);
+    const res = await rodarAgente(r.agente, pedidoRotina(dados));
     if (res.is_error) throw new Error(String(res.result || 'erro no Claude Code').slice(0, 300));
     const rel = lerRelatorio(String(res.result || ''));
-    await db.query(`update agentes_rotinas set status = 'pronto', concluido_em = now(), etapa = null, resumo = $2, relatorio = $3, sugestoes = $4, erro = null where id = $1`,
-      [r.id, rel.resumo, rel.relatorio, JSON.stringify(rel.sugestoes)]);
+    const gravou = await db.query(`update agentes_rotinas set status = 'pronto', concluido_em = now(), etapa = null, resumo = $2, relatorio = $3, sugestoes = $4, erro = null
+                                     where id = $1 and status = 'trabalhando'`, [r.id, rel.resumo, rel.relatorio, JSON.stringify(rel.sugestoes)]);
+    if (!gravou.rowCount) throw new Interrompida();
     console.log(`✔ ${nome}: relatório pronto (${rel.sugestoes.length} sugestões)`);
   } catch (e) {
-    await db.query(`update agentes_rotinas set status = 'erro', concluido_em = now(), etapa = null, erro = $2 where id = $1`, [r.id, String(e.message).slice(0, 500)]);
+    if (e instanceof Interrompida) { console.log(`■ ${nome}: rotina interrompida`); return; }
+    await db.query(`update agentes_rotinas set status = 'erro', concluido_em = now(), etapa = null, erro = $2 where id = $1 and status = 'trabalhando'`, [r.id, String(e.message).slice(0, 500)]);
     console.log(`✘ ${nome}: ${e.message}`);
-  } finally { clearInterval(giro); }
+  } finally { clearInterval(giro); clearInterval(vigia); }
+}
+
+// Rotina automática: uma vez por dia, a partir da hora configurada, a empresa toda trabalha
+async function rotinaDoDia() {
+  const r = await q1(`
+    select public._enfileirar_rotina('empresa', null, true) n
+     where (select valor from config where chave = 'escritorio_auto') = 'sim'
+       and extract(hour from now() at time zone 'America/Sao_Paulo') >= coalesce((select valor from config where chave = 'escritorio_auto_hora')::int, 7)
+       and not exists (select 1 from agentes_rotinas where tipo = 'rotina' and grupo is not null
+                        and (pedido_em at time zone 'America/Sao_Paulo')::date = public._hoje_sp())`);
+  if (r?.n) console.log(`⏰ Rotina automática do dia: ${r.n} agentes na fila`);
 }
 
 async function sinalDeVida() {
@@ -297,18 +429,30 @@ async function main() {
   if (i > 0) { console.log(JSON.stringify(await dadosDo({ agente: process.argv[i + 1], grupo: null }), null, 1)); await db.end(); return; }
   // Rotina que ficou pela metade (o computador desligou no meio): volta para a fila
   await db.query(`update agentes_rotinas set status = 'na_fila', iniciado_em = null, etapa = null where status = 'trabalhando'`);
+  // Sugestões aprovadas que ainda não foram executadas (aprovadas antes desta versão): entram na fila de execução
+  const velhas = await q(`
+    insert into agentes_rotinas (agente, tipo, origem_rotina, sugestao_id, titulo)
+    select r.agente, 'execucao', r.id, s ->> 'id', left(s ->> 'titulo', 160)
+      from agentes_rotinas r, jsonb_array_elements(r.sugestoes) s
+     where r.tipo = 'rotina' and s ->> 'status' = 'aprovada' and s ->> 'execucao' is null and r.concluido_em > now() - interval '14 days'
+       and not exists (select 1 from agentes_rotinas x where x.tipo = 'execucao' and x.origem_rotina = r.id and x.sugestao_id = s ->> 'id')
+    returning origem_rotina, sugestao_id`);
+  for (const x of velhas) await db.query(`select public._marcar_execucao($1, $2, 'na_fila')`, [x.origem_rotina, x.sugestao_id]);
+  if (velhas.length) console.log(`${velhas.length} sugestão(ões) aprovada(s) entraram na fila de execução`);
   await sinalDeVida();
   console.log(`Escritório do Butigás aberto. Claude Code: ${CLAUDE}\nModelo: ${MODELO}. Esperando rotinas da tela Empresa (Ctrl+C para fechar).`);
   const vida = setInterval(() => sinalDeVida().catch((e) => console.log('sinal de vida falhou:', e.message)), 15000);
   let aberto = true;
   const fechar = async () => {
-    if (!aberto) return; aberto = false; clearInterval(vida);
+    if (!aberto) return; aberto = false; clearInterval(vida); filhoAtual?.kill();
     await db.query('update escritorio_status set visto_em = null where id = 1').catch(() => {});
     await db.end().catch(() => {}); console.log('Escritório fechado.'); process.exit(0);
   };
   process.on('SIGINT', fechar); process.on('SIGTERM', fechar);
+  let conferiuDia = 0;
   while (aberto) {
     try {
+      if (Date.now() - conferiuDia > 60000) { conferiuDia = Date.now(); await rotinaDoDia(); }
       const r = await proxima();
       if (r) { await trabalhar(r); continue; }
     } catch (e) { console.log('erro na fila:', e.message); }

@@ -1811,9 +1811,63 @@ async function main() {
     const sug = (await q1('select sugestoes from agentes_rotinas where id = $1', [fin.id])).sugestoes;
     esperar('aprovar marca só aquela sugestão, na mesma ordem', sug[1].status === 'aprovada' && sug[0].status === 'pendente' && sug[0].id === 's1', sug);
     await esperarErro('sugestão que não existe', () => um(su, admin, `select admin_decidir_sugestao($1, 'zz', false)`, [fin.id]), 'sugestao_inexistente');
-    esperar('o admin vê o histórico do agente', (await um(su, admin, `select admin_rotinas_agente('financeiro') as r`)).r.length === 1);
-    esperar('cancelar a fila tira o que não começou', (await um(su, admin, 'select admin_cancelar_fila() as r')).r.canceladas === 5);
+    esperar('o admin vê o histórico do agente, com a execução', (await um(su, admin, `select admin_rotinas_agente('financeiro') as r`)).r.map((h) => h.tipo).sort().join() === 'execucao,rotina');
+    const ex = await q1(`select * from agentes_rotinas where tipo = 'execucao'`);
+    esperar('aprovar já põe a sugestão na fila de execução do mesmo agente', ex && ex.agente === 'financeiro' && ex.sugestao_id === 's2' && ex.titulo === 'Outra'
+      && (await q1('select sugestoes from agentes_rotinas where id = $1', [fin.id])).sugestoes[1].execucao === 'na_fila', ex);
+    await um(su, admin, `select admin_decidir_sugestao($1, 's2', true)`, [fin.id]);
+    esperar('aprovar de novo não duplica a execução', (await q1(`select count(*)::int n from agentes_rotinas where tipo = 'execucao'`)).n === 1);
+    const e2 = (await um(su, admin, 'select admin_escritorio() as r')).r;
+    esperar('com execução na fila, o agente aparece ocupado mas mantém o relatório', e2.agentes.financeiro.status === 'na_fila' && e2.agentes.financeiro.executando === 'Outra' && e2.agentes.financeiro.resumo === 'Tudo em dia', e2.agentes.financeiro);
+    esperar('cancelar a fila tira o que não começou', (await um(su, admin, 'select admin_cancelar_fila() as r')).r.canceladas === 6);
+    const sug2 = (await q1('select sugestoes from agentes_rotinas where id = $1', [fin.id])).sugestoes;
+    esperar('a execução cancelada fica marcada na sugestão', sug2[1].execucao === 'interrompida', sug2);
+    await um(su, admin, `select admin_decidir_sugestao($1, 's2', true)`, [fin.id]);
+    esperar('aprovar de novo a interrompida tenta outra vez', (await q1(`select count(*)::int n from agentes_rotinas where tipo = 'execucao' and status = 'na_fila'`)).n === 1);
+    await su.query(`update agentes_rotinas set status = 'trabalhando', etapa = 'Executando' where tipo = 'execucao'`);
+    await um(su, admin, `select admin_iniciar_rotina('depositos')`);
+    await su.query(`update agentes_rotinas set status = 'trabalhando' where agente = 'depositos'`);
+    await esperarErro('interromper exige agente válido', () => um(su, admin, `select admin_interromper_rotina('rh')`), 'agente_invalido');
+    await esperarErro('só o admin interrompe', () => um(su, dono1, `select admin_interromper_rotina('empresa')`), 'sem_permissao');
+    esperar('interromper um agente para só ele', (await um(su, admin, `select admin_interromper_rotina('depositos') as r`)).r.interrompidas === 1
+      && (await q1(`select status from agentes_rotinas where agente = 'depositos'`)).status === 'interrompida'
+      && (await q1(`select status from agentes_rotinas where tipo = 'execucao'`)).status === 'trabalhando');
+    esperar('interromper a empresa para a execução e marca a sugestão', (await um(su, admin, `select admin_interromper_rotina('empresa') as r`)).r.interrompidas === 1
+      && (await q1('select sugestoes from agentes_rotinas where id = $1', [fin.id])).sugestoes[1].execucao === 'interrompida');
+    const e3 = (await um(su, admin, 'select admin_escritorio() as r')).r;
+    esperar('rotina interrompida não esconde o relatório anterior', !e3.agentes.depositos && e3.agentes.financeiro.status === 'pronto', e3.agentes);
+    await um(su, admin, `select admin_decidir_sugestao($1, 's1', false)`, [fin.id]);
+    esperar('recusar não executa', (await q1(`select count(*)::int n from agentes_rotinas where tipo = 'execucao' and sugestao_id = 's1'`)).n === 0);
     await su.query('delete from agentes_rotinas'); await su.query('delete from escritorio_status');
+  }
+
+  {
+    console.log('\n18s. Gestão à vista: quadros, rota do dia e tarefas');
+    await esperarErro('só o admin vê os quadros', () => um(su, dono1, 'select admin_gestao()'), 'sem_permissao');
+    await esperarErro('as tarefas são fechadas', () => um(su, dono1, 'select * from escritorio_tarefas'), 'permission denied');
+    await esperarErro('a rota do dia é fechada', () => um(su, dono1, 'select * from rotas_dia'), 'permission denied');
+    const g0 = (await um(su, admin, 'select admin_gestao() as r')).r;
+    esperar('quadros trazem 12 semanas, 30 dias e 14 dias de visitas', g0.semanas.length === 12 && g0.dias.length === 30 && g0.visitas_por_dia.length === 14, Object.keys(g0));
+    esperar('meta de visitas começa em 20', g0.meta_visitas === 20, g0.meta_visitas);
+    const d = g0.depositos;
+    esperar('depósitos: ativos, aguardando e desativados somam o total', d.recebendo + d.ativos_sem_receber + d.aguardando + d.desativados === d.total && d.total > 0, d);
+    esperar('sem rota hoje', g0.rota_hoje === null);
+    await esperarErro('meta fora do limite', () => um(su, admin, 'select admin_config_escritorio(0, null)'), 'valor_invalido');
+    await um(su, admin, 'select admin_config_escritorio(25, false)');
+    const g1 = (await um(su, admin, 'select admin_gestao() as r')).r;
+    esperar('o admin muda a meta e desliga a rotina automática', g1.meta_visitas === 25 && (await um(su, admin, 'select admin_escritorio() as r')).r.auto === false);
+    await um(su, admin, 'select admin_config_escritorio(20, true)');
+    const revs = (await su.query(`select id from revendas where excluida_em is null order by nome limit 3`)).rows.map((x) => x.id);
+    const rr = (await um(su, admin, `select admin_salvar_rota_dia($1::uuid[], -19.9, -43.9) as r`, [[revs[1], revs[0], revs[1], '00000000-0000-0000-0000-000000000000']])).r;
+    esperar('rota do dia guarda a ordem, sem repetir e sem depósito que não existe', rr.paradas === 2, rr);
+    const g2 = (await um(su, admin, 'select admin_gestao() as r')).r;
+    esperar('a rota do dia aparece nos quadros na ordem', g2.rota_hoje.paradas.map((x) => x.id).join() === [revs[1], revs[0]].join() && g2.rota_hoje.origem.lat === -19.9, g2.rota_hoje);
+    const t = await q1(`insert into escritorio_tarefas (agente, titulo, tipo) values ('crescimento', 'Postar no grupo do bairro', 'divulgacao') returning id`);
+    await um(su, admin, 'select admin_tarefa_feita($1, true)', [t.id]);
+    const g3 = (await um(su, admin, 'select admin_gestao() as r')).r;
+    esperar('tarefa marcada como feita', g3.tarefas[0].status === 'feita' && g3.tarefas[0].feita_em, g3.tarefas);
+    await esperarErro('tarefa que não existe', () => um(su, admin, `select admin_tarefa_feita('00000000-0000-0000-0000-000000000000', true)`), 'tarefa_inexistente');
+    await su.query('delete from escritorio_tarefas'); await su.query('delete from rotas_dia');
   }
 
   {
