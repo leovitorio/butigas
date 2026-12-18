@@ -32,6 +32,7 @@ const AdminRevendas = lazy(() => import('./pages/admin/Revendas.jsx'));
 const AdminValores = lazy(() => import('./pages/admin/Valores.jsx'));
 const AdminOtp = lazy(() => import('./pages/admin/Otp.jsx'));
 const AdminFaturas = lazy(() => import('./pages/admin/Faturas.jsx'));
+const AdminEmpresa = lazy(() => import('./pages/admin/Empresa.jsx'));
 
 export default function App() {
   if (!configurado) {
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="tags" element={<Navigate to="/admin" replace />} /> {/* avisos antigos do sininho */}
           <Route path="otp" element={<AdminOtp />} />
           <Route path="faturas" element={<AdminFaturas />} />
+          <Route path="empresa" element={<AdminEmpresa />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

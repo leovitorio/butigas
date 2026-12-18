@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { Percent, KeyRound, LayoutDashboard, ReceiptText, Store } from 'lucide-react';
+import { Building2, Percent, KeyRound, LayoutDashboard, ReceiptText, Store } from 'lucide-react';
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
@@ -67,6 +67,7 @@ export default function AdminLayout() {
         { para: '/admin/otp', Icone: KeyRound, nome: 'Códigos OTP', contador: otps },
         { para: '/admin/faturas', Icone: ReceiptText, nome: 'Faturas' },
         { para: '/admin/valores', Icone: Percent, nome: 'Comissão' },
+        { para: '/admin/empresa', Icone: Building2, nome: 'Empresa' },
       ]}>
       <Outlet context={{ sb }} />
     </MenuLateral>

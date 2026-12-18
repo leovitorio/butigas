@@ -1791,6 +1791,32 @@ async function main() {
   }
 
   {
+    console.log('\n18r. Escritório: rotinas dos agentes');
+    await esperarErro('só o admin vê o escritório', () => um(su, dono1, 'select admin_escritorio()'), 'sem_permissao');
+    await esperarErro('a fila é fechada', () => um(su, dono1, 'select * from agentes_rotinas'), 'permission denied');
+    const e0 = (await um(su, admin, 'select admin_escritorio() as r')).r;
+    esperar('sem o computador ligado, aparece desconectado', e0.conectado === false);
+    const r1 = (await um(su, admin, `select admin_iniciar_rotina('empresa') as r`)).r;
+    esperar('rotina da empresa põe os 6 agentes na fila', r1.na_fila === 6, r1);
+    const r2 = (await um(su, admin, `select admin_iniciar_rotina('financeiro') as r`)).r;
+    esperar('quem já está na fila não entra de novo', r2.na_fila === 0);
+    await esperarErro('agente que não existe', () => um(su, admin, `select admin_iniciar_rotina('rh')`), 'agente_invalido');
+    await su.query(`insert into escritorio_status (id, visto_em) values (1, now()) on conflict (id) do update set visto_em = now()`);
+    const fin = await q1(`update agentes_rotinas set status = 'pronto', resumo = 'Tudo em dia', relatorio = '# Ok',
+      sugestoes = '[{"id":"s1","titulo":"Cobrar","detalhe":"x","status":"pendente"},{"id":"s2","titulo":"Outra","detalhe":"y","status":"pendente"}]'
+      where agente = 'financeiro' returning id`);
+    const e1 = (await um(su, admin, 'select admin_escritorio() as r')).r;
+    esperar('com sinal de vida, aparece conectado e com o relatório', e1.conectado && e1.agentes.financeiro.resumo === 'Tudo em dia' && e1.agentes.diretor.status === 'na_fila', e1.agentes.financeiro);
+    await um(su, admin, `select admin_decidir_sugestao($1, 's2', true)`, [fin.id]);
+    const sug = (await q1('select sugestoes from agentes_rotinas where id = $1', [fin.id])).sugestoes;
+    esperar('aprovar marca só aquela sugestão, na mesma ordem', sug[1].status === 'aprovada' && sug[0].status === 'pendente' && sug[0].id === 's1', sug);
+    await esperarErro('sugestão que não existe', () => um(su, admin, `select admin_decidir_sugestao($1, 'zz', false)`, [fin.id]), 'sugestao_inexistente');
+    esperar('o admin vê o histórico do agente', (await um(su, admin, `select admin_rotinas_agente('financeiro') as r`)).r.length === 1);
+    esperar('cancelar a fila tira o que não começou', (await um(su, admin, 'select admin_cancelar_fila() as r')).r.canceladas === 5);
+    await su.query('delete from agentes_rotinas'); await su.query('delete from escritorio_status');
+  }
+
+  {
     console.log('\n18. Tipos de botijão que a revenda vende');
     await limparPendentes();
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);
