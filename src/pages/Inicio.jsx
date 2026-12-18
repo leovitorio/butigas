@@ -33,6 +33,16 @@ function VideoAbertura() {
   const [proporcao, setProporcao] = useState(16 / 9);
   const [tocando, setTocando] = useState(false);
   const [logo, setLogo] = useState(0); // 0 = vídeo; >0 = logo na tela (muda a cada intervalo para a animação recomeçar)
+  const comecou = useRef(false);
+
+  // O vídeo só começa a tocar depois que o cartão termina de surgir
+  const iniciar = () => {
+    if (comecou.current || semMovimento()) return;
+    comecou.current = true;
+    video.current?.play().catch(() => {});
+  };
+  // Sem cartão (celular): começa direto no fundo
+  useEffect(() => { if (fundo) iniciar(); }, [fundo]);
 
   useEffect(() => {
     if (!logo) return undefined;
@@ -67,10 +77,11 @@ function VideoAbertura() {
   return (
     <>
       {/* moldura que se move e cresce; o vídeo fica um pouco maior dentro dela para cortar a faixa clara das bordas do arquivo */}
-      <div className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}${logo ? ' oculto' : ''}`} style={estilo} aria-hidden="true">
+      <div className={`ini-heroi-video${fundo ? ' no-fundo' : ' cartao'}${logo ? ' oculto' : ''}`} style={estilo} aria-hidden="true"
+        onAnimationEnd={(e) => { if (e.animationName === 'ini-video-surge') iniciar(); }}>
         <video
           ref={video} className="ini-heroi-video-el"
-          src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted playsInline preload="auto" tabIndex={-1}
+          src={VIDEO_FUNDO} muted playsInline preload="auto" tabIndex={-1}
           onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setProporcao(v.videoWidth / v.videoHeight); }}
           onPlaying={() => setTocando(true)}
           onEnded={() => { setFundo(true); setLogo((n) => n + 1); }}
