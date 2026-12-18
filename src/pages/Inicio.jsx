@@ -12,6 +12,11 @@ import CompartilharApp from '../components/CompartilharApp.jsx';
 import { TIPOS_BOTIJAO, rotuloTipo } from '../lib/botijoes.js';
 import './inicio.css';
 
+// Vídeo no fundo da abertura no lugar da animação. Para voltar à animação, troque para false.
+const VIDEO_NO_FUNDO = true;
+const VIDEO_FUNDO = `${import.meta.env.BASE_URL}video/video_fundo.mp4`;
+const semMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 const VANTAGENS = [
   { Icone: Smartphone, texto: 'Sem baixar app' },
   { Icone: UserRoundX, texto: 'Sem criar conta' },
@@ -51,7 +56,10 @@ export default function Inicio() {
         </nav>
       </header>
 
-      <section className="ini-heroi">
+      <section className={`ini-heroi${VIDEO_NO_FUNDO ? ' com-video' : ''}`}>
+        {VIDEO_NO_FUNDO && (
+          <video className="ini-heroi-video" src={VIDEO_FUNDO} autoPlay={!semMovimento()} muted loop playsInline preload="auto" aria-hidden="true" tabIndex={-1} />
+        )}
         <div className="ini-heroi-texto">
           <h1><span>Ó o gás!</span> Peça agora, do depósito mais perto.</h1>
           <p>Diga onde entregar, receba as ofertas dos depósitos abertos perto de você e escolha a melhor.</p>
@@ -60,7 +68,7 @@ export default function Inicio() {
             <Link to="/meus-pedidos" className="btn btn-gigante ini-vidro"><ClipboardList />Meus pedidos</Link>
           </div>
         </div>
-        <CenaPedido />
+        {!VIDEO_NO_FUNDO && <CenaPedido />}
       </section>
 
       <ul className="ini-vantagens">
