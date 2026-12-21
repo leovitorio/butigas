@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Butigás · Excluir um depósito e TUDO o que é dele (não dá para desfazer)
--- Rode no Supabase: SQL Editor > New query > cole > troque o ID > Run.
+-- Rode no Supabase: SQL Editor > New query > cole > preencha o nome e o contato > Run.
 --
 -- Apaga: pedidos do depósito (e as opções, o feed e as comissões deles),
 -- faturas, comissões, opções que ele apareceu em pedidos de outros,
@@ -11,21 +11,48 @@
 -- Tudo roda junto: se der erro em qualquer passo, nada é apagado.
 -- =====================================================================
 
--- 1) Confira antes qual é o depósito (busque pelo nome):
--- select id, nome, municipio, telefone_principal, teste from revendas where nome ilike '%nome do depósito%';
-
--- 2) Troque o ID abaixo e rode:
+-- O depósito é achado pelo nome (ou parte dele) e pelo contato: o WhatsApp do depósito
+-- ou o celular de um dos membros, do jeito que quiser: (31) 99999-9999, 31999999999...
+-- Os dois precisam bater com o MESMO depósito; se achar nenhum ou mais de um, nada é apagado.
 do $$
 declare
-  v_id      uuid := '00000000-0000-0000-0000-000000000000';  -- << ID DO DEPÓSITO
+  v_busca_nome    text := 'NOME DO DEPÓSITO';  -- << nome do depósito
+  v_busca_contato text := '(31) 99999-9999';   -- << WhatsApp do depósito ou celular de um membro
+  v_fone    text;
+  v_achados int;
+  v_lista   text;
+  v_id      uuid;
   v_nome    text;
   v_tel     text;
   v_usuarios uuid[];
   v_fones   text[];
   v_pedidos int; v_faturas int; v_lanc int; v_membros int; v_logins int;
 begin
+  -- Contato só com números e o 55 do Brasil na frente, como fica salvo
+  v_fone := regexp_replace(v_busca_contato, '\D', '', 'g');
+  if length(v_fone) in (10, 11) then v_fone := '55' || v_fone; end if;
+  if length(trim(v_busca_nome)) < 3 or length(v_fone) not in (12, 13) then
+    raise exception 'Preencha o nome do depósito e o contato com DDD';
+  end if;
+
+  select count(*), string_agg(r.nome || ' (' || coalesce(r.municipio, '?') || ')', ', ')
+    into v_achados, v_lista
+    from revendas r
+   where r.nome ilike '%' || trim(v_busca_nome) || '%'
+     and (r.telefone_principal = v_fone
+          or exists (select 1 from revenda_membros m where m.revenda_id = r.id and m.telefone = v_fone));
+  if v_achados = 0 then
+    raise exception 'Depósito não encontrado com o nome "%" e o contato %', v_busca_nome, v_busca_contato;
+  elsif v_achados > 1 then
+    raise exception 'Mais de um depósito com esse nome e contato: %. Escreva o nome completo.', v_lista;
+  end if;
+  select r.id into v_id
+    from revendas r
+   where r.nome ilike '%' || trim(v_busca_nome) || '%'
+     and (r.telefone_principal = v_fone
+          or exists (select 1 from revenda_membros m where m.revenda_id = r.id and m.telefone = v_fone));
+
   select nome, telefone_principal into v_nome, v_tel from revendas where id = v_id for update;
-  if not found then raise exception 'Depósito % não encontrado', v_id; end if;
 
   -- Quem entra por este depósito (os logins de admin nunca são apagados)
   select coalesce(array_agg(user_id), '{}'), coalesce(array_agg(telefone) filter (where telefone is not null), '{}')

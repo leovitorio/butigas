@@ -2097,8 +2097,22 @@ async function main() {
     const total = async () => q1(`select (select count(*) from revendas)::int r, (select count(*) from pedidos)::int p, (select count(*) from faturas)::int f, (select count(*) from lancamentos)::int l`);
     const antes = await total();
     const usuarios = (await su.query(`select user_id from revenda_membros where revenda_id=$1`, [alvo.id])).rows.map((x) => x.user_id);
-    await esperarErro('ID que não existe não apaga nada', () => su.query(sqlExcluir), 'não encontrado');
-    await su.query(sqlExcluir.replace('00000000-0000-0000-0000-000000000000', alvo.id));
+    const dados = await q1(`select nome, telefone_principal t from revendas where id=$1`, [alvo.id]);
+    const membroFone = (await q1(`select m.telefone from revenda_membros m join revendas r on r.id=m.revenda_id where m.revenda_id=$1 and m.telefone is not null and m.telefone <> coalesce(r.telefone_principal, '') limit 1`, [alvo.id])).telefone;
+    const comBusca = (nome, contato) => sqlExcluir.replace(`'NOME DO DEPÓSITO'`, `'${nome}'`).replace(`'(31) 99999-9999'`, `'${contato}'`);
+    const bonito = (t) => `(${t.slice(2, 4)}) ${t.slice(4, -4)}-${t.slice(-4)}`; // 5531900000001 → (31) 900000-0001
+    await esperarErro('sem preencher, não apaga nada', () => su.query(sqlExcluir.replace(`'NOME DO DEPÓSITO'`, `''`)), 'Preencha');
+    await esperarErro('nome certo com contato de outro depósito não apaga nada', () => su.query(comBusca(dados.nome, '(99) 91234-5678')), 'não encontrado');
+    await esperarErro('nome que pega mais de um depósito não apaga nada', async () => {
+      await su.query('begin');
+      try {
+        await su.query(`insert into revendas (nome, telefone_principal, municipio, regiao, lat, lng, raio_km) select nome || ' Filial', telefone_principal, municipio, regiao, lat, lng, raio_km from revendas where id=$1`, [alvo.id]);
+        await su.query(comBusca(dados.nome.split(' ')[0], bonito(dados.t)));
+      } finally { await su.query('rollback'); }
+    }, 'Mais de um depósito');
+    // Parte do nome, em minúsculas, e o celular de um membro do jeito que se digita
+    esperar('o depósito de teste tem membro com celular', membroFone && membroFone !== dados.t, membroFone);
+    await su.query(comBusca(dados.nome.toLowerCase().split(' ').slice(1).join(' '), bonito(membroFone)));
     const resto = await q1(`select (select count(*) from revendas where id=$1)::int r, (select count(*) from pedidos where revenda_id=$1)::int p,
       (select count(*) from faturas where revenda_id=$1)::int f, (select count(*) from lancamentos where revenda_id=$1)::int l,
       (select count(*) from ofertas where revenda_id=$1)::int o, (select count(*) from revenda_membros where revenda_id=$1)::int m,
