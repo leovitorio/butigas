@@ -7,8 +7,6 @@ import { supabase, rpc } from '../lib/supabase.js';
 import { mensagemErro } from '../lib/erros.js';
 import './pesquisa.css';
 
-const SUGESTOES = [1, 2, 3, 5];
-const paraNumero = (t) => { const n = Number(String(t).replace(',', '.')); return t === '' || Number.isNaN(n) ? null : n; };
 
 // /pesquisa/:token — pesquisa de parceria enviada no convite. Cada depósito tem o seu link, que aceita uma resposta só.
 export default function Pesquisa() {
@@ -17,7 +15,7 @@ export default function Pesquisa() {
   const [dados, setDados] = useState(undefined);
   const [erro, setErro] = useState(null);
   const [parceiro, setParceiro] = useState(null);
-  const [comissao, setComissao] = useState('');
+  const [comissao, setComissao] = useState(null);
   const [fatura, setFatura] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -30,13 +28,12 @@ export default function Pesquisa() {
 
   async function enviar(e) {
     e.preventDefault(); setMsg(null);
-    const pct = paraNumero(comissao);
     if (parceiro === null) { setMsg('Responda se gostaria de ser parceiro.'); return; }
-    if (parceiro && (pct === null || pct < 0 || pct > 30)) { setMsg('Informe a comissão que considera justa, de 0 a 30%.'); return; }
+    if (parceiro && comissao === null) { setMsg('Responda se concorda com a comissão de 2% a 3%.'); return; }
     if (parceiro && !fatura) { setMsg('Escolha se prefere a fatura semanal ou mensal.'); return; }
     setOcupado(true);
     try {
-      await rpc(sb, 'responder_pesquisa', { p_token: token, p_quer_parceria: parceiro, p_comissao_pct: pct, p_fatura: fatura });
+      await rpc(sb, 'responder_pesquisa', { p_token: token, p_quer_parceria: parceiro, p_aceita_comissao: parceiro ? comissao : null, p_fatura: parceiro ? fatura : null });
       setEnviada(true);
     } catch (err) {
       if (/pesquisa_respondida/.test(String(err?.message))) setDados((d) => ({ ...d, respondida: true }));
@@ -78,16 +75,10 @@ export default function Pesquisa() {
         {parceiro !== false && (
           <>
             <fieldset className="pesquisa-pergunta">
-              <legend><b>2.</b> Qual percentual de comissão considera justo ao receber um pedido e efetuar a venda pelo app?</legend>
-              <label className="pesquisa-pct">
-                <input inputMode="decimal" aria-label="Comissão em porcentagem" placeholder="0" value={comissao}
-                  onChange={(e) => setComissao(e.target.value.replace(/[^\d,.]/g, '').slice(0, 4))} />
-                <span>%</span>
-              </label>
-              <div className="pesquisa-sugestoes">
-                {SUGESTOES.map((n) => (
-                  <button type="button" key={n} aria-pressed={paraNumero(comissao) === n} className={paraNumero(comissao) === n ? 'ativo' : ''} onClick={() => setComissao(String(n))}>{n}%</button>
-                ))}
+              <legend><b>2.</b> Você concorda com uma comissão de venda entre 2% e 3% do pedido?</legend>
+              <div className="pesquisa-opcoes">
+                <button type="button" aria-pressed={comissao === true} className={comissao === true ? 'ativo' : ''} onClick={() => setComissao(true)}><ThumbsUp size={20} />Sim</button>
+                <button type="button" aria-pressed={comissao === false} className={comissao === false ? 'ativo' : ''} onClick={() => setComissao(false)}><ThumbsDown size={20} />Não</button>
               </div>
               <small className="suave">A comissão é cobrada só sobre as vendas feitas pelo app. Sem mensalidade.</small>
             </fieldset>

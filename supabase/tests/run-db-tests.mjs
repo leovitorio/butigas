@@ -2071,20 +2071,19 @@ async function main() {
     esperar('quem abre o link vê o nome do depósito', ver?.deposito && ver.respondida === false, ver);
     esperar('link inventado não mostra nada', (await anon(`select pesquisa_parceria($1) as r`, ['0'.repeat(32)])) === null);
     const resp = (a, b, c, t = tok) => como(su, null, `select responder_pesquisa($1,$2,$3,$4) as r`, [t, a, b, c], { role: 'anon' });
-    await esperarErro('quem quer ser parceiro precisa dizer a comissão e a fatura', () => resp(true, null, 'semanal'), 'dados_invalidos');
-    await esperarErro('comissão fora de 0 a 30% é recusada', () => resp(true, 45, 'semanal'), 'comissao_invalida');
-    await esperarErro('período desconhecido é recusado', () => resp(true, 3, 'anual'), 'dados_invalidos');
-    const ok = (await resp(true, 3.5, 'mensal'))[0].r;
+    await esperarErro('quem quer ser parceiro precisa responder a comissão e a fatura', () => resp(true, null, 'semanal'), 'dados_invalidos');
+    await esperarErro('período desconhecido é recusado', () => resp(true, true, 'anual'), 'dados_invalidos');
+    const ok = (await resp(true, true, 'mensal'))[0].r;
     esperar('o depósito responde pelo link', ok.ok);
     await esperarErro('o link aceita uma resposta só', () => resp(false, null, null), 'pesquisa_respondida');
     esperar('depois de responder, a página mostra que já respondeu', (await anon(`select pesquisa_parceria($1) as r`, [tok])).respondida === true);
     const lista = (await um(su, admin, `select admin_pesquisas() as r`)).r;
     const minha = lista.itens.find((x) => x.revenda_id === R2);
-    esperar('o admin vê quem respondeu e as respostas', minha?.quer_parceria === true && Number(minha.comissao_pct) === 3.5 && minha.fatura_periodo === 'mensal' && lista.sim >= 1 && lista.mensal >= 1, minha);
+    esperar('o admin vê quem respondeu e as respostas', minha?.quer_parceria === true && minha.aceita_comissao === true && minha.fatura_periodo === 'mensal' && lista.sim >= 1 && lista.comissao_sim >= 1 && lista.mensal >= 1, minha);
     esperar('o admin é avisado da resposta', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='pesquisa'`, [admin])));
     const tok3 = (await um(su, admin, `select admin_link_pesquisa($1) as r`, [R3])).r;
     esperar('quem não quer ser parceiro responde só isso', (await resp(false, null, null, tok3))[0].r.ok);
-    await esperarErro('pesquisa inexistente', () => resp(true, 2, 'semanal', 'f'.repeat(32)), 'pesquisa_inexistente');
+    await esperarErro('pesquisa inexistente', () => resp(true, false, 'semanal', 'f'.repeat(32)), 'pesquisa_inexistente');
     await esperarErro('dono de depósito não vê as respostas', () => um(su, dono1, `select admin_pesquisas()`), 'sem_permissao');
   }
 

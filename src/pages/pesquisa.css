@@ -6,15 +6,9 @@
 .pesquisa-pergunta legend { padding: 0; margin-bottom: 0.6rem; font-weight: 700; line-height: 1.35; }
 .pesquisa-pergunta legend b { color: var(--chama); }
 .pesquisa-opcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.pesquisa-opcoes button, .pesquisa-sugestoes button {
+.pesquisa-opcoes button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 52px; padding: 0.5rem 0.8rem;
   font: inherit; font-weight: 700; color: var(--texto); background: #fff; border: 1.5px solid var(--borda); border-radius: var(--raio-p, 12px);
   cursor: pointer; transition: all var(--transicao, .2s);
 }
-.pesquisa-opcoes button.ativo, .pesquisa-sugestoes button.ativo { color: #fff; background: var(--chama); border-color: var(--chama); }
-.pesquisa-pct { display: flex; align-items: center; gap: 0.4rem; width: 9rem; padding-right: 0.8rem; border: 1.5px solid var(--borda); border-radius: var(--raio-p, 12px); background: #fff; font-weight: 800; font-size: 1.3rem; color: var(--texto-suave); }
-.pesquisa-pct:focus-within { border-color: var(--chama); box-shadow: 0 0 0 3px var(--chama-anel, rgba(16, 79, 162, .15)); }
-.pesquisa-pct input { width: 100%; min-height: 52px; padding: 0.3rem 0 0.3rem 0.8rem; border: none; background: none; box-shadow: none; font: inherit; color: var(--texto); }
-.pesquisa-pct input:focus { outline: none; box-shadow: none; }
-.pesquisa-sugestoes { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.pesquisa-sugestoes button { min-height: 40px; padding: 0.3rem 0.9rem; border-radius: 99px; }
+.pesquisa-opcoes button.ativo { color: #fff; background: var(--chama); border-color: var(--chama); }

@@ -6,7 +6,7 @@ import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
 import { dataHora } from '../../lib/formatar.js';
 
-const pct = (n) => (n == null ? '—' : `${String(Number(n)).replace('.', ',')}%`);
+const simNao = (v) => (v == null ? '—' : v ? <span className="selo selo-ok">Sim</span> : <span className="selo selo-erro">Não</span>);
 
 // Respostas da pesquisa de parceria (o link vai no convite de cada depósito)
 export default function Pesquisa() {
@@ -32,19 +32,19 @@ export default function Pesquisa() {
             <div className="metrica"><div className="n">{d.respondidas}/{d.enviadas}</div><div className="r">Responderam</div></div>
             <div className="metrica"><div className="n">{d.sim}</div><div className="r">Querem ser parceiros</div></div>
             <div className="metrica"><div className="n">{d.nao}</div><div className="r">Não querem agora</div></div>
-            <div className="metrica"><div className="n">{pct(d.comissao_mediana)}</div><div className="r">Comissão justa (mediana) · média {pct(d.comissao_media)}</div></div>
+            <div className="metrica"><div className="n">{d.comissao_sim} · {d.comissao_nao}</div><div className="r">Comissão de 2% a 3%: concordam · não</div></div>
             <div className="metrica"><div className="n">{d.semanal} · {d.mensal}</div><div className="r">Fatura semanal · mensal</div></div>
           </div>
           <div className="cartao">
             <div className="tabela-rolagem">
               <table className="tabela">
-                <thead><tr><th>Depósito</th><th>Parceiro?</th><th>Comissão justa</th><th>Fatura</th><th>Resposta</th></tr></thead>
+                <thead><tr><th>Depósito</th><th>Parceiro?</th><th>Comissão 2% a 3%</th><th>Fatura</th><th>Resposta</th></tr></thead>
                 <tbody>
                   {d.itens.map((x) => (
                     <tr key={x.revenda_id}>
                       <td>{x.deposito}{x.municipio && <><br /><small className="suave">{x.municipio}</small></>}</td>
-                      <td>{x.quer_parceria == null ? '—' : x.quer_parceria ? <span className="selo selo-ok">Sim</span> : <span className="selo selo-erro">Não</span>}</td>
-                      <td>{pct(x.comissao_pct)}</td>
+                      <td>{simNao(x.quer_parceria)}</td>
+                      <td>{simNao(x.aceita_comissao)}</td>
                       <td>{x.fatura_periodo === 'semanal' ? 'Semanal' : x.fatura_periodo === 'mensal' ? 'Mensal' : '—'}</td>
                       <td>{x.respondida_em ? dataHora(x.respondida_em) : <small className="suave">Aguardando · enviada {dataHora(x.enviada_em)}</small>}</td>
                     </tr>
