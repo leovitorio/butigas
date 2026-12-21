@@ -92,6 +92,8 @@ const MENSAGENS = {
   abaixo_do_minimo: 'Valor abaixo do mínimo que o dono do depósito definiu.',
   minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
   entrega_de_outro: 'Outro entregador já pegou esta entrega.',
+  membro_ativo: 'Desative o membro antes de excluir.',
+  membro_com_entrega: 'Este membro está com uma entrega em andamento. Passe a entrega para outro antes de excluir.',
   muitos_membros: 'Limite de 50 membros ativos. Desative quem não usa mais.',
   deposito_com_entregas: 'Há entregas em andamento. Conclua ou cancele essas entregas antes de excluir o depósito.',
   deposito_com_pendencia: 'Há valor a pagar: comissões da semana ou faturas em aberto. Depois que a fatura fechar e for paga, você pode excluir o depósito.',

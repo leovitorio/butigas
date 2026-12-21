@@ -2012,6 +2012,45 @@ async function main() {
     await su.query(`delete from revendas where id in ($1,$2)`, [RA, RB]);
   }
 
+  {
+    console.log('\n18u. Nome do entregador guardado na entrega e exclusão de membros');
+    await limparPendentes();
+    await precos(R1, 115);
+    const lk = (await um(su, dono1, `select criar_link_membro('Moto do Zé', 'entregador') as r`)).r;
+    const uZe = (await q1(`select user_id from revenda_membros where id=$1`, [lk.membro_id])).user_id;
+    const cl = await clienteComTag();
+    const p = await criarPedido(cl);
+    await ofertar(dono1, p);
+    const ac = await aceitar(cl, await ofertaDe(p, R1), uZe);
+    esperar('quem aceita pelo link fica com a entrega e o nome é guardado', ac.ok && (await q1(`select entregador_nome n from pedidos where id=$1`, [p])).n === 'Moto do Zé', ac);
+    await um(su, dono1, `select renomear_membro($1, 'Moto 7')`, [lk.membro_id]);
+    await um(su, dono1, `select confirmar_entrega($1,$2)`, [p, ac.codigo_entrega]);
+    esperar('na conclusão vale o nome da hora da entrega', (await q1(`select entregador_nome n from pedidos where id=$1`, [p])).n === 'Moto 7');
+    await um(su, dono1, `select renomear_membro($1, 'Moto 8')`, [lk.membro_id]);
+    esperar('renomear depois não muda a entrega já feita', (await q1(`select entregador_nome n from pedidos where id=$1`, [p])).n === 'Moto 7');
+    const daLista = (await como(su, dono1, `select * from minhas_entregas()`)).find((x) => x.pedido_id === p);
+    esperar('a lista de entregas mostra o nome guardado', daLista?.entregador_nome === 'Moto 7', daLista);
+
+    await esperarErro('membro ativo não é excluído', () => um(su, dono1, `select excluir_membro($1)`, [lk.membro_id]), 'membro_ativo');
+    await su.query(`update revenda_membros set ativo=false where id=$1`, [lk.membro_id]);
+    await esperarErro('atendente não exclui', () => um(su, atend1, `select excluir_membro($1)`, [lk.membro_id]), 'sem_permissao');
+    const ex = (await um(su, dono1, `select excluir_membro($1) as r`, [lk.membro_id])).r;
+    esperar('com entregas feitas, o membro sai da lista, mas fica para o histórico', ex.ok && ex.historico === true
+      && !(await como(su, dono1, 'select * from membros_da_revenda()')).some((x) => x.id === lk.membro_id)
+      && Boolean(await q1(`select 1 x from revenda_membros where id=$1`, [lk.membro_id])));
+    await esperarErro('excluído não volta a ser ativado', () => um(su, dono1, `select reativar_membro($1)`, [lk.membro_id]), 'membro_inexistente');
+    esperar('e o link não entra mais', (await como(su, null, 'select entrar_com_link($1) as r', [lk.token], { role: 'anon' }))[0].r.ok === false);
+    const dz = (await um(su, dono1, `select desempenho_revenda() as r`)).r;
+    esperar('o Desempenho continua mostrando quem entregou', dz.por_entregador.some((e) => e.entregador === 'Moto 7'), dz.por_entregador);
+    await esperarErro('não exclui de novo', () => um(su, dono1, `select excluir_membro($1)`, [lk.membro_id]), 'membro_inexistente');
+
+    const lk2 = (await um(su, dono1, `select criar_link_membro('Balcão 2', 'atendente') as r`)).r;
+    await su.query(`update revenda_membros set ativo=false where id=$1`, [lk2.membro_id]);
+    const ex2 = (await um(su, dono1, `select excluir_membro($1) as r`, [lk2.membro_id])).r;
+    esperar('sem histórico, o membro sai de vez', ex2.ok && ex2.historico === false && !(await q1(`select 1 x from revenda_membros where id=$1`, [lk2.membro_id])));
+    await esperarErro('o dono não exclui a si mesmo', () => um(su, dono1, `select excluir_membro((select id from revenda_membros where user_id=$1))`, [dono1]), 'nao_pode_desativar_a_si');
+  }
+
   if (fs.existsSync(path.join(raiz, 'limparsql.sql'))) { // arquivo avulso
     console.log('\n19. Limpar a base toda');
     const sqlLimpar = fs.readFileSync(path.join(raiz, 'limparsql.sql'), 'utf8');

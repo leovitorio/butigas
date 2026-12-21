@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, Link2, MessageCircle, Pencil, RefreshCw, Truck, Headset } from 'lucide-react';
+import { Copy, Link2, MessageCircle, Pencil, RefreshCw, Trash2, Truck, Headset } from 'lucide-react';
 import Selecao from '../../components/Selecao.jsx';
 import { useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Aviso } from '../../components/Estados.jsx';
@@ -26,6 +26,7 @@ export default function Membros() {
   const [papel, setPapel] = useState('entregador');
   const [ocupado, setOcupado] = useState(false);
   const [desativando, setDesativando] = useState(null);
+  const [excluindo, setExcluindo] = useState(null);
   const [trocando, setTrocando] = useState(null);
   const [renomeando, setRenomeando] = useState(null);
   const [novoNome, setNovoNome] = useState('');
@@ -119,8 +120,13 @@ export default function Membros() {
                   {!m.sou_eu && <button type="button" className="btn btn-perigo btn-bloco btn-peq" disabled={ocupado} onClick={() => setDesativando(m)}>Desativar</button>}
                 </div>
               ) : (
-                <button type="button" className="btn btn-sec btn-peq mt" disabled={ocupado}
-                  onClick={() => executar(() => rpc(sb, 'reativar_membro', { p_membro_id: m.id }), 'Membro reativado.')}>Reativar</button>
+                <div className="membro-acoes mt">
+                  <button type="button" className="btn btn-sec btn-peq" disabled={ocupado}
+                    onClick={() => executar(() => rpc(sb, 'reativar_membro', { p_membro_id: m.id }), 'Membro reativado.')}>Reativar</button>
+                  {perfil.papel === 'dono' && (
+                    <button type="button" className="btn btn-perigo btn-peq" disabled={ocupado} onClick={() => setExcluindo(m)}><Trash2 size={17} />Excluir</button>
+                  )}
+                </div>
               )}
             </div>
           ))}
@@ -182,6 +188,11 @@ export default function Membros() {
       <Confirmacao aberto={Boolean(desativando)} titulo="Desativar este membro?" textoSim="Desativar" perigo
         onSim={desativar} onNao={() => setDesativando(null)}>
         {desativando && <p>{nomeDe(desativando)} perde o acesso na hora e é desconectado de todos os aparelhos.</p>}
+      </Confirmacao>
+      <Confirmacao aberto={Boolean(excluindo)} titulo="Excluir este membro?" textoSim="Excluir" perigo
+        onSim={() => { const m = excluindo; setExcluindo(null); executar(() => rpc(sb, 'excluir_membro', { p_membro_id: m.id }), `${nomeDe(m)} excluído.`); }}
+        onNao={() => setExcluindo(null)}>
+        {excluindo && <p>{nomeDe(excluindo)} sai da lista e não pode mais ser reativado{excluindo.por_link ? ': o link deixa de funcionar para sempre' : ''}. As entregas que fez continuam no histórico com o nome que tinha na hora da entrega.</p>}
       </Confirmacao>
     </div>
   );
