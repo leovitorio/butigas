@@ -1,0 +1,1 @@
+import{dn as e}from"./index-C2Lcgf_P.js";var t={name:`cylinder`,size:24,node:[[`ellipse`,{cx:`12`,cy:`5`,rx:`9`,ry:`3`,key:`msslwz`}],[`path`,{d:`M3 5v14a9 3 0 0 0 18 0V5`,key:`aqi0yr`}]]};t.node;var n=e(t);export{n as t};
