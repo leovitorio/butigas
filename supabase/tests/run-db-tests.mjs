@@ -2087,6 +2087,29 @@ async function main() {
     await esperarErro('dono de depósito não vê as respostas', () => um(su, dono1, `select admin_pesquisas()`), 'sem_permissao');
   }
 
+  if (fs.existsSync(path.join(raiz, 'excluir-deposito.sql'))) { // arquivo avulso, rodado à mão no SQL Editor
+    console.log('\n18w. Excluir um depósito e tudo dele');
+    const sqlExcluir = fs.readFileSync(path.join(raiz, 'excluir-deposito.sql'), 'utf8');
+    // O depósito com mais histórico: pedidos, faturas e comissões
+    const alvo = await q1(`select r.id, (select count(*) from pedidos where revenda_id=r.id)::int p, (select count(*) from faturas where revenda_id=r.id)::int f,
+      (select count(*) from lancamentos where revenda_id=r.id)::int l, (select count(*) from revenda_membros where revenda_id=r.id)::int m
+      from revendas r order by 3 desc, 2 desc limit 1`);
+    const total = async () => q1(`select (select count(*) from revendas)::int r, (select count(*) from pedidos)::int p, (select count(*) from faturas)::int f, (select count(*) from lancamentos)::int l`);
+    const antes = await total();
+    const usuarios = (await su.query(`select user_id from revenda_membros where revenda_id=$1`, [alvo.id])).rows.map((x) => x.user_id);
+    await esperarErro('ID que não existe não apaga nada', () => su.query(sqlExcluir), 'não encontrado');
+    await su.query(sqlExcluir.replace('00000000-0000-0000-0000-000000000000', alvo.id));
+    const resto = await q1(`select (select count(*) from revendas where id=$1)::int r, (select count(*) from pedidos where revenda_id=$1)::int p,
+      (select count(*) from faturas where revenda_id=$1)::int f, (select count(*) from lancamentos where revenda_id=$1)::int l,
+      (select count(*) from ofertas where revenda_id=$1)::int o, (select count(*) from revenda_membros where revenda_id=$1)::int m,
+      (select count(*) from acessos where revenda_id=$1)::int a, (select count(*) from sinais where revenda_id=$1)::int s,
+      (select count(*) from auth.users where id = any($2) and id not in (select user_id from admins))::int u`, [alvo.id, usuarios]);
+    esperar('o depósito some com pedidos, faturas, comissões, opções, membros e logins', alvo.f > 0 && alvo.p > 0 && Object.values(resto).every((n) => n === 0), { alvo, resto });
+    const depois = await total();
+    esperar('os outros depósitos ficam intactos', depois.r === antes.r - 1 && depois.p === antes.p - alvo.p && depois.f === antes.f - alvo.f && depois.l === antes.l - alvo.l, { antes, depois, alvo });
+    esperar('o administrador continua com o login', (await um(su, admin, `select sou_admin() as r`)).r === true);
+  }
+
   if (fs.existsSync(path.join(raiz, 'limparsql.sql'))) { // arquivo avulso
     console.log('\n19. Limpar a base toda');
     const sqlLimpar = fs.readFileSync(path.join(raiz, 'limparsql.sql'), 'utf8');
