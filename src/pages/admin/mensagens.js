@@ -38,7 +38,7 @@ export const mensagemCodigo = (nome, telefone, codigo) => [
 export const mensagemConvite = (nome, telefone, tokenPesquisa) => [
   '*Butigás · Seu depósito no app de gás*',
   '',
-  `Olá, *${nome}*! Tudo bem?`,
+  'Olá! Tudo bem?',
   'Meu nome é Leonardo, sou representante do Butigás e gostaria de apresentar o nosso app para você!',
   '',
   'O *Butigás* conecta quem precisa de gás de cozinha aos depósitos mais próximos. O cliente pede pelo celular, e os depósitos da região podem ofertar para esse cliente.',
