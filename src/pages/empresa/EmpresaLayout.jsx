@@ -61,6 +61,17 @@ export default function EmpresaLayout() {
   // Avisos da rede: só os de pedidos dentro do raio deste depósito fazem a tela buscar de novo
   useEffect(() => { if (perfil?.revenda) definirRede(sb, { lat: perfil.revenda.lat, lng: perfil.revenda.lng, raio: perfil.revenda.raio_km }); }, [sb, perfil?.revenda?.lat, perfil?.revenda?.lng, perfil?.revenda?.raio_km]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Ao abrir o app: o entregador começa em Pedidos, mas, com uma entrega dele em andamento, vai direto para Entregas
+  const abriu = useRef(false);
+  useEffect(() => {
+    if (!perfil || abriu.current) return;
+    abriu.current = true;
+    if (perfil.papel !== 'entregador' || pathname !== '/empresa') return;
+    rpc(sb, 'minhas_entregas')
+      .then((l) => { if (l.some((p) => p.entregador_membro_id === perfil.membro_id && ['oferta_escolhida', 'em_rota'].includes(p.status))) navegar('/empresa/entregas', { replace: true }); })
+      .catch(() => { /* fica em Pedidos */ });
+  }, [perfil]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function sair() { await sb.auth.signOut(); navegar('/empresa/login', { replace: true }); }
 
   if (semSessao) return <Navigate to="/empresa/login" replace />;
