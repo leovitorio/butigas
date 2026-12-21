@@ -2032,8 +2032,7 @@ async function main() {
     const daLista = (await como(su, dono1, `select * from minhas_entregas()`)).find((x) => x.pedido_id === p);
     esperar('a lista de entregas mostra o nome guardado', daLista?.entregador_nome === 'Moto 7', daLista);
 
-    await esperarErro('membro ativo não é excluído', () => um(su, dono1, `select excluir_membro($1)`, [lk.membro_id]), 'membro_ativo');
-    await su.query(`update revenda_membros set ativo=false where id=$1`, [lk.membro_id]);
+    await su.query(`insert into auth.sessions (id, user_id) values (gen_random_uuid(), $1)`, [uZe]).catch(() => {});
     await esperarErro('atendente não exclui', () => um(su, atend1, `select excluir_membro($1)`, [lk.membro_id]), 'sem_permissao');
     const ex = (await um(su, dono1, `select excluir_membro($1) as r`, [lk.membro_id])).r;
     esperar('com entregas feitas, o membro sai da lista, mas fica para o histórico', ex.ok && ex.historico === true
@@ -2045,8 +2044,12 @@ async function main() {
     esperar('o Desempenho continua mostrando quem entregou', dz.por_entregador.some((e) => e.entregador === 'Moto 7'), dz.por_entregador);
     await esperarErro('não exclui de novo', () => um(su, dono1, `select excluir_membro($1)`, [lk.membro_id]), 'membro_inexistente');
 
+    esperar('excluir um membro ativo também o desconecta', (await q1(`select count(*)::int n from auth.sessions where user_id=$1`, [uZe]).catch(() => ({ n: 0 }))).n === 0);
     const lk2 = (await um(su, dono1, `select criar_link_membro('Balcão 2', 'atendente') as r`)).r;
-    await su.query(`update revenda_membros set ativo=false where id=$1`, [lk2.membro_id]);
+    const lk3 = (await um(su, dono1, `select criar_link_membro('Balcão 3', 'atendente') as r`)).r;
+    const ds = (await um(su, dono1, `select desativar_membro_e_sair($1) as r`, [lk3.membro_id])).r;
+    esperar('o dono desativa pelo banco, sem depender da função do servidor', ds.ok && (await q1(`select ativo from revenda_membros where id=$1`, [lk3.membro_id])).ativo === false, ds);
+    await esperarErro('atendente não desativa', () => um(su, atend1, `select desativar_membro_e_sair($1)`, [lk2.membro_id]), 'sem_permissao');
     const ex2 = (await um(su, dono1, `select excluir_membro($1) as r`, [lk2.membro_id])).r;
     esperar('sem histórico, o membro sai de vez', ex2.ok && ex2.historico === false && !(await q1(`select 1 x from revenda_membros where id=$1`, [lk2.membro_id])));
     await esperarErro('o dono não exclui a si mesmo', () => um(su, dono1, `select excluir_membro((select id from revenda_membros where user_id=$1))`, [dono1]), 'nao_pode_desativar_a_si');

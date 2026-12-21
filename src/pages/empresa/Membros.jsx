@@ -4,7 +4,7 @@ import Selecao from '../../components/Selecao.jsx';
 import { useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Aviso } from '../../components/Estados.jsx';
 import Modal, { Confirmacao } from '../../components/Modal.jsx';
-import { rpc, ErroApp } from '../../lib/supabase.js';
+import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
 import { dataHora, haQuanto, telefoneBonito, urlWhatsApp } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
@@ -75,11 +75,7 @@ export default function Membros() {
   function desativar() {
     const m = desativando;
     setDesativando(null);
-    executar(async () => {
-      const { data, error } = await sb.functions.invoke('encerrar-sessoes-membro', { body: { membro_id: m.id } });
-      if (error) throw error;
-      if (data?.erro) throw new ErroApp(data.erro);
-    }, `${m.nome || 'Membro'} desativado e desconectado de todos os aparelhos.`);
+    executar(() => rpc(sb, 'desativar_membro_e_sair', { p_membro_id: m.id }), `${m.nome || 'Membro'} desativado e desconectado de todos os aparelhos.`);
   }
 
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
@@ -201,14 +197,7 @@ export default function Membros() {
       <Confirmacao aberto={Boolean(excluindo)} titulo="Excluir este membro?" textoSim="Excluir" perigo
         onSim={() => {
           const m = excluindo; setExcluindo(null);
-          executar(async () => {
-            if (m.ativo) {
-              const { data, error } = await sb.functions.invoke('encerrar-sessoes-membro', { body: { membro_id: m.id } });
-              if (error) throw error;
-              if (data?.erro) throw new ErroApp(data.erro);
-            }
-            return rpc(sb, 'excluir_membro', { p_membro_id: m.id });
-          }, `${nomeDe(m)} excluído.`);
+          executar(() => rpc(sb, 'excluir_membro', { p_membro_id: m.id }), `${nomeDe(m)} excluído.`);
         }}
         onNao={() => setExcluindo(null)}>
         {excluindo && <p>{nomeDe(excluindo)} perde o acesso na hora, sai da lista e não pode mais ser reativado{excluindo.por_link ? ': o link deixa de funcionar para sempre' : ''}. As entregas que fez continuam no histórico com o nome que tinha na hora da entrega.</p>}

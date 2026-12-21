@@ -9029,3 +9029,40 @@ begin
   update revenda_membros set papel = p_papel where id = alvo.id;
   return json_build_object('ok', true);
 end $$;
+
+-- Desativar direto pelo banco: desativa e encerra as sessões de todos os aparelhos na mesma chamada
+-- (não depende da função encerrar-sessoes-membro estar publicada)
+create or replace function public.desativar_membro_e_sair(p_membro_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare v_user uuid; v_n int;
+begin
+  v_user := public.desativar_membro(p_membro_id);   -- confere dono/admin, último dono e a si mesmo
+  v_n := public._encerrar_sessoes(v_user);
+  return json_build_object('ok', true, 'sessoes_encerradas', v_n);
+end $$;
+revoke execute on function public.desativar_membro_e_sair(uuid) from public, anon;
+grant execute on function public.desativar_membro_e_sair(uuid) to authenticated;
+
+-- Excluir: se ainda estiver ativo, desativa e desconecta antes
+create or replace function public.excluir_membro(p_membro_id uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; alvo revenda_membros;
+begin
+  m := public._exigir_membro(array['dono']);
+  select * into alvo from revenda_membros
+   where id = p_membro_id and revenda_id = m.revenda_id and excluido_em is null for update;
+  if not found then raise exception 'membro_inexistente'; end if;
+  if alvo.id = m.id then raise exception 'nao_pode_desativar_a_si'; end if;
+  if alvo.ativo then
+    perform public.desativar_membro(alvo.id);   -- tira também das entregas em andamento
+  end if;
+  perform public._encerrar_sessoes(alvo.user_id);
+  delete from push_subscriptions where user_id = alvo.user_id;
+  if exists (select 1 from pedidos where entregador_membro_id = alvo.id)
+     or exists (select 1 from ofertas where membro_id = alvo.id) then
+    update revenda_membros set ativo = false, excluido_em = now() where id = alvo.id;
+    return json_build_object('ok', true, 'historico', true);
+  end if;
+  delete from revenda_membros where id = alvo.id;
+  return json_build_object('ok', true, 'historico', false);
+end $$;
