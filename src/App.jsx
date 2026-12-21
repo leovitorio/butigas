@@ -33,6 +33,7 @@ const AdminVisao = tela(() => import('./pages/admin/Visao.jsx'));
 const AdminRevendas = tela(() => import('./pages/admin/Revendas.jsx'));
 const AdminValores = tela(() => import('./pages/admin/Valores.jsx'));
 const AdminOtp = tela(() => import('./pages/admin/Otp.jsx'));
+const AdminEtiquetas = tela(() => import('./pages/admin/Etiquetas.jsx'));
 const AdminFaturas = tela(() => import('./pages/admin/Faturas.jsx'));
 const AdminEmpresa = tela(() => import('./pages/admin/Empresa.jsx'));
 
@@ -86,6 +87,7 @@ export default function App() {
           <Route path="valores" element={<AdminValores />} />
           <Route path="tags" element={<Navigate to="/admin" replace />} /> {/* avisos antigos do sininho */}
           <Route path="otp" element={<AdminOtp />} />
+          <Route path="etiquetas" element={<AdminEtiquetas />} />
           <Route path="faturas" element={<AdminFaturas />} />
           <Route path="empresa" element={<AdminEmpresa />} />
         </Route>
