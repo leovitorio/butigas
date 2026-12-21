@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleCheck, Copy, House, Lock, MessageCircle, Nfc, ScanLine, Smartphone, TriangleAlert } from 'lucide-react';
+import { CircleCheck, Copy, House, Lock, Nfc, ScanLine, Smartphone, TriangleAlert } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Aviso } from '../../components/Estados.jsx';
 import { SITE_ABERTO } from '../../lib/site.js';
-import { LINK_PEDIR_DE_NOVO } from '../../lib/links.js';
 
 // Gravar etiquetas NFC (Web NFC: só o Chrome do Android grava pelo navegador).
-// O admin escolhe para onde a etiqueta leva: o site principal ou o Jãozin já no "Pedir de novo"
-// (sem pedido anterior no aparelho, o Jãozin começa um pedido novo).
+// A etiqueta leva ao site principal do Butigás.
 // Travar a etiqueta (somente leitura) está desligado: sem trava, dá para regravar se precisar.
 // Para voltar a oferecer a opção na tela, troque para true.
 const PERMITIR_TRAVAR = false;
@@ -19,11 +17,6 @@ const DESTINOS = {
     texto: 'Abre a página inicial do Butigás.',
     link: () => `${SITE_ABERTO}/`,
   },
-  repetir: {
-    Icone: MessageCircle, nome: 'Jãozin: Pedir de novo',
-    texto: 'Abre o Jãozin repetindo o último pedido do aparelho. Sem pedido anterior, já começa um pedido novo.',
-    link: () => `${SITE_ABERTO}/?jaozin=${LINK_PEDIR_DE_NOVO}`,
-  },
 };
 
 // Qual destino um link gravado representa (para conferir uma etiqueta)
@@ -32,7 +25,6 @@ function destinoDoLink(url) {
     const u = new URL(url);
     const deste = (u.origin + u.pathname).replace(/\/$/, '') === SITE_ABERTO;
     if (!deste) return { outro: true, deOutroEndereco: u.pathname.replace(/\/$/, '') === new URL(SITE_ABERTO).pathname.replace(/\/$/, '') };
-    if (u.searchParams.get('jaozin') === LINK_PEDIR_DE_NOVO) return { chave: 'repetir' };
     return { chave: 'site' };
   } catch { return { outro: true }; }
 }
@@ -48,7 +40,7 @@ const erroNfc = (e) => ERROS_NFC[e?.name] || e?.message || 'Não foi possível u
 
 export default function Etiquetas() {
   useOutletContext();
-  const [destino, setDestino] = useState('repetir');
+  const destino = 'site'; // por enquanto, toda etiqueta leva ao site principal
   const [travar, setTravar] = useState(false);
   const [estado, setEstado] = useState('parado'); // parado | gravando | lendo
   const [msg, setMsg] = useState(null);
@@ -103,7 +95,7 @@ export default function Etiquetas() {
   return (
     <div className="pilha">
       <h1 className="ic-texto"><Nfc size={26} />Etiquetas NFC</h1>
-      <p className="suave">Escolha para onde a etiqueta leva e grave. Quem encostar o celular nela abre o Butigás direto nesse lugar.</p>
+      <p className="suave">Toda etiqueta leva ao site principal do Butigás. Quem encostar o celular nela abre a página inicial.</p>
 
       {!temNfc && (
         <Aviso tipo="alerta">
@@ -115,14 +107,9 @@ export default function Etiquetas() {
       <div className="colunas">
         <div className="cartao pilha">
           <h2 className="ic-texto"><Smartphone size={20} />Gravar etiqueta</h2>
-          <div className="etiqueta-destinos" role="radiogroup" aria-label="Para onde a etiqueta leva">
-            {Object.entries(DESTINOS).map(([k, d]) => (
-              <button type="button" key={k} role="radio" aria-checked={destino === k} disabled={estado !== 'parado'}
-                className={`etiqueta-destino ${destino === k ? 'ativo' : ''}`} onClick={() => { setDestino(k); setMsg(null); }}>
-                <d.Icone size={22} aria-hidden="true" />
-                <span><strong>{d.nome}</strong><small>{d.texto}</small></span>
-              </button>
-            ))}
+          <div className="etiqueta-destino ativo">
+            <House size={22} aria-hidden="true" />
+            <span><strong>{DESTINOS.site.nome}</strong><small>{DESTINOS.site.texto}</small></span>
           </div>
           <small className="suave quebra">Link gravado: {link}</small>
 
