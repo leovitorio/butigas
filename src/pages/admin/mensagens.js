@@ -64,7 +64,7 @@ export const mensagemConvite = (nome, telefone, tokenPesquisa) => [
   `${SITE}/empresa/login/?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
   ...(tokenPesquisa ? [
     '',
-    '*Pesquisa rápida (menos de 1 minuto):*',
+    '*Pesquisa rápida (3 perguntas):*',
     'Queremos ouvir você: se gostaria de ser parceiro, se concorda com uma comissão de 2% a 3% do pedido e se prefere a fatura semanal ou mensal. O link é só do seu depósito.',
     '',
     `${SITE}/pesquisa/${tokenPesquisa}`,
