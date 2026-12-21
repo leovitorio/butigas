@@ -2087,6 +2087,108 @@ async function main() {
     await esperarErro('dono de depósito não vê as respostas', () => um(su, dono1, `select admin_pesquisas()`), 'sem_permissao');
   }
 
+  {
+    console.log('\n18x. Aviso por SMS a depósitos que não ativaram o cadastro');
+    const cfg = (k, v) => su.query(`insert into config (chave, valor) values ($1, $2) on conflict (chave) do update set valor = excluded.valor`, [k, String(v)]);
+    await su.query(`delete from avisos_sms`);
+    await cfg('aviso_sms_hora_inicio', 0); await cfg('aviso_sms_hora_fim', 24); // qualquer hora vale, para testar o envio na hora
+    const LAT = -10, LNG = -50; // longe de tudo do teste
+    let seq = 0;
+    const deposito = async (dist, extra = {}) => {
+      seq++;
+      return (await q1(`insert into revendas (nome, telefone_principal, municipio, regiao, lat, lng, raio_km, teste)
+        values ($1, $2, 'Cidade Aviso', 'Itabira', $3, $4, $5, $6) returning id`,
+        [`Aviso ${seq}`, extra.fone ?? `55319900${String(seq).padStart(5, '0')}`, LAT + dist / 111, LNG, extra.raio ?? 20, !!extra.teste])).id;
+    };
+    const tagAviso = (await q1(`select id from tags limit 1`)).id;
+    const pedidos = [];
+    const pedido = async (itens = '[{"tipo":"P13","quantidade":1}]', lat = LAT) => {
+      const id = (await q1(`insert into pedidos (tag_id, quantidade, itens, lat, lng, ofertas_ate, status) values ($1, 1, $2, $3, $4, now(), 'expirado') returning id`, [tagAviso, itens, lat, LNG])).id;
+      pedidos.push(id);
+      return (await su.query(`select a.*, r.nome from avisos_sms a join revendas r on r.id = a.revenda_id where a.pedido_id = $1 order by a.distancia_km`, [id])).rows;
+    };
+    const fixo = await deposito(0.2, { fone: '553133334444' });   // telefone fixo: SMS não chega
+    const deTeste = await deposito(0.3, { teste: true });         // depósito de teste
+    const longe = await deposito(0.4, { raio: 0.1 });             // o pedido fica fora do raio dele
+    const d = []; for (const km of [1, 2, 3, 4, 5]) d.push(await deposito(km));
+    const ativo = await deposito(0.5);                            // o dono já entrou no app
+    const dono = (await q1(`insert into auth.users (id, aud, role) values (gen_random_uuid(), 'authenticated', 'authenticated') returning id`)).id;
+    await su.query(`insert into revenda_membros (revenda_id, user_id, telefone, papel) values ($1, $2, '5531988776655', 'dono')`, [ativo, dono]);
+    await su.query(`insert into acessos (user_id, revenda_id, aparelho_id) values ($1, $2, 'aviso')`, [dono, ativo]);
+
+    const a1 = await pedido();
+    esperar('o pedido avisa os 3 mais perto não ativados (pula fixo, teste, fora do raio e já ativado)',
+      a1.length === 3 && a1.map((x) => x.revenda_id).join() === d.slice(0, 3).join(), a1.map((x) => x.nome));
+    esperar('a mensagem é a aprovada, com "gas"', a1[0]?.mensagem === 'Butigas: ha pedidos de gas na sua regiao e seu deposito pode comecar a recebe-los. Ative seu cadastro: butigas.com.br SAIR p/ parar', a1[0]?.mensagem);
+    esperar('a mensagem cabe em 1 SMS', a1[0]?.mensagem.length <= 160, a1[0]?.mensagem.length);
+    esperar('sem pg_net, o aviso fica na fila para agora', a1.every((x) => x.status === 'fila' && new Date(x.agendado_para) <= new Date()), a1.map((x) => x.status));
+    const a2 = await pedido();
+    esperar('o pedido seguinte avisa os próximos (cada depósito 1 vez por semana)', a2.length === 2 && a2.map((x) => x.revenda_id).join() === d.slice(3).join(), a2.map((x) => x.nome));
+    esperar('com todos já avisados na semana, nada sai', (await pedido()).length === 0);
+
+    const agua = await deposito(1.5);
+    const a3 = await pedido('[{"tipo":"AGUA20","quantidade":2}]');
+    esperar('pedido só de água diz "agua"', a3.length === 1 && a3[0].revenda_id === agua && a3[0].mensagem.includes('pedidos de agua na'), a3.map((x) => x.mensagem));
+
+    // Limite do dia
+    const usados = (await q1(`select count(*)::int n from avisos_sms`)).n;
+    await cfg('aviso_sms_max_dia', usados + 1);
+    for (const km of [6, 7, 8]) await deposito(km);
+    esperar('perto do limite do dia, só o que cabe sai', (await pedido()).length === 1);
+    esperar('no limite do dia, os pedidos seguintes não disparam nada', (await pedido()).length === 0);
+    await cfg('aviso_sms_max_dia', 30);
+
+    // Fora do horário: fica na fila para o próximo horário
+    await cfg('aviso_sms_hora_inicio', 24); await cfg('aviso_sms_hora_fim', 24);
+    const a4 = await pedido();
+    esperar('fora do horário, os avisos ficam na fila para o próximo horário (o limite conta no dia do envio)', a4.length === 2 && a4.every((x) => x.status === 'fila' && new Date(x.agendado_para) > new Date()), a4);
+    esperar('a fila não manda antes da hora', (await q1(`select public._enviar_avisos_sms_fila() n`)).n === 0
+      && (await q1(`select status from avisos_sms where id = $1`, [a4[0].id])).status === 'fila');
+    esperar('a função de envio não entrega o texto antes da hora', (await q1(`select aviso_sms_para_envio($1) j`, [a4[0].id])).j === null);
+    await cfg('aviso_sms_hora_inicio', 0); await cfg('aviso_sms_hora_fim', 24);
+
+    // Envio: a função pega telefone e texto e marca o resultado
+    const j = (await q1(`select aviso_sms_para_envio($1) j`, [a1[0].id])).j;
+    esperar('a função de envio recebe o celular e o texto', j?.telefone === a1[0].telefone && j?.mensagem === a1[0].mensagem, j);
+    await su.query(`select marcar_aviso_sms($1, true)`, [a1[0].id]);
+    await su.query(`select marcar_aviso_sms($1, false)`, [a1[1].id]);
+    const st = (await su.query(`select id, status, enviado_em from avisos_sms where id = any($1)`, [[a1[0].id, a1[1].id]])).rows;
+    esperar('aceito pela Comtele fica enviado; recusado fica com erro', st.find((x) => x.id === a1[0].id).status === 'enviado' && st.find((x) => x.id === a1[0].id).enviado_em
+      && st.find((x) => x.id === a1[1].id).status === 'erro', st);
+    esperar('enviado não sai de novo', (await q1(`select aviso_sms_para_envio($1) j`, [a1[0].id])).j === null);
+    esperar('só o sistema chama as funções de envio', !(await q1(`select has_function_privilege('authenticated', 'public.aviso_sms_para_envio(uuid)', 'execute') p`)).p
+      && !(await q1(`select has_function_privilege('anon', 'public.marcar_aviso_sms(uuid, boolean)', 'execute') p`)).p);
+
+    // Depósito que ativou antes de o SMS sair: cancela
+    const dono2 = (await q1(`insert into auth.users (id, aud, role) values (gen_random_uuid(), 'authenticated', 'authenticated') returning id`)).id;
+    await su.query(`insert into revenda_membros (revenda_id, user_id, telefone, papel) values ($1, $2, '5531988776600', 'dono')`, [a1[2].revenda_id, dono2]);
+    await su.query(`insert into acessos (user_id, revenda_id, aparelho_id) values ($1, $2, 'aviso2')`, [dono2, a1[2].revenda_id]);
+    esperar('depósito que já ativou não recebe o SMS da fila', (await q1(`select aviso_sms_para_envio($1) j`, [a1[2].id])).j === null
+      && (await q1(`select status from avisos_sms where id = $1`, [a1[2].id])).status === 'cancelado');
+
+    // Admin: tela e "não enviar mais"
+    const painel = await um(su, admin, `select admin_avisos_sms() j`);
+    esperar('o admin vê os avisos, enviados e quem ativou', painel.j.enviados === 1 && painel.j.ativaram >= 0 && painel.j.itens.length === (await q1(`select count(*)::int n from avisos_sms`)).n
+      && painel.j.itens.some((x) => x.id === a1[2].id && x.ativou), painel.j);
+    await esperarErro('quem não é admin não vê os avisos', () => um(su, dono, `select admin_avisos_sms()`), 'sem_permissao');
+    await esperarErro('quem não é admin não para os avisos', () => um(su, dono, `select admin_parar_avisos_sms($1, true)`, [a4[0].revenda_id]), 'sem_permissao');
+    await um(su, admin, `select admin_parar_avisos_sms($1, true)`, [a4[0].revenda_id]);
+    esperar('"não enviar mais" cancela o que estava na fila', (await q1(`select status from avisos_sms where id = $1`, [a4[0].id])).status === 'cancelado');
+    await su.query(`update avisos_sms set criado_em = now() - interval '8 days'`); // passou a semana
+    const a5 = await pedido('[{"tipo":"P13","quantidade":1}]', LAT + 8 / 111);
+    esperar('passada a semana, volta a avisar, mas não quem pediu para parar', a5.length === 3 && !a5.some((x) => x.revenda_id === a4[0].revenda_id), a5.map((x) => x.nome));
+    await um(su, admin, `select admin_parar_avisos_sms($1, false)`, [a4[0].revenda_id]);
+    esperar('o admin pode voltar a enviar', (await q1(`select aviso_sms_parado_em from revendas where id = $1`, [a4[0].revenda_id])).aviso_sms_parado_em === null);
+
+    // Arruma: o resto do teste não vê nada disto
+    await su.query(`delete from pedidos where id = any($1)`, [pedidos]);
+    await su.query(`delete from revendas where municipio = 'Cidade Aviso'`);
+    await su.query(`delete from auth.users where id = any($1)`, [[dono, dono2]]);
+    await su.query(`delete from config where chave like 'aviso_sms_%'`);
+    await su.query(`insert into config (chave, valor) values ('aviso_sms_por_pedido','3'),('aviso_sms_max_dia','30'),('aviso_sms_intervalo_dias','7'),('aviso_sms_hora_inicio','8'),('aviso_sms_hora_fim','20')`);
+    esperar('apagar o depósito apaga os avisos dele', (await q1(`select count(*)::int n from avisos_sms`)).n === 0);
+  }
+
   if (fs.existsSync(path.join(raiz, 'excluir-deposito.sql'))) { // arquivo avulso, rodado à mão no SQL Editor
     console.log('\n18w. Excluir um depósito e tudo dele');
     const sqlExcluir = fs.readFileSync(path.join(raiz, 'excluir-deposito.sql'), 'utf8');

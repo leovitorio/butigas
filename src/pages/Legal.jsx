@@ -53,6 +53,7 @@ const PRIVACIDADE = [
       <li><strong>Segurança e prevenção de abusos</strong>: limitar pedidos falsos, bloquear trotes e proteger contas (legítimo interesse, art. 7º, IX).</li>
       <li><strong>Cobrança das revendas e obrigações fiscais</strong>: comissões, faturas e registros financeiros (execução de contrato e cumprimento de obrigação legal, art. 7º, V e II).</li>
       <li><strong>Melhorar o serviço</strong>: indicadores gerais, como pontualidade e número de entregas.</li>
+      <li><strong>Avisar revendas que ainda não ativaram o cadastro</strong>: quando há pedidos perto delas, um SMS ao celular cadastrado da revenda diz que há pedidos na região, no máximo um por semana e só em horário comercial. Basta responder SAIR ou pedir pelo contato para não receber mais (legítimo interesse, art. 7º, IX). O SMS não leva nenhum dado do cliente.</li>
     </ul>
     <p>Não vendemos dados, não usamos os seus dados para publicidade e não fazemos perfis de consumo.</p>
   </>],
@@ -63,7 +64,7 @@ const PRIVACIDADE = [
       <li><strong>GitHub Pages</strong>: hospedagem do site.</li>
       <li><strong>Mercado Pago</strong>: cobranças Pix das faturas das revendas.</li>
       <li><strong>ViaCEP, AwesomeAPI e OpenStreetMap</strong>: o CEP, o endereço ou a posição informados são enviados a esses serviços para achar o endereço e o ponto no mapa (à AwesomeAPI vai só o CEP).</li>
-      <li><strong>Comtele</strong>: envio por SMS dos códigos de confirmação do celular e de acesso das revendas (recebe só o número e o código).</li>
+      <li><strong>Comtele</strong>: envio por SMS dos códigos de confirmação do celular e de acesso das revendas e dos avisos de pedidos na região às revendas não ativadas (recebe só o número e o texto da mensagem).</li>
       <li><strong>WhatsApp</strong>: envio de códigos de acesso às revendas, quando o SMS não chega.</li>
       <li><strong>Autoridades</strong>, quando a lei exigir.</li>
     </ul>
