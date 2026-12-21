@@ -37,8 +37,9 @@ const PRIVACIDADE = [
     <h3>Das revendas e da equipe delas</h3>
     <ul>
       <li>Nome, endereço e localização da revenda, CNPJ, registro na ANP, raio de entrega, horários e itens vendidos (gás e água).</li>
-      <li>Nome, papel (dono, atendente ou entregador) e celular de cada pessoa da equipe, usado para entrar no app com o código enviado por SMS.</li>
-      <li>Opções mostradas, aceites, entregas, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
+      <li>Nome, papel (dono, atendente ou entregador) e celular de cada pessoa da equipe, usado para entrar no app com o código enviado por SMS. Quem entra por link de acesso tem só o nome do link e o papel, sem celular.</li>
+      <li>Em cada entrega, o nome de quem entregou, como estava na hora da entrega. Ele continua no histórico e no desempenho da revenda mesmo se a pessoa for renomeada ou excluída da equipe.</li>
+      <li>Opções mostradas, aceites e o tempo para aceitar, entregas, tempo de entrega, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
       <li>No pagamento por Pix, os dados bancários ficam com o Mercado Pago e o seu banco: o {EMPRESA.marca} recebe só a confirmação do pagamento.</li>
     </ul>
     <h3>De empresas que pedem cadastro</h3>
@@ -79,6 +80,7 @@ const PRIVACIDADE = [
       <li><strong>Códigos de confirmação por SMS</strong>: valem 10 minutos e são apagados em 1 dia.</li>
       <li><strong>Quando você quiser</strong>: o botão <strong>Excluir meus dados</strong>, em “Meus pedidos” (ou pedindo ao assistente Jãozin), apaga tudo isso na hora. Um pedido em andamento, com o endereço dele, fica até a entrega terminar.</li>
       <li>Registros financeiros das revendas (comissões e faturas): 5 anos, por obrigação fiscal. Eles não têm dados de quem pediu.</li>
+      <li><strong>Pessoa excluída da equipe de uma revenda</strong>: perde o acesso na hora. Sem entregas feitas, o cadastro é apagado; com entregas, fica só o nome dela nas entregas, para o histórico da revenda.</li>
       <li>Notificações: apagadas 30 dias depois de lidas, ou em 90 dias. Registros de códigos de acesso: apagados em 2 dias.</li>
       <li>Endereços bloqueados por trotes ficam guardados enquanto o bloqueio valer.</li>
     </ul>
@@ -162,7 +164,11 @@ const TERMOS_REVENDA = [
     <p>O {EMPRESA.marca} pode pedir comprovantes e suspender a revenda enquanto os dados estiverem pendentes.</p>
   </>],
   ['acesso', 'Acesso e equipe', <>
-    <p>A entrada no painel é feita com o celular cadastrado e o código de acesso enviado por SMS. O dono da revenda cadastra atendentes e entregadores e é responsável pelo uso que eles fazem do painel. Desative na hora quem sair da equipe.</p>
+    <p>A entrada no painel é feita com o celular cadastrado e o código de acesso enviado por SMS, ou por um link de acesso pessoal que o dono cria para cada atendente ou entregador. O dono é responsável pelo uso que a equipe faz do painel.</p>
+    <ul>
+      <li>O link de acesso é pessoal e não deve ser repassado. O papel do link (atendente ou entregador) é definido na criação e não muda: para outro papel, crie um novo link.</li>
+      <li>Desative ou exclua na hora quem sair da equipe: a pessoa é desconectada de todos os aparelhos. A exclusão não pode ser desfeita, e as entregas que a pessoa fez continuam no histórico com o nome dela.</li>
+    </ul>
   </>],
   ['ofertas', 'Opções, aceite e entregas', <>
     <ul>
