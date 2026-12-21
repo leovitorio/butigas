@@ -1,5 +1,7 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import ProtecaoErro from './components/ProtecaoErro.jsx';
+import { tela } from './lib/carregarTela.js';
 import { Carregando } from './components/Estados.jsx';
 import { configurado } from './lib/supabase.js';
 import Inicio from './pages/Inicio.jsx';
@@ -9,32 +11,34 @@ import Entrega from './pages/Entrega.jsx';
 import PedirSite from './pages/cliente/PedirSite.jsx';
 import MeusPedidos from './pages/cliente/MeusPedidos.jsx';
 
-const EmpresaLogin = lazy(() => import('./pages/empresa/Login.jsx'));
-const EmpresaLayout = lazy(() => import('./pages/empresa/EmpresaLayout.jsx'));
-const EmpresaPedidos = lazy(() => import('./pages/empresa/Pedidos.jsx'));
-const EmpresaSolicitacoes = lazy(() => import('./pages/empresa/Solicitacoes.jsx'));
-const EmpresaEntregas = lazy(() => import('./pages/empresa/Entregas.jsx'));
-const EmpresaConfirmar = lazy(() => import('./pages/empresa/Confirmar.jsx'));
-const EmpresaBotijoes = lazy(() => import('./pages/empresa/Botijoes.jsx'));
-const EmpresaHorarios = lazy(() => import('./pages/empresa/Horarios.jsx'));
-const EmpresaDesempenho = lazy(() => import('./pages/empresa/Desempenho.jsx'));
-const EmpresaMembros = lazy(() => import('./pages/empresa/Membros.jsx'));
-const EmpresaFinanceiro = lazy(() => import('./pages/empresa/Financeiro.jsx'));
-const EmpresaCadastro = lazy(() => import('./pages/empresa/Cadastro.jsx'));
-const EmpresaAcesso = lazy(() => import('./pages/empresa/Acesso.jsx'));
-const EmpresaDados = lazy(() => import('./pages/empresa/Dados.jsx'));
+const EmpresaLogin = tela(() => import('./pages/empresa/Login.jsx'));
+const EmpresaLayout = tela(() => import('./pages/empresa/EmpresaLayout.jsx'));
+const EmpresaPedidos = tela(() => import('./pages/empresa/Pedidos.jsx'));
+const EmpresaSolicitacoes = tela(() => import('./pages/empresa/Solicitacoes.jsx'));
+const EmpresaEntregas = tela(() => import('./pages/empresa/Entregas.jsx'));
+const EmpresaConfirmar = tela(() => import('./pages/empresa/Confirmar.jsx'));
+const EmpresaBotijoes = tela(() => import('./pages/empresa/Botijoes.jsx'));
+const EmpresaHorarios = tela(() => import('./pages/empresa/Horarios.jsx'));
+const EmpresaDesempenho = tela(() => import('./pages/empresa/Desempenho.jsx'));
+const EmpresaMembros = tela(() => import('./pages/empresa/Membros.jsx'));
+const EmpresaFinanceiro = tela(() => import('./pages/empresa/Financeiro.jsx'));
+const EmpresaCadastro = tela(() => import('./pages/empresa/Cadastro.jsx'));
+const EmpresaAcesso = tela(() => import('./pages/empresa/Acesso.jsx'));
+const EmpresaDados = tela(() => import('./pages/empresa/Dados.jsx'));
 
-const Legal = lazy(() => import('./pages/Legal.jsx'));
-const AdminLogin = lazy(() => import('./pages/admin/Login.jsx'));
-const AdminLayout = lazy(() => import('./pages/admin/AdminLayout.jsx'));
-const AdminVisao = lazy(() => import('./pages/admin/Visao.jsx'));
-const AdminRevendas = lazy(() => import('./pages/admin/Revendas.jsx'));
-const AdminValores = lazy(() => import('./pages/admin/Valores.jsx'));
-const AdminOtp = lazy(() => import('./pages/admin/Otp.jsx'));
-const AdminFaturas = lazy(() => import('./pages/admin/Faturas.jsx'));
-const AdminEmpresa = lazy(() => import('./pages/admin/Empresa.jsx'));
+const Legal = tela(() => import('./pages/Legal.jsx'));
+const AdminLogin = tela(() => import('./pages/admin/Login.jsx'));
+const AdminLayout = tela(() => import('./pages/admin/AdminLayout.jsx'));
+const AdminVisao = tela(() => import('./pages/admin/Visao.jsx'));
+const AdminRevendas = tela(() => import('./pages/admin/Revendas.jsx'));
+const AdminValores = tela(() => import('./pages/admin/Valores.jsx'));
+const AdminOtp = tela(() => import('./pages/admin/Otp.jsx'));
+const AdminFaturas = tela(() => import('./pages/admin/Faturas.jsx'));
+const AdminEmpresa = tela(() => import('./pages/admin/Empresa.jsx'));
 
 export default function App() {
+  // A proteção recomeça a cada troca de tela: um erro numa tela não trava as outras
+  const { pathname } = useLocation();
   if (!configurado) {
     return (
       <div className="pagina">
@@ -45,6 +49,7 @@ export default function App() {
     );
   }
   return (
+    <ProtecaoErro chave={pathname}>
     <Suspense fallback={<Carregando />}>
       <Routes>
         <Route path="/" element={<Inicio />} />
@@ -88,5 +93,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    </ProtecaoErro>
   );
 }

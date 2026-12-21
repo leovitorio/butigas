@@ -29,9 +29,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  const titulo = d.title || 'Ó o gás! Novo pedido na sua região';
+  const titulo = d.title || 'Ó o gás! Novo pedido para você';
   e.waitUntil(self.registration.showNotification(titulo, {
-    body: d.body || 'Abra o Butigás para enviar sua oferta.',
+    body: d.body || 'Abra o Butigás para ver o pedido.',
     // Toda notificação leva a logo do Butigás: no navegador (sem o app instalado, como nos links de membros)
     // o Android mostra o ícone do Chrome no topo, e a logo aparece aqui
     icon: ICONE,

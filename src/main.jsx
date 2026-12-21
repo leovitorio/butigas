@@ -6,6 +6,7 @@ import App from './App.jsx';
 import CarregandoGlobal from './components/CarregandoGlobal.jsx';
 import './lib/instalar.js'; // guarda o convite de instalação assim que o navegador oferece
 import { BASE } from './lib/site.js';
+import { recarregarUmaVez } from './lib/carregarTela.js';
 import './styles/global.css';
 
 createRoot(document.getElementById('root')).render(
@@ -16,6 +17,9 @@ createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Arquivo de uma versão antiga que não existe mais: recarrega e abre a versão nova
+window.addEventListener('vite:preloadError', (ev) => { if (recarregarUmaVez()) ev.preventDefault(); });
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
