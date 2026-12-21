@@ -14,6 +14,7 @@ const TIPOS = {
   pedido_para_aceitar: [Flame, 'azul'],
   nao_aceito: [CircleX, 'amarelo'],
   aceite_perdido: [Clock, 'cinza'],
+  pesquisa: [CircleCheck, 'verde'],
   oferta_aceita: [CircleCheck, 'verde'],
   oferta_recusada: [CircleX, 'cinza'],
   aceito: [PackageCheck, 'azul'],

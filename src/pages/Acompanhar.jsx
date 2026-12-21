@@ -42,7 +42,7 @@ export default function Acompanhar() {
             <small>Só diga o código quando o gás estiver na porta.</small>
           </div>
           <div className="cartao centro">
-            <h2>{dados.chegou_em ? 'O entregador chegou!' : dados.status === 'em_rota' ? 'O gás saiu para entrega' : 'Pedido confirmado'}</h2>
+            <h2>{dados.chegou_em ? 'O entregador chegou!' : dados.status === 'em_rota' ? 'O pedido saiu para entrega' : 'Pedido aceito'}</h2>
             <p><strong>{dados.revenda_nome}</strong> · {moeda(dados.valor)}</p>
             {faltam > 0
               ? <p>Chega em até <span className="contagem">{mmss(faltam)}</span><br /><small className="suave">prazo: {hora(prazo.toISOString())}</small></p>

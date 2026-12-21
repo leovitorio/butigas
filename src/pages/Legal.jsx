@@ -39,6 +39,7 @@ const PRIVACIDADE = [
       <li>Nome, endereço e localização da revenda, CNPJ, registro na ANP, raio de entrega, horários e itens vendidos (gás e água).</li>
       <li>Nome, papel (dono, atendente ou entregador) e celular de cada pessoa da equipe, usado para entrar no app com o código enviado por SMS. Quem entra por link de acesso tem só o nome do link e o papel, sem celular.</li>
       <li>Em cada entrega, o nome de quem entregou, como estava na hora da entrega. Ele continua no histórico e no desempenho da revenda mesmo se a pessoa for renomeada ou excluída da equipe.</li>
+      <li>Respostas à pesquisa de parceria (se quer ser parceira, a comissão que considera justa e o período da fatura), ligadas à revenda que respondeu.</li>
       <li>Opções mostradas, aceites e o tempo para aceitar, entregas, tempo de entrega, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
       <li>No pagamento por Pix, os dados bancários ficam com o Mercado Pago e o seu banco: o {EMPRESA.marca} recebe só a confirmação do pagamento.</li>
     </ul>

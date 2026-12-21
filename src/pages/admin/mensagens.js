@@ -34,8 +34,8 @@ export const mensagemCodigo = (nome, telefone, codigo) => [
 
 // Convite para o depósito que ainda não entrou: apresenta o app e leva o link de entrada.
 // Sem código: no link, o dono toca em "Receber código" e pede o dele.
-// e termina com o link (a prévia do WhatsApp mostra a logo do Butigás). Sem emojis.
-export const mensagemConvite = (nome, telefone) => [
+// e termina com o link da pesquisa de parceria (próprio do depósito, aceita uma resposta só). Sem emojis.
+export const mensagemConvite = (nome, telefone, tokenPesquisa) => [
   '*Butigás · Seu depósito no app de gás*',
   '',
   `Olá, *${nome}*! Tudo bem?`,
@@ -62,6 +62,13 @@ export const mensagemConvite = (nome, telefone) => [
   'Qualquer dúvida, é só responder esta mensagem. Vai ser um prazer ajudar a trazer mais clientes e vendas para o seu negócio.',
   '',
   `${SITE}/empresa/login/?tel=${soDigitos(telefone).replace(/^55(?=\d{10,11}$)/, '')}`,
+  ...(tokenPesquisa ? [
+    '',
+    '*Pesquisa rápida (menos de 1 minuto):*',
+    'Queremos ouvir você: se gostaria de ser parceiro, qual comissão considera justa e se prefere a fatura semanal ou mensal. O link é só do seu depósito.',
+    '',
+    `${SITE}/pesquisa/${tokenPesquisa}`,
+  ] : []),
 ].join('\n');
 
 // Abre o WhatsApp com uma mensagem que depende do banco. A aba abre já no clique:

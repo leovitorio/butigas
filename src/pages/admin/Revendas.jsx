@@ -74,7 +74,10 @@ export default function Revendas() {
     const dono = r.membros.find((m) => m.ativo && m.papel === 'dono' && m.telefone);
     if (!dono) { setMsg({ tipo: 'erro', texto: `${r.nome} não tem dono ativo com WhatsApp. Peça para o dono se cadastrar de novo em Cadastrar meu depósito.` }); return; }
     try {
-      await abrirWhatsAppCom(async () => ({ telefone: dono.telefone, texto: mensagemConvite(r.nome, dono.telefone) }));
+      await abrirWhatsAppCom(async () => {
+        const token = await rpc(sb, 'admin_link_pesquisa', { p_revenda_id: r.id }); // link da pesquisa, no final da mensagem
+        return { telefone: dono.telefone, texto: mensagemConvite(r.nome, dono.telefone, token) };
+      });
       setMsg({ tipo: 'ok', texto: `Convite de ${r.nome} pronto para ${telefoneBonito(dono.telefone)}. Quando ele pedir o código pelo link, você recebe o aviso.` });
     } catch (err) { setMsg({ tipo: 'erro', texto: erroRevenda(err) }); }
   }

@@ -27,6 +27,8 @@ const EmpresaAcesso = tela(() => import('./pages/empresa/Acesso.jsx'));
 const EmpresaDados = tela(() => import('./pages/empresa/Dados.jsx'));
 
 const Legal = tela(() => import('./pages/Legal.jsx'));
+const PesquisaParceria = tela(() => import('./pages/Pesquisa.jsx'));
+const AdminPesquisa = tela(() => import('./pages/admin/Pesquisa.jsx'));
 const AdminLogin = tela(() => import('./pages/admin/Login.jsx'));
 const AdminLayout = tela(() => import('./pages/admin/AdminLayout.jsx'));
 const AdminVisao = tela(() => import('./pages/admin/Visao.jsx'));
@@ -62,6 +64,7 @@ export default function App() {
         <Route path="/privacidade" element={<Legal />} />
         <Route path="/termos" element={<Legal />} />
         <Route path="/termos-revendas" element={<Legal />} />
+        <Route path="/pesquisa/:token" element={<PesquisaParceria />} />
 
         <Route path="/empresa/login" element={<EmpresaLogin />} />
         <Route path="/empresa/cadastro" element={<EmpresaCadastro />} />
@@ -88,6 +91,7 @@ export default function App() {
           <Route path="tags" element={<Navigate to="/admin" replace />} /> {/* avisos antigos do sininho */}
           <Route path="otp" element={<AdminOtp />} />
           <Route path="etiquetas" element={<AdminEtiquetas />} />
+          <Route path="pesquisa" element={<AdminPesquisa />} />
           <Route path="faturas" element={<AdminFaturas />} />
           <Route path="empresa" element={<AdminEmpresa />} />
         </Route>
