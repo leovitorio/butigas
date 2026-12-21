@@ -18,7 +18,7 @@ function telefoneInternacional(t) {
 export const mensagemCodigo = (nome, telefone, codigo) => [
   '*Butigás · Código de acesso*',
   '',
-  nome ? `Olá, *${nome}*!` : 'Olá!',
+  'Olá!',
   'Seu código para entrar no painel do depósito é:',
   '',
   `*${codigo}*`,

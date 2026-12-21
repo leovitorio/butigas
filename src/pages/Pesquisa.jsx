@@ -60,7 +60,7 @@ export default function Pesquisa() {
       <form noValidate className="cartao pilha pesquisa" onSubmit={enviar}>
         <div>
           <span className="pesquisa-icone" aria-hidden="true"><Handshake size={28} /></span>
-          <h1>Olá, {dados.deposito}!</h1>
+          <h1>Olá! Tudo bem?</h1>
           <p className="suave">São só 3 perguntas, menos de 1 minuto. A sua opinião ajuda a montar a parceria com o Butigás.</p>
         </div>
 
