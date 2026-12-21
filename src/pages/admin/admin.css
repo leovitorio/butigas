@@ -117,8 +117,14 @@
 .pausar-pedidos { color: var(--vermelho); border-color: #f1c4c4; }
 
 /* Etiquetas NFC */
-.etiqueta-codigo { display: grid; gap: 0.15rem; padding: 0.7rem 0.9rem; border-radius: var(--raio-p, 12px); background: var(--azul-claro); }
-.etiqueta-codigo strong { font-size: 1.6rem; letter-spacing: 0.12em; color: var(--chama-escura); font-variant-numeric: tabular-nums; }
+.etiqueta-destinos { display: grid; gap: 0.5rem; }
+.etiqueta-destino { display: flex; align-items: flex-start; gap: 0.7rem; width: 100%; padding: 0.75rem 0.9rem; text-align: left; font: inherit; color: var(--texto); background: #fff; border: 1.5px solid var(--borda); border-radius: var(--raio-p, 12px); cursor: pointer; transition: all var(--transicao, .2s); }
+.etiqueta-destino svg { flex: 0 0 auto; margin-top: 0.1rem; color: var(--texto-suave); }
+.etiqueta-destino span { display: grid; gap: 0.15rem; }
+.etiqueta-destino small { color: var(--texto-suave); }
+.etiqueta-destino.ativo { border-color: var(--chama); background: var(--azul-claro); box-shadow: 0 0 0 3px var(--chama-anel, rgba(16,79,162,.15)); }
+.etiqueta-destino.ativo svg { color: var(--chama); }
+.etiqueta-destino:disabled { opacity: 0.6; cursor: default; }
 .quebra { overflow-wrap: anywhere; }
 .etiqueta-espera { display: grid; justify-items: center; gap: 0.6rem; padding: 1rem; text-align: center; }
 .etiqueta-pulso { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; color: #fff; background: var(--chama); animation: etiqueta-pulso 1.4s ease-out infinite; }

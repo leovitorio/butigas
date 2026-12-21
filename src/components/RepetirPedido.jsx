@@ -35,6 +35,12 @@ export default function RepetirPedido({ onFala, onRolar }) {
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onRolar?.(); }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sem nenhum pedido para repetir, já começa um pedido novo
+  useEffect(() => {
+    if (!res?.nada) return undefined;
+    const t = setTimeout(() => onFala?.('pedir'), 1600);
+    return () => clearTimeout(t);
+  }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!res) return <Carregando texto="Procurando o seu último pedido…" />;
   if (res.erro) return <p className="assistente-aviso erro" role="alert">{res.erro}</p>;
@@ -46,8 +52,7 @@ export default function RepetirPedido({ onFala, onRolar }) {
   }
   if (res.nada) {
     return (
-      <p className="assistente-aviso">Ainda não encontrei nenhum pedido neste aparelho para repetir. Que tal fazer o pedido agora? É rapidinho!
-        <button type="button" className="btn btn-peq mt" onClick={() => onFala?.('pedir')}>Fazer pedido</button></p>
+      <p className="assistente-aviso" role="status">Ainda não encontrei nenhum pedido neste aparelho para repetir, então vamos fazer um agora! É rapidinho.</p>
     );
   }
   const u = res.ultimo;

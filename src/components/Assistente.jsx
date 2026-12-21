@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, MessageCircle, RotateCcw, Search, X } from 'lucide-react';
 import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
@@ -13,6 +13,7 @@ import { CarregandoNoLugar, useCarregandoNoAssistente } from '../lib/carregando.
 import { excluirMeusDados } from '../lib/meusDados.js';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../lib/instalar.js';
 import PassosIphone from './PassosIphone.jsx';
+import { LINK_PEDIR_DE_NOVO } from '../lib/links.js';
 import './assistente.css';
 
 // Conversa guiada: resposta, ação dentro da conversa ou atalho, e os próximos assuntos
@@ -47,6 +48,9 @@ function conversaGuardada() {
     return { aberto: Boolean(c?.aberto), conversa: (c?.conversa || []).filter((id) => ASSUNTOS[id]) };
   } catch { return { aberto: false, conversa: [] }; }
 }
+// Etiqueta NFC ou link com ?jaozin=pedir-de-novo: o Jãozin abre direto no "Pedir de novo"
+// (sem pedido anterior neste aparelho, já começa um pedido novo)
+const pedidoPelaEtiqueta = () => { try { return new URLSearchParams(window.location.search).get('jaozin') === LINK_PEDIR_DE_NOVO; } catch { return false; } };
 // Bom dia, boa tarde ou boa noite, pela hora do aparelho
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const telefoneOk = (t) => [10, 11].includes(soDigitos(t).length);
@@ -54,7 +58,8 @@ const erroAmigavel = (e) => (/could not find the function/i.test(String(e?.messa
 
 // Jãozin: assistente flutuante da apresentação
 export default function Assistente() {
-  const [guardada] = useState(conversaGuardada);
+  const [pelaEtiqueta] = useState(pedidoPelaEtiqueta);
+  const [guardada] = useState(() => (pelaEtiqueta ? { aberto: true, conversa: [jaPediuAqui() ? 'repetir' : 'pedir'] } : conversaGuardada()));
   const [aberto, setAberto] = useState(guardada.aberto);
   const [balao, setBalao] = useState(false);
   const [conversa, setConversa] = useState(guardada.conversa); // assuntos já perguntados, em ordem
@@ -116,6 +121,9 @@ export default function Assistente() {
 
   // Segredo do admin: segurar o Jãozin por 5 segundos abre o login do painel (toque normal abre a conversa)
   const navegar = useNavigate();
+  const { pathname } = useLocation();
+  // Tira o ?jaozin do endereço: atualizar a página não recomeça o pedido
+  useEffect(() => { if (pelaEtiqueta) navegar(pathname, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const relogioSegredo = useRef(null);
   const segurou = useRef(false);
   function comecarSegurar() {
