@@ -17,15 +17,14 @@ export function identificacao(comDocumento = false) {
   ].filter(Boolean).join(' · ');
 }
 
-/** Links legais e identificação da empresa, para os rodapés do site. */
+/** Links legais para os rodapés do site. O responsável aparece só nas páginas legais. */
 export default function RodapeLegal({ className = '' }) {
-  const id = identificacao();
   return (
     <footer className={`rodape-legal ${className}`}>
       <nav aria-label="Documentos legais">
         {DOCS.map(({ caminho, nome }) => <Link key={caminho} to={caminho}>{nome}</Link>)}
       </nav>
-      <small>{EMPRESA.marca} · Gás de cozinha do depósito mais perto{id && ` · ${id}`}</small>
+      <small>{EMPRESA.marca} · Gás de cozinha do depósito mais perto</small>
     </footer>
   );
 }
