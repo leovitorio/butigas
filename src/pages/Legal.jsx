@@ -174,7 +174,7 @@ const TERMOS_REVENDA = [
     <ul>
       <li>A revenda aparece nas opções dos clientes com os valores que cadastrou. Ao aceitar um pedido, ela se compromete com esse preço e com o prazo estimado mostrado ao cliente.</li>
       <li>O pedido escolhido pelo cliente deve ser aceito em até 1 minuto. Sem aceite, o pedido passa para outra revenda.</li>
-      <li>Cada entregador só pega uma nova entrega depois de finalizar a que está com ele.</li>
+      <li>Cada entregador leva até 3 entregas ao mesmo tempo; para pegar outra, precisa finalizar uma delas.</li>
       <li>Mantenha atualizados o endereço, o raio de entrega, os horários de atendimento e os itens vendidos (gás e água).</li>
       <li>A entrega só se conclui com o código de 4 números informado pelo cliente. Nunca peça o código antes de entregar o botijão.</li>
       <li>A pontualidade, o número de entregas e a taxa de aceite podem aparecer para os clientes e influenciar a ordem das opções.</li>

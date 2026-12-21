@@ -13,13 +13,13 @@ import { ativarPush, avisarPedidoNovo, pushPermitido, pushSuportado } from '../.
 import PassosIphone from '../../components/PassosIphone.jsx';
 
 const MOTIVO = {
-  entrega_em_andamento: 'Finalize a entrega que está com você para aceitar outra.',
+  entrega_em_andamento: 'Você já está com 3 entregas em andamento. Finalize uma para aceitar outra.',
 };
 const ERRO_ACEITE = {
   prazo_aceite_encerrado: 'O minuto para aceitar acabou e o pedido passou para outro depósito.',
   pedido_indisponivel: 'Este pedido não está mais disponível.',
   ja_aceito: 'Este pedido já foi aceito pelo seu depósito.',
-  entrega_em_andamento: 'Finalize a entrega que está com você para aceitar outra.',
+  entrega_em_andamento: 'Você já está com 3 entregas em andamento. Finalize uma para aceitar outra.',
   bloqueada_financeiro: 'Depósito bloqueado por pendência financeira: o pedido foi para outro depósito.',
   limite_pendentes: 'Você já tem o máximo de entregas pendentes: o pedido foi para outro depósito.',
 };

@@ -1951,31 +1951,36 @@ async function main() {
   }
 
   {
-    console.log('\n18s. Entregador só pega outra entrega depois de finalizar a atual');
+    console.log('\n18s. Cada entregador leva até 3 entregas ao mesmo tempo');
     await limparPendentes();
     await precos(R1, 115);
     const mEnt = (await q1(`select id from revenda_membros where user_id=$1`, [entreg1])).id;
     const outrosEnt = (await q1(`select count(*)::int n from revenda_membros where revenda_id=$1 and ativo and papel='entregador'`, [R1])).n;
-    const cA = await clienteComTag(), cB = await clienteComTag();
-    const pA = await criarPedido(cA);
-    await ofertar(dono1, pA);
-    const acA = await aceitar(cA, await ofertaDe(pA, R1), entreg1);
-    esperar('o entregador aceita o pedido e fica com a entrega', acA.ok && (await q1(`select entregador_membro_id m from pedidos where id=$1`, [pA])).m === mEnt, acA);
-    const nEnt = (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='pedido_para_aceitar'`, [entreg1])).n;
-    const pB = await criarPedido(cB);
-    await ofertar(dono1, pB); await escolher(cB, await ofertaDe(pB, R1));
-    esperar('entregador com entrega em andamento não é avisado do novo pedido', (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='pedido_para_aceitar'`, [entreg1])).n === nEnt);
-    if (outrosEnt === 1) esperar('sem entregador livre, dono é avisado', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='pedido_para_aceitar' and criado_em > now() - interval '1 minute'`, [dono1])));
-    const lst = (await como(su, entreg1, `select * from pedidos_para_aceitar()`)).find((l) => l.pedido_id === pB);
+    const avisos = async () => (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='pedido_para_aceitar'`, [entreg1])).n;
+    const pegar = async () => { const c = await clienteComTag(); const p = await criarPedido(c); await ofertar(dono1, p); return { c, p }; };
+    const A = await pegar();
+    const acA = await aceitar(A.c, await ofertaDe(A.p, R1), entreg1);
+    esperar('o entregador aceita o pedido e fica com a entrega', acA.ok && (await q1(`select entregador_membro_id m from pedidos where id=$1`, [A.p])).m === mEnt, acA);
+    const B = await pegar();
+    let n0 = await avisos(); await escolher(B.c, await ofertaDe(B.p, R1));
+    esperar('com 1 entrega, ainda é avisado do próximo pedido', (await avisos()) === n0 + 1);
+    esperar('e aceita a segunda entrega', (await aceitarPedido(entreg1, B.p)).ok);
+    const C = await pegar(); await escolher(C.c, await ofertaDe(C.p, R1));
+    esperar('e a terceira', (await aceitarPedido(entreg1, C.p)).ok);
+    const D = await pegar();
+    n0 = await avisos(); await escolher(D.c, await ofertaDe(D.p, R1));
+    esperar('com 3 entregas, não é avisado de um novo pedido', (await avisos()) === n0);
+    if (outrosEnt === 1) esperar('sem entregador com vaga, o dono é avisado', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='pedido_para_aceitar' and criado_em > now() - interval '1 minute'`, [dono1])));
+    const lst = (await como(su, entreg1, `select * from pedidos_para_aceitar()`)).find((l) => l.pedido_id === D.p);
     esperar('na lista dele, o pedido aparece sem poder aceitar', lst && lst.pode_aceitar === false, lst);
-    const tent = await aceitarPedido(entreg1, pB);
-    esperar('e ele não consegue aceitar', tent.ok === false && tent.erro === 'entrega_em_andamento', tent);
-    esperar('o pedido continua esperando o aceite', (await q1(`select status from ofertas where id=$1`, [await ofertaDe(pB, R1)])).status === 'aguardando_aceite');
-    esperar('o dono aceita', (await aceitarPedido(dono1, pB)).ok);
-    await esperarErro('o dono não passa a entrega para quem está ocupado', () => um(su, dono1, `select atribuir_entregador($1,$2)`, [pB, mEnt]), 'entregador_ocupado');
-    await esperarErro('o entregador ocupado não pega a entrega', () => um(su, entreg1, `select aceitar_entrega($1)`, [pB]), 'entrega_em_andamento');
-    await um(su, dono1, `select confirmar_entrega($1,$2)`, [pA, acA.codigo_entrega]);
-    esperar('finalizada a entrega, ele pode pegar a próxima', (await um(su, entreg1, `select aceitar_entrega($1) as r`, [pB])).r.ok);
+    const tent = await aceitarPedido(entreg1, D.p);
+    esperar('e ele não consegue aceitar a quarta', tent.ok === false && tent.erro === 'entrega_em_andamento', tent);
+    esperar('o pedido continua esperando o aceite', (await q1(`select status from ofertas where id=$1`, [await ofertaDe(D.p, R1)])).status === 'aguardando_aceite');
+    esperar('o dono aceita', (await aceitarPedido(dono1, D.p)).ok);
+    await esperarErro('o dono não passa a quarta entrega para quem já tem 3', () => um(su, dono1, `select atribuir_entregador($1,$2)`, [D.p, mEnt]), 'entregador_ocupado');
+    await esperarErro('nem o entregador pega a quarta', () => um(su, entreg1, `select aceitar_entrega($1)`, [D.p]), 'entrega_em_andamento');
+    await um(su, dono1, `select confirmar_entrega($1,$2)`, [A.p, acA.codigo_entrega]);
+    esperar('finalizada uma entrega, ele pode pegar a próxima', (await um(su, entreg1, `select aceitar_entrega($1) as r`, [D.p])).r.ok);
     await limparPendentes();
   }
 
