@@ -210,3 +210,22 @@ begin
   returning id into v_id;
   return v_id;
 end $$;
+
+-- O perfil de quem entra por link é escolhido na criação e não muda depois
+create or replace function public.alterar_papel_membro(p_membro_id uuid, p_papel text)
+returns json language plpgsql security definer set search_path = public as $$
+declare m revenda_membros; alvo revenda_membros;
+begin
+  m := public._exigir_membro(array['dono']);
+  if p_papel not in ('dono','atendente','entregador') then raise exception 'papel_invalido'; end if;
+  select * into alvo from revenda_membros where id = p_membro_id and revenda_id = m.revenda_id for update;
+  if alvo.id is null then raise exception 'membro_inexistente'; end if;
+  if alvo.link_token is not null and p_papel <> alvo.papel then raise exception 'papel_link_fixo'; end if;
+  if p_papel = 'dono' and alvo.telefone is null then raise exception 'papel_invalido'; end if;
+  if alvo.papel = 'dono' and p_papel <> 'dono'
+     and (select count(*) from revenda_membros where revenda_id = m.revenda_id and papel = 'dono' and ativo) <= 1 then
+    raise exception 'ultimo_dono';
+  end if;
+  update revenda_membros set papel = p_papel where id = alvo.id;
+  return json_build_object('ok', true);
+end $$;

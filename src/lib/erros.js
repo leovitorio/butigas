@@ -93,6 +93,7 @@ const MENSAGENS = {
   minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
   entrega_de_outro: 'Outro entregador já pegou esta entrega.',
   membro_ativo: 'Desative o membro antes de excluir.',
+  papel_link_fixo: 'O perfil de quem entra por link não muda. Crie um novo link com o outro perfil.',
   membro_com_entrega: 'Este membro está com uma entrega em andamento. Passe a entrega para outro antes de excluir.',
   muitos_membros: 'Limite de 50 membros ativos. Desative quem não usa mais.',
   deposito_com_entregas: 'Há entregas em andamento. Conclua ou cancele essas entregas antes de excluir o depósito.',

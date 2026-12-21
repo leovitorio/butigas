@@ -1409,7 +1409,8 @@ async function main() {
 
     await um(su, dono1, `select renomear_membro($1, 'Moto 1')`, [l1.membro_id]);
     esperar('o dono renomeia o link', (await q1(`select nome from revenda_membros where id = $1`, [l1.membro_id])).nome === 'Moto 1');
-    await esperarErro('membro de link não vira dono', () => um(su, dono1, `select alterar_papel_membro($1, 'dono')`, [l1.membro_id]), 'papel_invalido');
+    await esperarErro('membro de link não vira dono', () => um(su, dono1, `select alterar_papel_membro($1, 'dono')`, [l1.membro_id]), 'papel_link_fixo');
+    await esperarErro('o perfil do link não muda depois de criado', () => um(su, dono1, `select alterar_papel_membro($1, 'atendente')`, [l1.membro_id]), 'papel_link_fixo');
     const novo = (await um(su, dono1, `select novo_link_membro($1) as r`, [l1.membro_id])).r;
     esperar('trocar o link desliga o antigo', novo.token !== l1.token && (await entrar(l1.token)).ok === false && (await entrar(novo.token)).ok === true);
     await um(su, dono1, `select desativar_membro($1)`, [l1.membro_id]);

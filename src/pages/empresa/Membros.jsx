@@ -105,10 +105,14 @@ export default function Membros() {
               </div>
               {m.ativo ? (
                 <div className="pilha mt">
-                  <Selecao value={m.papel} disabled={ocupado || m.sou_eu}
-                    onChange={(e) => executar(() => rpc(sb, 'alterar_papel_membro', { p_membro_id: m.id, p_papel: e.target.value }), 'Perfil atualizado.')}>
-                    {Object.entries(m.por_link ? PAPEIS_LINK : PAPEIS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </Selecao>
+                  {m.por_link ? (
+                    <span className="selo selo-info membro-perfil">{PAPEIS_LINK[m.papel] || m.papel}</span>
+                  ) : (
+                    <Selecao value={m.papel} disabled={ocupado || m.sou_eu}
+                      onChange={(e) => executar(() => rpc(sb, 'alterar_papel_membro', { p_membro_id: m.id, p_papel: e.target.value }), 'Perfil atualizado.')}>
+                      {Object.entries(PAPEIS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </Selecao>
+                  )}
                   {m.por_link && m.link_token && (
                     <div className="membro-acoes">
                       <a className="btn btn-sec btn-peq" target="_blank" rel="noreferrer" href={urlWhatsApp('', mensagemLink(m, deposito))}><MessageCircle size={17} />Enviar</a>
@@ -117,7 +121,12 @@ export default function Membros() {
                       <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => setTrocando(m)}><RefreshCw size={17} />Novo link</button>
                     </div>
                   )}
-                  {!m.sou_eu && <button type="button" className="btn btn-perigo btn-bloco btn-peq" disabled={ocupado} onClick={() => setDesativando(m)}>Desativar</button>}
+                  {!m.sou_eu && (
+                    <div className="membro-acoes">
+                      <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => setDesativando(m)}>Desativar</button>
+                      {perfil.papel === 'dono' && <button type="button" className="btn btn-perigo btn-peq" disabled={ocupado} onClick={() => setExcluindo(m)}><Trash2 size={17} />Excluir</button>}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="membro-acoes mt">
@@ -190,9 +199,19 @@ export default function Membros() {
         {desativando && <p>{nomeDe(desativando)} perde o acesso na hora e é desconectado de todos os aparelhos.</p>}
       </Confirmacao>
       <Confirmacao aberto={Boolean(excluindo)} titulo="Excluir este membro?" textoSim="Excluir" perigo
-        onSim={() => { const m = excluindo; setExcluindo(null); executar(() => rpc(sb, 'excluir_membro', { p_membro_id: m.id }), `${nomeDe(m)} excluído.`); }}
+        onSim={() => {
+          const m = excluindo; setExcluindo(null);
+          executar(async () => {
+            if (m.ativo) {
+              const { data, error } = await sb.functions.invoke('encerrar-sessoes-membro', { body: { membro_id: m.id } });
+              if (error) throw error;
+              if (data?.erro) throw new ErroApp(data.erro);
+            }
+            return rpc(sb, 'excluir_membro', { p_membro_id: m.id });
+          }, `${nomeDe(m)} excluído.`);
+        }}
         onNao={() => setExcluindo(null)}>
-        {excluindo && <p>{nomeDe(excluindo)} sai da lista e não pode mais ser reativado{excluindo.por_link ? ': o link deixa de funcionar para sempre' : ''}. As entregas que fez continuam no histórico com o nome que tinha na hora da entrega.</p>}
+        {excluindo && <p>{nomeDe(excluindo)} perde o acesso na hora, sai da lista e não pode mais ser reativado{excluindo.por_link ? ': o link deixa de funcionar para sempre' : ''}. As entregas que fez continuam no histórico com o nome que tinha na hora da entrega.</p>}
       </Confirmacao>
     </div>
   );
