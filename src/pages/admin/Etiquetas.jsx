@@ -8,6 +8,9 @@ import { SITE_ABERTO } from '../../lib/site.js';
 
 // Gravar etiquetas NFC (Web NFC: só o Chrome do Android grava pelo navegador).
 // Cada etiqueta recebe o link do ímã, /t/CÓDIGO: encostar o celular abre o pedido daquele endereço.
+// Travar a etiqueta (somente leitura) está desligado: sem trava, dá para regravar se precisar.
+// Para voltar a oferecer a opção na tela, troque para true.
+const PERMITIR_TRAVAR = false;
 const temNfc = typeof window !== 'undefined' && 'NDEFReader' in window;
 const linkDo = (codigo) => `${SITE_ABERTO}/t/${codigo}`;
 const loteDeHoje = () => `NFC-${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(/-/g, '')}`;
@@ -54,12 +57,12 @@ export default function Etiquetas() {
       const ndef = new window.NDEFReader();
       await ndef.write({ records: [{ recordType: 'url', data: linkDo(cod) }] }, { signal: ctrl.signal, overwrite: true });
       let travou = false;
-      if (travar && typeof ndef.makeReadOnly === 'function') {
+      if (PERMITIR_TRAVAR && travar && typeof ndef.makeReadOnly === 'function') {
         try { await ndef.makeReadOnly({ signal: ctrl.signal }); travou = true; } catch { /* gravou, mas não travou */ }
       }
       setGravadas((g) => [{ codigo: cod, travou, em: new Date() }, ...g]);
       setCodigo(null); // a próxima etiqueta recebe um código novo
-      setMsg({ tipo: 'ok', texto: `Etiqueta gravada com o código ${cod}${travar ? (travou ? ' e travada' : ', mas não foi possível travar') : ''}. Encoste a próxima.` });
+      setMsg({ tipo: 'ok', texto: `Etiqueta gravada com o código ${cod}${PERMITIR_TRAVAR && travar ? (travou ? ' e travada' : ', mas não foi possível travar') : ''}. Encoste a próxima.` });
     } catch (e) {
       if (e?.name !== 'AbortError') setMsg({ tipo: 'erro', texto: erroNfc(e) });
     } finally { setEstado('parado'); cancelar.current = null; }
@@ -112,11 +115,13 @@ export default function Etiquetas() {
           <label className="campo"><span>Lote</span>
             <input value={lote} maxLength={40} onChange={(e) => setLote(e.target.value)} disabled={estado !== 'parado'} />
           </label>
+          {PERMITIR_TRAVAR && (
           <label className="linha" style={{ gap: '0.5rem', alignItems: 'flex-start' }}>
             <input type="checkbox" checked={travar} onChange={(e) => setTravar(e.target.checked)} disabled={estado !== 'parado'} style={{ marginTop: '0.25rem' }} />
             <span><Lock size={15} /> Travar a etiqueta depois de gravar<br />
               <small className="suave">Ninguém consegue regravar com outro link. Não tem como desfazer.</small></span>
           </label>
+          )}
 
           {codigo && (
             <div className="etiqueta-codigo">
@@ -174,10 +179,10 @@ export default function Etiquetas() {
           <h2>Gravadas agora ({gravadas.length})</h2>
           <div className="tabela-rolagem">
             <table className="tabela">
-              <thead><tr><th>Código</th><th>Travada</th><th>Hora</th></tr></thead>
+              <thead><tr><th>Código</th>{PERMITIR_TRAVAR && <th>Travada</th>}<th>Hora</th></tr></thead>
               <tbody>
                 {gravadas.map((g) => (
-                  <tr key={g.codigo}><td><strong>{g.codigo}</strong></td><td>{g.travou ? 'Sim' : 'Não'}</td>
+                  <tr key={g.codigo}><td><strong>{g.codigo}</strong></td>{PERMITIR_TRAVAR && <td>{g.travou ? 'Sim' : 'Não'}</td>}
                     <td>{g.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</td></tr>
                 ))}
               </tbody>
