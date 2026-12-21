@@ -149,7 +149,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     if (posicao.current?.lugar === lugar(end)) return true;
     setOcupado(true);
     try {
-      const pos = await acharNoMapa({ rua: ruaENumero(end), bairro: end.bairro.trim(), municipio: end.municipio.trim() });
+      const pos = await acharNoMapa({ rua: ruaENumero(end), bairro: end.bairro.trim(), municipio: end.municipio.trim(), cep: end.cep });
       if (!pos) { setErro({ codigo: 'localizacao_invalida' }); return false; }
       posicao.current = { lugar: lugar(end), ...pos };
       return true;

@@ -31,7 +31,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     setErro(null); setTela(null);
     try {
       if (convite.tem_posicao) { await aceitar({}); return; }
-      const pos = await acharNoMapa({ rua: convite.endereco, bairro: convite.bairro, municipio: convite.municipio });
+      const pos = await acharNoMapa({ rua: convite.endereco, bairro: convite.bairro, municipio: convite.municipio, cep: convite.cep });
       if (pos) await aceitar({ p_lat: pos.lat, p_lng: pos.lng });
       else setTela('local');
     } catch (e) { setErro(e); setTela('falha'); }
@@ -67,7 +67,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
-      const pos = local || await acharNoMapa({ rua, bairro, municipio: convite.municipio });
+      const pos = local || await acharNoMapa({ rua, bairro, municipio: convite.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       await aceitar({ p_lat: pos.lat, p_lng: pos.lng, p_endereco: rua, p_bairro: bairro || null });
     } catch (err) { setErro(err); } finally { setOcupado(false); }

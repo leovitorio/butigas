@@ -62,7 +62,7 @@ const PRIVACIDADE = [
       <li><strong>Supabase</strong>: banco de dados, contas e funções do app.</li>
       <li><strong>GitHub Pages</strong>: hospedagem do site.</li>
       <li><strong>Mercado Pago</strong>: cobranças Pix das faturas das revendas.</li>
-      <li><strong>ViaCEP e OpenStreetMap</strong>: o CEP, o endereço ou a posição informados são enviados a esses serviços para achar o endereço e o ponto no mapa.</li>
+      <li><strong>ViaCEP, AwesomeAPI e OpenStreetMap</strong>: o CEP, o endereço ou a posição informados são enviados a esses serviços para achar o endereço e o ponto no mapa (à AwesomeAPI vai só o CEP).</li>
       <li><strong>Comtele</strong>: envio por SMS dos códigos de confirmação do celular e de acesso das revendas (recebe só o número e o código).</li>
       <li><strong>WhatsApp</strong>: envio de códigos de acesso às revendas, quando o SMS não chega.</li>
       <li><strong>Autoridades</strong>, quando a lei exigir.</li>

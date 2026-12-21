@@ -31,7 +31,7 @@ export default function NovaRevenda({ sb, onFechar, onCriada }) {
     const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
     setOcupado(true);
     try {
-      const pos = await acharNoMapa({ rua, bairro, municipio: cidade.municipio });
+      const pos = await acharNoMapa({ rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achei esse endereço no mapa. Confira a rua e o bairro: é dele que sai a distância até os pedidos.'); return; }
       await rpc(sb, 'admin_criar_revenda', {
         p_nome: nome.trim(), p_telefone: tel, p_endereco: [rua, bairro].filter(Boolean).join(' - '),

@@ -48,7 +48,7 @@ export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
-      const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio });
+      const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       await rpc(sb, 'definir_endereco_revenda', {
         p_endereco: [rua, bairro].filter(Boolean).join(' - '), p_municipio: cidade.municipio, p_regiao: cidade.regiao, p_lat: pos.lat, p_lng: pos.lng,

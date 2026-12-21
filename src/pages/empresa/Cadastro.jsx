@@ -57,7 +57,7 @@ export default function Cadastro() {
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
-      const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio });
+      const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       const r = await rpcProtegido(sb, 'cadastrar_deposito', {
         p_nome: nome.trim(), p_telefone: e164, p_endereco: [rua, bairro].filter(Boolean).join(' - '),

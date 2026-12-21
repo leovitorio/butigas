@@ -52,12 +52,47 @@ export async function enderecoDaPosicao({ lat, lng }) {
 
 export const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Procura no mapa do mais exato para o mais amplo (o Nominatim pede 1 busca por segundo)
-export async function acharNoMapa({ rua, bairro, municipio }) {
-  for (const partes of [[rua, bairro, municipio], bairro && [bairro, municipio]].filter(Boolean)) {
-    const pos = await geocodificar([...partes, 'MG', 'Brasil'].filter(Boolean).join(', ')).catch(() => null);
+// Posição do CEP (AwesomeAPI): o ponto da rua, mesmo quando ela ainda não está no OpenStreetMap.
+// Só o CEP é enviado. Confere se é da mesma cidade do endereço.
+export async function posicaoDoCep(cep, municipio) {
+  const d = String(cep || '').replace(/\D/g, '');
+  if (d.length !== 8) return null;
+  const r = await fetch(`https://cep.awesomeapi.com.br/json/${d}`, { headers: { Accept: 'application/json' } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const lat = Number(j.lat), lng = Number(j.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || (!lat && !lng)) return null;
+  if (!String(j.address || '').trim()) return null; // CEP da cidade inteira: o ponto seria o centro, não a casa
+  if (municipio && j.city && simplesGeo(j.city) !== simplesGeo(municipio)) return null;
+  return { lat, lng };
+}
+const simplesGeo = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+// Busca estruturada no Nominatim: só rua (com número, se houver) e cidade, sem o bairro,
+// que muitas vezes tem no mapa um nome diferente do dos Correios
+async function geocodificarRua(rua, municipio) {
+  const [nome, numero] = String(rua).split(/,\s*/);
+  const ruaComNumero = numero && !/^s\/?n$/i.test(numero) ? `${numero} ${nome}` : nome;
+  const p = new URLSearchParams({ format: 'jsonv2', limit: '1', countrycodes: 'br', 'accept-language': 'pt-BR', street: ruaComNumero, city: municipio, state: 'Minas Gerais', country: 'Brasil' });
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?${p}`, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error(`Nominatim respondeu ${r.status}`);
+  const j = await r.json();
+  return j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
+}
+
+// Procura no mapa do mais exato para o mais amplo (o Nominatim pede 1 busca por segundo):
+// 1) rua, número, bairro e cidade; 2) o ponto do CEP; 3) só rua e cidade; 4) o bairro.
+export async function acharNoMapa({ rua, bairro, municipio, cep }) {
+  const tentativas = [
+    rua && (() => geocodificar([rua, bairro, municipio, 'MG', 'Brasil'].filter(Boolean).join(', '))),
+    cep && (() => posicaoDoCep(cep, municipio)),
+    rua && municipio && (() => geocodificarRua(rua, municipio)),
+    bairro && (() => geocodificar([bairro, municipio, 'MG', 'Brasil'].filter(Boolean).join(', '))),
+  ].filter(Boolean);
+  for (let i = 0; i < tentativas.length; i++) {
+    const pos = await tentativas[i]().catch(() => null);
     if (pos) return pos;
-    await esperar(1100);
+    if (i < tentativas.length - 1) await esperar(1100);
   }
   return null;
 }
