@@ -65,7 +65,7 @@ export default function EmpresaLogin() {
         throw new Error('sem_acesso_empresa');
       }
       await rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {});
-      navegar(perfil.papel === 'entregador' ? '/empresa/entregas' : '/empresa', { replace: true });
+      navegar('/empresa', { replace: true }); // todos começam em Pedidos (para aceitar)
     } catch (err) { setErro(err); } finally { setOcupado(null); }
   }
 

@@ -28,7 +28,7 @@ export default function Acesso() {
         const { error } = await sb.auth.signInWithPassword({ email: r.email, password: r.senha, options: { captchaToken: await tokenCaptcha() } });
         if (error) throw error;
         await rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {});
-        navegar(r.papel === 'entregador' ? '/empresa/entregas' : '/empresa', { replace: true });
+        navegar('/empresa', { replace: true }); // todos começam em Pedidos (para aceitar)
       } catch (e) { setErro(mensagemErro(e)); }
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
