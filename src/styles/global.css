@@ -513,6 +513,16 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .aneis-lista li.feito { background: var(--chama-clara); color: var(--chama); }
 .aneis-lista li.atual { background: var(--chama); color: #fff; box-shadow: 0 0 0 4px var(--chama-anel); animation: anelPulsa 1.6s ease-in-out infinite; }
 @keyframes anelPulsa { 50% { box-shadow: 0 0 0 8px rgba(16, 79, 162, 0.08); } }
+/* Opções montadas pelo app e espera do aceite (1 minuto) */
+.oferta-selos { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.selo-opcao { background: var(--azul-claro); color: var(--chama-escura); }
+.selo-mais_barato { background: var(--verde-claro); color: #146b3c; }
+.selo-mais_rapido { background: var(--amarelo-claro); color: #7a5300; }
+.opcoes-titulo { margin: 0 0 0.6rem; }
+.aceite-barra { height: 6px; border-radius: 99px; background: var(--chama-clara); overflow: hidden; }
+.aceite-barra span { display: block; height: 100%; border-radius: inherit; background: var(--chama); transition: width 1s linear; }
+.aguardando-aceite .aceite-barra { max-width: 320px; margin: 0.4rem auto 0.8rem; }
+@media (prefers-reduced-motion: reduce) { .aceite-barra span { transition: none; } }
 .oferta-distancia { display: inline-flex; align-items: center; gap: 0.2rem; margin-left: 0.6rem; color: var(--texto-suave); font-size: 0.9rem; font-weight: 600; }
 
 /* Atendimento da revenda: botão ligado/desligado e horários */

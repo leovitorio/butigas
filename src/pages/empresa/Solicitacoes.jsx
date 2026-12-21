@@ -12,28 +12,27 @@ import { moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 
 const SITUACAO = {
-  aberta: ['Aberta para oferta', 'selo-chama'],
-  busca_perto: ['Buscando depósitos mais perto', 'selo-info'],
-  aguardando_cliente: ['Cliente escolhendo', 'selo-alerta'],
-  encerrada: ['Tempo de oferta encerrado', ''],
+  em_busca: ['Cliente escolhendo outras opções', ''],
+  nas_opcoes: ['Nas opções do cliente', 'selo-info'],
+  para_aceitar: ['Escolheu você · aceite agora', 'selo-chama'],
   em_entrega: ['Sua · em entrega', 'selo-info'],
   entregue: ['Sua · entregue', 'selo-ok'],
-  nao_escolhida: ['Cliente escolheu outra', ''],
-  outra: ['Atendida por outra', ''],
+  nao_aceita: ['Não aceito a tempo', 'selo-alerta'],
+  nao_escolhida: ['Cliente escolheu outro', ''],
+  outra: ['Atendido por outro', ''],
   expirada: ['Expirou', ''],
-  cancelada: ['Cancelada', 'selo-erro'],
+  cancelada: ['Cancelado', 'selo-erro'],
 };
+const MOTIVO = { tempo_esgotado: 'O minuto para aceitar acabou', recusou: 'Recusado pela equipe', revenda_lotada: 'Entregas pendentes no limite', revenda_indisponivel: 'Depósito indisponível' };
 const situacao = (...s) => (x) => s.includes(x.situacao);
-// Funil de pedidos abertos: Ofertas (dá para ofertar agora) → Ofertadas (sua oferta espera o cliente)
-// → Aceitas (o cliente escolheu você, entrega em andamento). Entregue fecha o pedido: só em "Entregues por você".
+// Funil: o app coloca o depósito nas opções → o cliente escolhe → a equipe aceita em 1 minuto → entrega.
 const FILTROS = [
   ['todas', 'Todas', null],
-  ['ofertas', 'Ofertas', situacao('aberta')],
-  ['ofertadas', 'Ofertadas', situacao('aguardando_cliente')],
-  ['aceitas', 'Aceitas', situacao('em_entrega')],
-  ['andamento', 'Em andamento', situacao('aberta', 'busca_perto', 'aguardando_cliente', 'encerrada', 'em_entrega')],
+  ['opcoes', 'Nas opções', situacao('nas_opcoes')],
+  ['aceitar', 'Para aceitar', situacao('para_aceitar')],
+  ['andamento', 'Em entrega', situacao('em_entrega')],
   ['minhas', 'Entregues por você', situacao('entregue')],
-  ['perdidas', 'Não atendidas por você', situacao('nao_escolhida', 'outra', 'expirada', 'cancelada')],
+  ['perdidas', 'Não atendidas por você', situacao('nao_aceita', 'nao_escolhida', 'outra', 'expirada', 'cancelada', 'em_busca')],
 ];
 const PERIODOS = [[1, 'Hoje'], [7, '7 dias'], [30, '30 dias']];
 const km = (n) => `${String(Number(n)).replace('.', ',')} km`;
@@ -76,7 +75,7 @@ export default function Solicitacoes() {
     try {
       await rpc(sb, 'definir_raio', { p_raio_km: raio });
       await recarregarPerfil();
-      setMsg({ tipo: 'ok', texto: `Raio salvo: você recebe pedidos de até ${km(raio)}.` });
+      setMsg({ tipo: 'ok', texto: `Raio salvo: você entra nas opções de pedidos até ${km(raio)}.` });
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); }
   }
 
@@ -105,7 +104,7 @@ export default function Solicitacoes() {
       <section className="cartao raio-cartao mb" aria-label="Raio de entrega">
         <div className="linha-entre">
           <div className="linha raio-titulo"><span className="atendimento-ic"><MapPin size={22} /></span>
-            <div><strong>Raio de entrega</strong><br /><span className="suave">Você recebe os pedidos feitos até esta distância do depósito.</span></div>
+            <div><strong>Raio de entrega</strong><br /><span className="suave">Você entra nas opções dos pedidos feitos até esta distância do depósito.</span></div>
           </div>
           <span className="raio-valor">{km(raio)}</span>
         </div>
@@ -144,7 +143,7 @@ export default function Solicitacoes() {
       </div>
 
       {lista.length === 0 ? (
-        <Vazio icone={ClipboardList} titulo="Nenhuma solicitação aqui">Os pedidos de gás feitos a até {km(raio)} do depósito aparecem nesta lista.</Vazio>
+        <Vazio icone={ClipboardList} titulo="Nenhuma solicitação aqui">Os pedidos feitos a até {km(raio)} do depósito aparecem nesta lista, com a situação de cada um.</Vazio>
       ) : (
         <ul className="solicitacoes">
           {lista.slice(0, qtd).map((s) => {
@@ -153,10 +152,12 @@ export default function Solicitacoes() {
               <li key={s.pedido_id} className="cartao solicitacao">
                 <div className="solicitacao-local"><strong>{s.bairro || 'Bairro não informado'}</strong><span className="suave">{s.municipio} · {km(s.distancia_km)}</span></div>
                 <span>{botijoes(s)}<br /><small className="suave">{quando(s.criado_em)}</small></span>
-                <span className="suave">{s.minha_oferta_valor != null ? `Sua oferta: ${moeda(s.minha_oferta_valor)} em ${s.minha_oferta_tempo} min` : 'Sem oferta sua'}</span>
+                <span className="suave">{s.minha_oferta_valor != null
+                  ? <>Sua opção: {moeda(s.minha_oferta_valor)} · {s.minha_oferta_tempo_de ? `${s.minha_oferta_tempo_de}–` : ''}{s.minha_oferta_tempo} min{s.motivo && MOTIVO[s.motivo] ? <><br /><small>{MOTIVO[s.motivo]}</small></> : null}</>
+                  : 'Você não entrou nas opções'}</span>
                 <span className={`selo ${cor}`}>{rotulo}</span>
                 <span className="solicitacao-acao">
-                  {s.situacao === 'aberta' && Number(s.distancia_km) <= salvo && <Link to="/empresa" className="btn btn-peq"><Flame size={17} />Ofertar</Link>}
+                  {s.situacao === 'para_aceitar' && <Link to="/empresa" className="btn btn-peq"><Flame size={17} />Aceitar</Link>}
                   {s.situacao === 'em_entrega' && <Link to="/empresa/entregas" className="btn btn-sec btn-peq"><Truck size={17} />Ver entrega</Link>}
                 </span>
               </li>

@@ -30,7 +30,7 @@ const PRIVACIDADE = [
     <ul>
       <li><strong>Nome e endereço de entrega</strong> (rua, número, complemento, bairro, cidade e CEP), que você informa no pedido.</li>
       <li><strong>Localização do aparelho</strong>, só se você tocar em “Usar minha localização” e permitir: serve para achar o endereço e calcular a distância até as revendas.</li>
-      <li><strong>Dados dos pedidos</strong>: itens pedidos (botijões e galões de água), ofertas recebidas, revenda escolhida, valores, horários e o código de entrega.</li>
+      <li><strong>Dados dos pedidos</strong>: itens pedidos (botijões e galões de água), opções mostradas, revenda escolhida, valores, horários e o código de entrega.</li>
       <li><strong>Celular</strong>, confirmado por um código enviado por SMS no primeiro pedido do aparelho: serve para evitar pedidos falsos e para a revenda escolhida falar com você durante a entrega.</li>
       <li><strong>Um identificador anônimo</strong> criado para este aparelho: não pedimos e-mail nem senha de quem compra.</li>
     </ul>
@@ -38,7 +38,7 @@ const PRIVACIDADE = [
     <ul>
       <li>Nome, endereço e localização da revenda, CNPJ, registro na ANP, raio de entrega, horários e itens vendidos (gás e água).</li>
       <li>Nome, papel (dono, atendente ou entregador) e celular de cada pessoa da equipe, usado para entrar no app com o código enviado por SMS.</li>
-      <li>Ofertas, entregas, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
+      <li>Opções mostradas, aceites, entregas, pontualidade, faturas e pagamentos. A posição do aparelho no momento em que a entrega é confirmada fica registrada como prova da entrega.</li>
       <li>No pagamento por Pix, os dados bancários ficam com o Mercado Pago e o seu banco: o {EMPRESA.marca} recebe só a confirmação do pagamento.</li>
     </ul>
     <h3>De empresas que pedem cadastro</h3>
@@ -46,7 +46,7 @@ const PRIVACIDADE = [
   </>],
   ['para-que', 'Para que usamos e com qual base legal', <>
     <ul>
-      <li><strong>Fazer o pedido chegar</strong>: mostrar o pedido às revendas da região, receber ofertas, avisar cada etapa e confirmar a entrega (execução do serviço que você pediu, art. 7º, V da LGPD).</li>
+      <li><strong>Fazer o pedido chegar</strong>: montar as opções de revendas da região, avisar a revenda escolhida, avisar cada etapa e confirmar a entrega (execução do serviço que você pediu, art. 7º, V da LGPD).</li>
       <li><strong>Usar a localização do aparelho</strong>: só com a sua permissão, que pode ser retirada no navegador a qualquer momento (consentimento, art. 7º, I).</li>
       <li><strong>Segurança e prevenção de abusos</strong>: limitar pedidos falsos, bloquear trotes e proteger contas (legítimo interesse, art. 7º, IX).</li>
       <li><strong>Cobrança das revendas e obrigações fiscais</strong>: comissões, faturas e registros financeiros (execução de contrato e cumprimento de obrigação legal, art. 7º, V e II).</li>
@@ -56,7 +56,7 @@ const PRIVACIDADE = [
   </>],
   ['compartilhamento', 'Com quem compartilhamos', <>
     <ul>
-      <li><strong>Revendas</strong>: antes da sua escolha, as revendas da região veem só o bairro, a cidade, a distância e os itens pedidos. Depois que você escolhe uma oferta, só essa revenda recebe o seu nome, o endereço completo e o celular, para entregar.</li>
+      <li><strong>Revendas</strong>: as revendas da região veem só o bairro, a cidade, a distância e os itens pedidos. Só a revenda que você escolheu e que aceitou o pedido recebe o seu nome, o endereço completo e o celular, para entregar.</li>
       <li><strong>Supabase</strong>: banco de dados, contas e funções do app.</li>
       <li><strong>GitHub Pages</strong>: hospedagem do site.</li>
       <li><strong>Mercado Pago</strong>: cobranças Pix das faturas das revendas.</li>
@@ -96,7 +96,7 @@ const PRIVACIDADE = [
 
 const TERMOS = [
   ['servico', 'O que é o ' + EMPRESA.marca, <>
-    <p>O {EMPRESA.marca} é uma plataforma de intermediação: ajuda você a encontrar revendas de gás de cozinha (GLP), os depósitos de gás, perto de você, receber ofertas de preço e prazo e acompanhar a entrega. <strong>Quem vende, entrega e emite a nota fiscal é a revenda escolhida</strong>, que é autorizada pela Agência Nacional do Petróleo (ANP) e responde pelo produto, pelo preço e pela entrega.</p>
+    <p>O {EMPRESA.marca} é uma plataforma de intermediação: ajuda você a encontrar revendas de gás de cozinha (GLP), os depósitos de gás, perto de você, comparar preço e prazo e acompanhar a entrega. <strong>Quem vende, entrega e emite a nota fiscal é a revenda escolhida</strong>, que é autorizada pela Agência Nacional do Petróleo (ANP) e responde pelo produto, pelo preço e pela entrega.</p>
     <p>Ao usar o site, você concorda com estes termos e com a <Link to="/privacidade">política de privacidade</Link>.</p>
     <p className="suave">Quem oferece a plataforma: <Identificacao /> Atendimento: <Contato />.</p>
   </>],
@@ -110,10 +110,10 @@ const TERMOS = [
   ['pedido', 'Como funciona o pedido', <>
     <ol>
       <li>Você escolhe os itens (gás, água ou os dois), a quantidade e o endereço e confirma o pedido.</li>
-      <li>As revendas abertas mais próximas enviam ofertas com preço e prazo estimado. A busca começa perto de você e se amplia se ninguém responder.</li>
-      <li>Você escolhe uma oferta dentro do tempo indicado na tela. Sem escolha a tempo, o pedido se encerra sem custo.</li>
+      <li>A plataforma mostra até 3 opções de revendas abertas que atendem o seu endereço, com o preço cadastrado pela revenda, a distância e o prazo estimado, calculado a partir das entregas já feitas.</li>
+      <li>Você escolhe uma opção dentro do tempo indicado na tela. A revenda escolhida tem 1 minuto para aceitar; se não aceitar, você recebe novas opções. Sem escolha a tempo, o pedido se encerra sem custo.</li>
       <li>A revenda leva o gás. <strong>O pagamento é feito diretamente à revenda, na entrega</strong>, pelas formas que ela aceitar. O {EMPRESA.marca} não cobra nada de quem pede.</li>
-      <li>O prazo informado é uma estimativa da revenda e pode variar por trânsito, clima ou outros imprevistos.</li>
+      <li>O prazo mostrado é uma estimativa, contada do aceite da revenda até a entrega, e pode variar por trânsito, clima ou outros imprevistos.</li>
     </ol>
   </>],
   ['codigo', 'Código de entrega', <>
@@ -121,7 +121,7 @@ const TERMOS = [
   </>],
   ['cancelamento', 'Cancelamento', <>
     <ul>
-      <li>Você pode cancelar enquanto recebe ofertas e depois de escolher, até a revenda sair para a entrega.</li>
+      <li>Você pode cancelar enquanto escolhe a revenda e depois de escolher, até a revenda sair para a entrega.</li>
       <li>Depois que o pedido saiu, o cancelamento fica liberado se o prazo estimado passar da tolerância mostrada na tela.</li>
       <li>Como o pagamento é na entrega, não há valor a devolver em pedidos cancelados.</li>
     </ul>
@@ -164,12 +164,14 @@ const TERMOS_REVENDA = [
   ['acesso', 'Acesso e equipe', <>
     <p>A entrada no painel é feita com o celular cadastrado e o código de acesso enviado por SMS. O dono da revenda cadastra atendentes e entregadores e é responsável pelo uso que eles fazem do painel. Desative na hora quem sair da equipe.</p>
   </>],
-  ['ofertas', 'Ofertas e entregas', <>
+  ['ofertas', 'Opções, aceite e entregas', <>
     <ul>
-      <li>Ao ofertar, a revenda se compromete com o preço e o prazo informados ao cliente.</li>
+      <li>A revenda aparece nas opções dos clientes com os valores que cadastrou. Ao aceitar um pedido, ela se compromete com esse preço e com o prazo estimado mostrado ao cliente.</li>
+      <li>O pedido escolhido pelo cliente deve ser aceito em até 1 minuto. Sem aceite, o pedido passa para outra revenda.</li>
+      <li>Cada entregador só pega uma nova entrega depois de finalizar a que está com ele.</li>
       <li>Mantenha atualizados o endereço, o raio de entrega, os horários de atendimento e os itens vendidos (gás e água).</li>
       <li>A entrega só se conclui com o código de 4 números informado pelo cliente. Nunca peça o código antes de entregar o botijão.</li>
-      <li>A pontualidade e o número de entregas aparecem para os clientes nas ofertas.</li>
+      <li>A pontualidade, o número de entregas e a taxa de aceite podem aparecer para os clientes e influenciar a ordem das opções.</li>
       <li>Há um limite de entregas pendentes ao mesmo tempo, mostrado no painel.</li>
       <li>Só informe “não encontrei o cliente” quando for verdade: esse aviso pode bloquear o cliente.</li>
     </ul>

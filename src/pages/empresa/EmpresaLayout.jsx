@@ -25,7 +25,7 @@ export default function EmpresaLayout() {
   const [erro, setErro] = useState(null);
   const [semSessao, setSemSessao] = useState(false);
   const notif = useNotificacoes(sb, Boolean(perfil));
-  const [contagens, setContagens] = useState({ ofertas: 0, faturas: 0 });
+  const [contagens, setContagens] = useState({ aceitar: 0, faturas: 0 });
 
   const registrou = useRef(false);
 
@@ -51,13 +51,13 @@ export default function EmpresaLayout() {
 
   // Bloqueio, horários, raio, tipos, papel e entregas pendentes mudam na hora em todas as telas
   useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'config'], recarregarPerfil, { ativo: perfil !== undefined && !convite && !semSessao, rede: false });
-  // Contadores do menu: pedidos em "Ofertas" (Solicitações) e faturas a pagar (Financeiro)
+  // Contadores do menu: pedidos esperando o aceite (Pedidos) e faturas a pagar (Financeiro)
   const carregarContagens = useCallback(async () => {
     try { setContagens(await rpc(sb, 'contagens_menu')); } catch { /* o menu fica sem número */ }
   }, [sb]);
   const comPerfil = Boolean(perfil) && !semSessao;
   useEffect(() => { if (comPerfil) carregarContagens(); }, [comPerfil, carregarContagens, perfil?.papel, perfil?.revenda?.raio_km, perfil?.revenda?.tipos_botijao]); // eslint-disable-line react-hooks/exhaustive-deps
-  useAoVivo(sb, ['pedidos', 'ofertas', 'faturas', 'revendas'], carregarContagens, { ativo: comPerfil && perfil?.papel !== 'entregador', minimo: 3000 });
+  useAoVivo(sb, ['pedidos', 'ofertas', 'faturas', 'revendas'], carregarContagens, { ativo: comPerfil, minimo: 3000 });
   // Avisos da rede: só os de pedidos dentro do raio deste depósito fazem a tela buscar de novo
   useEffect(() => { if (perfil?.revenda) definirRede(sb, { lat: perfil.revenda.lat, lng: perfil.revenda.lng, raio: perfil.revenda.raio_km }); }, [sb, perfil?.revenda?.lat, perfil?.revenda?.lng, perfil?.revenda?.raio_km]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,7 +80,7 @@ export default function EmpresaLayout() {
 
   const dono = perfil.papel === 'dono';
   const entregador = perfil.papel === 'entregador';
-  if (entregador && ['/empresa', '/empresa/solicitacoes'].includes(pathname)) return <Navigate to="/empresa/entregas" replace />;
+  if (entregador && pathname === '/empresa/solicitacoes') return <Navigate to="/empresa" replace />;
   if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
 
   return (
@@ -88,8 +88,8 @@ export default function EmpresaLayout() {
       info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
       topo={<Sininho n={notif} />}
       itens={[
-        !entregador && { para: '/empresa', Icone: Flame, nome: 'Pedidos', exato: true },
-        !entregador && { para: '/empresa/solicitacoes', Icone: ClipboardList, nome: 'Solicitações', contador: contagens.ofertas },
+        { para: '/empresa', Icone: Flame, nome: 'Pedidos', exato: true, contador: contagens.aceitar },
+        !entregador && { para: '/empresa/solicitacoes', Icone: ClipboardList, nome: 'Solicitações' },
         { para: '/empresa/entregas', Icone: Truck, nome: 'Entregas' },
         dono && { para: '/empresa/botijoes', Icone: Cylinder, nome: 'Produtos e valores' },
         dono && { para: '/empresa/horarios', Icone: CalendarClock, nome: 'Horários' },

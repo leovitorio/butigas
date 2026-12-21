@@ -105,9 +105,9 @@ const VANTAGENS = [
 
 const PASSOS = [
   { Icone: Flame, titulo: 'Escolha o gás ou a água', texto: 'Diga o tipo, a quantidade e onde entregar. Nome e endereço bastam.' },
-  { Icone: MapPin, titulo: 'A busca começa perto de você', texto: 'Começa pelos depósitos abertos mais próximos que têm o que você pediu. Sem resposta, ela vai se ampliando de 5 em 5 km.' },
-  { Icone: Tags, titulo: 'Receba ofertas', texto: 'Cada depósito manda o preço e o tempo de entrega, e você vê a distância de cada um.' },
-  { Icone: Clock, titulo: 'Fique com a melhor', texto: 'Compare preço, prazo e pontualidade e escolha em poucos toques.' },
+  { Icone: MapPin, titulo: 'O app busca perto de você', texto: 'Só entram os depósitos abertos que atendem o seu endereço e têm tudo o que você pediu.' },
+  { Icone: Tags, titulo: 'Veja 3 opções', texto: 'O mais barato, o mais perto e o mais rápido, com o preço, a distância e o tempo de entrega de cada um.' },
+  { Icone: Clock, titulo: 'Escolha e pronto', texto: 'O depósito tem 1 minuto para aceitar. Se não puder, você recebe novas opções na hora.' },
   { Icone: KeyRound, titulo: 'Confirme com o código', texto: 'O entregador só conclui a entrega com os 4 números que aparecem para você.' },
 ];
 
@@ -138,7 +138,7 @@ export default function Inicio() {
       <section className={`ini-heroi${VIDEO_NO_FUNDO ? ' com-video' : ''}`}>
         <div className="ini-heroi-texto">
           <h1><span>Ó o gás!</span> Peça agora, do depósito mais perto.</h1>
-          <p>Diga onde entregar, receba as ofertas dos depósitos abertos perto de você e escolha a melhor.</p>
+          <p>Diga onde entregar, veja as opções dos depósitos abertos perto de você e escolha a melhor.</p>
           <div className="inicio-acoes">
             <Link to="/pedir" className="btn btn-gigante inicio-pedir"><Flame />Pedir gás agora</Link>
             <Link to="/meus-pedidos" className="btn btn-gigante ini-vidro"><ClipboardList />Meus pedidos</Link>

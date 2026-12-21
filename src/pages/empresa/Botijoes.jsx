@@ -14,8 +14,8 @@ const paraTexto = (n) => (n == null ? '' : Number(n).toFixed(2).replace('.', ','
 const paraNumero = (s) => { const v = String(s || '').trim(); return v ? Number(v.replace(/\./g, '').replace(',', '.')) : null; };
 const iguais = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// /empresa/botijoes — o dono marca os tipos que vende e, em cada um, o valor da oferta e o mínimo.
-// Só chegam pedidos que o depósito consegue atender inteiros; o atendente baixa o valor só até o mínimo.
+// /empresa/botijoes — o dono marca os tipos que vende e o valor de cada um.
+// O app monta as opções dos clientes com esses valores, só nos pedidos que o depósito atende inteiros.
 export default function Botijoes() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();
   const salvos = perfil.revenda.tipos_botijao; // nulo: ainda não escolheu e recebe todos
@@ -49,7 +49,7 @@ export default function Botijoes() {
       if (mudouTipos) await rpc(sb, 'definir_tipos_botijao', { p_tipos: tipos });
       await rpc(sb, 'definir_precos', { p_precos: envio });
       await recarregarPerfil();
-      setMsg({ tipo: 'ok', texto: 'Salvo. Já vale para os próximos pedidos e ofertas.' });
+      setMsg({ tipo: 'ok', texto: 'Salvo. Já vale para as opções dos próximos pedidos.' });
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); }
   }
 
@@ -59,18 +59,15 @@ export default function Botijoes() {
       <h1>Produtos e valores</h1>
       <div className="cartao">
         {!salvos && <Aviso>Você ainda não escolheu os tipos, por isso recebe pedidos de todos. Desmarque os que não vende e salve.</Aviso>}
-        <p className="suave">Marque o que você vende, gás e água: só chegam os pedidos que você consegue atender inteiros. Em cada item, o <strong>valor</strong> já vem preenchido nas ofertas, e o atendente pode baixar até o <strong>mínimo</strong> (em branco, sem limite).</p>
+        <p className="suave">Marque o que você vende, gás e água, e o <strong>valor</strong> de cada um. O app usa esses valores para colocar o seu depósito nas opções dos clientes, junto com a distância e o tempo médio de entrega. Item sem valor não entra nas opções.</p>
         <TiposBotijao marcados={tipos} onAlternar={alternar} rodape={(t) => (
           <>
             <label className="campo campo-reais"><span>Valor</span><i>R$</i>
               <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.valor || ''} onChange={mudar(t.id, 'valor')} aria-label={`Valor do ${t.id}`} />
             </label>
-            <label className="campo campo-reais"><span>Mínimo</span><i>R$</i>
-              <input inputMode="decimal" placeholder="sem limite" value={campos[t.id]?.minimo || ''} onChange={mudar(t.id, 'minimo')} aria-label={`Mínimo do ${t.id}`} />
-            </label>
           </>
         )} />
-        {ex && <p className="suave mt">Exemplo: 2 botijões P13 começam em {moeda(ex.valor * 2)}{ex.minimo != null ? ` e podem baixar até ${moeda(ex.minimo * 2)}` : ''}.</p>}
+        {ex && <p className="suave mt">Exemplo: num pedido de 2 botijões P13, o cliente vê {moeda(ex.valor * 2)} na sua opção.</p>}
         <div className="mt">
           {!tipos.length && <Aviso tipo="alerta">Marque pelo menos um tipo. Para parar de receber pedidos, feche os dias em Horários.</Aviso>}
           {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}

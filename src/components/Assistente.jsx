@@ -30,7 +30,7 @@ const ASSUNTOS = {
   entrar: { pergunta: 'Já tenho cadastro', resposta: 'Que bom te ver por aqui! É só entrar com o celular cadastrado e o código que chega por SMS. Se não estiver com ele, toque em “Receber código” que um novo chega na hora.', ir: ['/empresa/login', 'Entrar como depósito'], mais: ['verificar', 'pedir'] },
   qual: { pergunta: 'Qual botijão escolher?', resposta: 'Boa pergunta! Para a cozinha de casa, o queridinho é o de 13 kg (P13). O de 8 kg vai bem em cozinhas pequenas, o de 5 kg em fogareiros e o de 45 kg em comércios e condomínios. E, se quiser, dá para pedir galão de água mineral de 20 L junto!', mais: ['pedir', 'pagar'] },
   pagar: { pergunta: 'Como eu pago?', resposta: 'Fica tranquilo: você paga direto para o depósito, na hora da entrega. E o Butigás não te cobra nada!', mais: ['pedir', 'demora', 'codigo'] },
-  demora: { pergunta: 'Quanto tempo demora?', resposta: 'Cada depósito mostra o prazo estimado junto com a oferta. Aí é só comparar com calma e escolher a que for melhor para você.', mais: ['pedir', 'pagar'] },
+  demora: { pergunta: 'Quanto tempo demora?', resposta: 'Eu mostro até 3 depósitos com o preço e o tempo de entrega de cada um: o mais barato, o mais perto e o mais rápido. O tempo é calculado pelas entregas de verdade, do aceite até a sua porta. Aí é só escolher!', mais: ['pedir', 'pagar'] },
   codigo: { pergunta: 'Para que serve o código?', resposta: 'É a sua segurança! São 4 números que confirmam que o gás chegou. Passe ao entregador só quando o botijão estiver na sua mão, combinado?', mais: ['acompanhar', 'pedir'] },
 };
 const INICIAIS = ['pedir', 'repetir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar', 'excluir'];

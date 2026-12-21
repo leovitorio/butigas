@@ -31,7 +31,7 @@ export default function Atendimento({ perfil }) {
         <span className="atendimento-ic"><Store size={22} /></span>
         <div className="atendimento-texto">
           <strong>{aberta ? 'Atendendo agora' : 'Fechado agora'}</strong>
-          <span>{aberta ? 'Os clientes por perto recebem a sua oferta.' : 'Fora do horário de atendimento: pedidos novos não chegam.'}</span>
+          <span>{aberta ? 'Você aparece nas opções dos clientes por perto.' : 'Fora do horário de atendimento: pedidos novos não chegam.'}</span>
         </div>
       </div>
       <div className="atendimento-horario">

@@ -10,7 +10,7 @@ import { dataHora, haQuanto, telefoneBonito, urlWhatsApp } from '../../lib/forma
 import { mensagemErro } from '../../lib/erros.js';
 import { SITE_ABERTO } from '../../lib/site.js';
 
-const PAPEIS = { dono: 'Dono (tudo)', atendente: 'Atendente (oferta e acompanha)', entregador: 'Entregador (faz as entregas)' };
+const PAPEIS = { dono: 'Dono (tudo)', atendente: 'Atendente (aceita e acompanha)', entregador: 'Entregador (faz as entregas)' };
 const PAPEIS_LINK = { atendente: 'Atendente', entregador: 'Entregador' };
 const urlLink = (token) => `${SITE_ABERTO}/empresa/acesso/${token}`;
 const mensagemLink = (m, deposito) => `Olá, ${m.nome}! Este é o seu acesso ao ${deposito} no Butigás, como ${PAPEIS_LINK[m.papel].toLowerCase()}.\n\n`

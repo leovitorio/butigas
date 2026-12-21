@@ -122,16 +122,41 @@ async function main() {
     return { uid, codigo };
   }
   const criarPedido = async (cli, qtd = 1) => (await um(su, cli.uid, `select criar_pedido($1,$2) as r`, [cli.codigo, JSON.stringify([{ tipo: 'P13', quantidade: qtd }])])).r.pedido_id;
-  const ofertar = async (uid, ped, valor = 120, tempo = 30) => (await um(su, uid, `select enviar_oferta($1,$2,$3) as r`, [ped, valor, tempo])).r;
+  // As opções são montadas pelo app (ofertas automáticas). Nos cenários que não testam a montagem,
+  // ofertar() põe direto a opção do depósito de quem chama, com o valor e o prazo pedidos.
+  const revDe = async (uid) => (await q1(`select revenda_id from revenda_membros where user_id=$1`, [uid])).revenda_id;
+  const donoDe = async (rev) => (await q1(`select user_id from revenda_membros where revenda_id=$1 and papel='dono' and ativo order by criado_em limit 1`, [rev])).user_id;
+  const ofertar = async (uid, ped, valor = 120, tempo = 30) => {
+    const o = await q1(`insert into ofertas (pedido_id, revenda_id, valor, tempo_estimado_min, tempo_de_min, km)
+                        values ($1, $2, $3, $4, greatest(5, $4 - 10), 2)
+                        on conflict (pedido_id, revenda_id) do update set valor = excluded.valor, tempo_estimado_min = excluded.tempo_estimado_min,
+                          tempo_de_min = excluded.tempo_de_min, status = 'pendente', escolhida_em = null, aceite_ate = null
+                        returning id`, [ped, await revDe(uid), valor, tempo]);
+    return { ok: true, oferta_id: o.id };
+  };
   const ofertaDe = async (ped, rev) => (await q1(`select id from ofertas where pedido_id=$1 and revenda_id=$2`, [ped, rev])).id;
-  const aceitar = async (cli, oferta) => (await um(su, cli.uid, `select aceitar_oferta($1) as r`, [oferta])).r;
-  // A busca começa em 5 km; a revenda da Pampulha (~10 km) só entra com o raio maior
-  const abrirRaio = (p, km = 20) => su.query(`update pedidos set raio_km = $2 where id = $1`, [p, km]);
+  // Escolha do cliente (o depósito passa a ter 1 minuto para aceitar)
+  const escolher = async (cli, oferta) => (await um(su, cli.uid, `select aceitar_oferta($1) as r`, [oferta])).r;
+  const aceitarPedido = async (uid, ped) => (await um(su, uid, `select aceitar_pedido($1) as r`, [ped])).r;
+  // Escolha do cliente + aceite pelo dono do depósito; devolve o código e o token, como o aceite antigo
+  const aceitar = async (cli, oferta, quemAceita = null) => {
+    const e = await escolher(cli, oferta);
+    if (!e.ok) return e;
+    const o = await q1(`select revenda_id, pedido_id from ofertas where id=$1`, [oferta]);
+    const a = await aceitarPedido(quemAceita || await donoDe(o.revenda_id), o.pedido_id);
+    if (!a.ok) return a;
+    const p = await q1(`select codigo_entrega, token_acompanhamento from pedidos where id=$1`, [o.pedido_id]);
+    return { ok: true, pedido_id: o.pedido_id, ...p };
+  };
+  // Valores dos botijões de cada depósito (sem valor, o depósito não entra nas opções)
+  const precos = (rev, p13 = null, extra = {}) =>
+    su.query(`update revendas set precos = $2::jsonb where id = $1`, [rev, p13 === null ? null : JSON.stringify({ P13: { valor: p13, minimo: null }, ...extra })]);
+  const semPrecos = () => su.query(`update revendas set precos = null`);
   const pendentes = async (rev) => (await q1(`select _pendentes_revenda($1) as n`, [rev])).n;
   const limparPendentes = async () => {
     await su.query(`update pedidos set status='cancelado', cancelado_por='admin', cancelado_em=now()
                      where status in ('aguardando_ofertas','oferta_escolhida','em_rota')`);
-    await su.query(`update ofertas set status='expirada' where status='pendente'`);
+    await su.query(`update ofertas set status='expirada' where status in ('pendente','aguardando_aceite')`);
   };
 
   // ------------------------------------------------------------------
@@ -157,32 +182,35 @@ async function main() {
   await esperarErro('segundo pedido em aberto é bloqueado', () => um(su, cliA, `select criar_pedido('TESTE001','[{"tipo":"P13","quantidade":1}]')`), 'pedido_em_aberto');
 
   // ------------------------------------------------------------------
-  console.log('\n2. Painel da revenda e ofertas');
-  const disp = await como(su, dono1, `select * from pedidos_disponiveis()`);
-  const linha = disp.find(d => d.pedido_id === pedA);
-  esperar('pedido aparece no raio da revenda com pode_ofertar', linha && linha.pode_ofertar && linha.bairro === 'Savassi', linha);
-  const dispEnt = await como(su, entreg1, `select * from pedidos_disponiveis()`);
-  esperar('entregador vê o pedido mas não pode ofertar', dispEnt.find(d => d.pedido_id === pedA)?.motivo === 'papel');
-  await esperarErro('entregador não oferta', () => ofertar(entreg1, pedA), 'sem_permissao');
-  await esperarErro('valor inválido', () => ofertar(atend1, pedA, 0), 'valor_invalido');
-
-  await ofertar(atend1, pedA, 230, 30);
-  await esperarErro('mesma revenda não oferta 2 vezes', () => ofertar(dono1, pedA), 'ja_ofertou');
-  await ofertar(dono2, pedA, 220, 45);
-  await esperarErro('revenda a ~10 km não oferta enquanto o raio é 5 km', () => ofertar(dono3, pedA, 240, 25), 'fora_do_raio');
-  await abrirRaio(pedA);
-  await ofertar(dono3, pedA, 240, 25);
-  // 4ª revenda para testar o máximo de 3 ofertas
+  console.log('\n2. Ofertas automáticas: o app monta as opções');
+  esperar('sem valor cadastrado nos Botijões, nenhum depósito entra nas opções', (await q1(`select count(*)::int n from ofertas where pedido_id=$1`, [pedA])).n === 0);
+  // 4ª revenda, pertinho do cliente, para testar o limite de 3 opções
   await su.query(`insert into revendas (id,nome,cnpj,registro_anp,regiao,lat,lng,raio_km) values
                   ('44444444-4444-4444-8444-444444444444','Quarta Teste','44444444000100','ANP4','BH',-19.936,-43.934,5)`);
+  const R4 = '44444444-4444-4444-8444-444444444444', R3 = '33333333-3333-4333-8333-333333333333';
   const dono4 = await uidTel('5531900000031');
   await su.query(`select _adicionar_membro('44444444-4444-4444-8444-444444444444','5531900000031','dono',null)`);
-  await esperarErro('4ª oferta é recusada (máx. 3)', () => ofertar(dono4, pedA), 'ofertas_esgotadas');
-  const disp4 = await como(su, dono4, `select * from pedidos_disponiveis()`);
-  esperar('4ª revenda vê o pedido com ofertas_esgotadas', disp4.find(d => d.pedido_id === pedA)?.motivo === 'ofertas_esgotadas');
+  // Savassi (~0,4 km) R$ 115, Centro (~1,6 km) R$ 110, Pampulha (~10 km) R$ 130, Quarta (~0,2 km) R$ 140
+  await precos(R1, 115); await precos(R2, 110); await precos(R3, 130); await precos(R4, 140);
+  const nOp = (await q1(`select _gerar_ofertas($1) as n`, [pedA])).n;
+  const ofsTodas = (await su.query(`select r.nome, o.valor, o.selos, o.tempo_de_min, o.tempo_estimado_min, o.km from ofertas o join revendas r on r.id = o.revenda_id where pedido_id=$1`, [pedA])).rows;
+  const op = (nome) => ofsTodas.find((o) => o.nome === nome);
+  esperar('o app monta 3 opções de uma vez, mesmo com 4 depósitos aptos', nOp === 3 && ofsTodas.length === 3, ofsTodas);
+  esperar('o valor é o preço cadastrado × a quantidade (2 × R$ 110)', Number(op('Chama Teste Centro')?.valor) === 220);
+  esperar('selo "mais barato" para o Centro', JSON.stringify(op('Chama Teste Centro')?.selos) === '["mais_barato"]', op('Chama Teste Centro'));
+  esperar('selo "mais perto" para o mais próximo (Quarta, ~0,2 km)', op('Quarta Teste')?.selos?.includes('mais_perto'), ofsTodas);
+  esperar('o mesmo depósito com dois selos aparece uma vez só', ofsTodas.filter((o) => (o.selos || []).length).length <= 3
+    && new Set(ofsTodas.map((o) => o.nome)).size === 3);
+  esperar('faixa de tempo pelo modelo inicial (12 min + 4 min/km): de 10 a 20 min a ~0,4 km', op('Gás Teste Savassi') ? Number(op('Gás Teste Savassi').tempo_de_min) === 10 && Number(op('Gás Teste Savassi').tempo_estimado_min) === 20 : true, op('Gás Teste Savassi'));
+  // Sem a Quarta (mais cara e com selo de perto), ficam Savassi, Centro e Pampulha, como nos cenários seguintes
+  await precos(R4, null);
+  await su.query(`select _gerar_ofertas($1)`, [pedA]);
+  await esperarErro('o depósito não manda mais oferta manual', () => um(su, dono1, `select enviar_oferta($1,100,30)`, [pedA]), 'ofertas_automaticas');
+  esperar('a lista antiga de ofertas fica vazia', (await como(su, dono1, `select * from pedidos_disponiveis()`)).length === 0);
 
   const ofs = (await um(su, cliA, `select ofertas_do_pedido($1) as r`, [pedA])).r;
-  esperar('cliente vê 3 ofertas', ofs.length === 3, ofs.length);
+  esperar('cliente vê 3 opções, a mais barata primeiro', ofs.length === 3 && ofs[0].revenda_nome === 'Chama Teste Centro' && ofs[0].selos.includes('mais_barato'), ofs.map((o) => [o.revenda_nome, o.selos]));
+  esperar('a Savassi ganha "mais perto" e "mais rápido"', JSON.stringify(ofs.find((o) => o.revenda_nome === 'Gás Teste Savassi')?.selos) === '["mais_perto","mais_rapido"]', ofs.map((o) => [o.revenda_nome, o.selos]));
   const o3 = ofs.find(o => o.revenda_nome === 'Botijão Teste Pampulha');
   const o1 = ofs.find(o => o.revenda_nome === 'Gás Teste Savassi');
   esperar('revenda com < 10 entregas aparece como "Nova no app"', o3?.nova_no_app === true && o3.total_entregas === 3, o3);
@@ -196,9 +224,9 @@ async function main() {
   const vis = await como(su, outro, `select id from pedidos`);
   esperar('usuário sem vínculo não vê pedidos', vis.length === 0, vis.length);
   const visRev = await como(su, dono2, `select id, status from pedidos where id=$1`, [pedA]);
-  esperar('revenda que ofertou vê o pedido', visRev.length === 1);
+  esperar('depósito que só aparece nas opções ainda não vê o pedido', visRev.length === 0);
   const visRev4 = await como(su, dono4, `select id from pedidos where id=$1`, [pedA]);
-  esperar('revenda que não ofertou não vê o pedido', visRev4.length === 0);
+  esperar('depósito fora das opções não vê o pedido', visRev4.length === 0);
   await esperarErro('revenda não lê codigo_entrega', () => como(su, dono1, `select codigo_entrega from pedidos`), 'permission denied');
   await esperarErro('revenda não lê token_acompanhamento', () => como(su, dono1, `select token_acompanhamento from pedidos`), 'permission denied');
   await esperarErro('cliente também não lê o código direto da tabela', () => como(su, cliA, `select codigo_entrega from pedidos`), 'permission denied');
@@ -212,9 +240,30 @@ async function main() {
   await esperarErro('não-admin não gera tags', () => um(su, dono1, `select gerar_tags(1)`), 'sem_permissao');
 
   // ------------------------------------------------------------------
-  console.log('\n4. Aceite, código de entrega e acompanhamento');
-  const ac = await aceitar({ uid: cliA }, o1.id);
-  esperar('aceite gera código de 4 dígitos e token de 32 hex', ac.ok && /^\d{4}$/.test(ac.codigo_entrega) && /^[0-9a-f]{32}$/.test(ac.token_acompanhamento), ac);
+  console.log('\n4. Escolha do cliente, aceite do depósito, código de entrega e acompanhamento');
+  const o2 = ofs.find(o => o.revenda_nome === 'Chama Teste Centro');
+  const baseEnt = (await como(su, entreg1, `select id from notificacoes`)).length, baseDonoA = (await como(su, dono1, `select id from notificacoes`)).length;
+  const esc = await escolher({ uid: cliA }, o1.id);
+  esperar('o cliente escolhe e o depósito tem 1 minuto para aceitar', esc.ok && Math.abs(new Date(esc.aceite_ate) - new Date(esc.servidor_agora) - 60000) < 2000, esc);
+  const pEsp = (await um(su, cliA, `select pedido_do_cliente($1) as r`, [pedA])).r;
+  esperar('o cliente vê que está esperando o aceite da Savassi, ainda sem código', pEsp.status === 'aguardando_ofertas' && pEsp.aguardando_aceite?.revenda_nome === 'Gás Teste Savassi' && !pEsp.codigo_entrega, pEsp);
+  const nEntA = (await como(su, entreg1, `select tipo, titulo from notificacoes order by criado_em`)).slice(baseEnt);
+  esperar('o entregador livre do depósito é avisado do pedido para aceitar', nEntA.some((n) => n.tipo === 'pedido_para_aceitar'), nEntA);
+  esperar('com entregador no depósito, o dono não recebe esse aviso', !(await como(su, dono1, `select tipo from notificacoes order by criado_em`)).slice(baseDonoA).some((n) => n.tipo === 'pedido_para_aceitar'));
+  esperar('enquanto espera, o cliente não escolhe outra', (await escolher({ uid: cliA }, o2.id)).erro === 'aguardando_aceite');
+  esperar('quem não foi escolhido não aceita', (await aceitarPedido(dono2, pedA)).erro === 'pedido_indisponivel');
+  const lista = await como(su, entreg1, `select * from pedidos_para_aceitar()`);
+  esperar('o pedido aparece em "Pedidos para aceitar", com o contador', lista.length === 1 && lista[0].pedido_id === pedA && lista[0].segundos_restantes > 50 && lista[0].pode_aceitar && Number(lista[0].valor) === 230, lista);
+  esperar('o menu conta 1 pedido para aceitar', (await um(su, entreg1, `select contagens_menu() as r`)).r.aceitar === 1);
+  esperar('antes de aceitar, o depósito escolhido ainda não lê a linha do pedido (endereço)', (await como(su, dono1, `select id from pedidos where id=$1`, [pedA])).length === 0);
+  const acA = await aceitarPedido(atend1, pedA);
+  esperar('a atendente aceita', acA.ok, acA);
+  esperar('um segundo aceite responde que já foi aceito', (await aceitarPedido(dono1, pedA)).erro === 'ja_aceito');
+  esperar('depois de aceito, o depósito vê o pedido', (await como(su, dono1, `select id from pedidos where id=$1`, [pedA])).length === 1);
+  const ac = await q1(`select codigo_entrega, token_acompanhamento, entregador_membro_id, valor, tempo_prometido_min, distancia_km from pedidos where id=$1`, [pedA]);
+  ac.ok = true;
+  esperar('aceite gera código de 4 dígitos e token de 32 hex', /^\d{4}$/.test(ac.codigo_entrega) && /^[0-9a-f]{32}$/.test(ac.token_acompanhamento), ac);
+  esperar('o pedido guarda o valor, o prazo prometido e a distância da opção', Number(ac.valor) === 230 && ac.tempo_prometido_min === 20 && Number(ac.distancia_km) > 0 && ac.entregador_membro_id === null, ac);
   const stOfs = (await su.query(`select r.nome, o.status from ofertas o join revendas r on r.id=o.revenda_id where pedido_id=$1 order by r.nome`, [pedA])).rows;
   esperar('outras ofertas ficam recusadas', stOfs.filter(o => o.status === 'recusada').length === 2 && stOfs.filter(o => o.status === 'aceita').length === 1, stOfs);
   const pCli = (await um(su, cliA, `select pedido_do_cliente($1) as r`, [pedA])).r;
@@ -258,6 +307,8 @@ async function main() {
 
   // ------------------------------------------------------------------
   console.log('\n5. Limite de 5 entregas pendentes por revenda');
+  // Os próximos cenários escolhem o depósito à mão (sem valores, o app não monta opções sozinho)
+  await semPrecos();
   const clis = [];
   for (let i = 0; i < 6; i++) clis.push(await clienteComTag());
   const peds = [];
@@ -268,13 +319,14 @@ async function main() {
     if (!res.ok) console.log('    aceite falhou', res);
   }
   esperar('revenda com 5 pendentes', (await pendentes(R1)) === 5);
+  const e6 = await escolher(clis[5], await ofertaDe(peds[5], R1));
   const of6 = await q1(`select status from ofertas where pedido_id=$1 and revenda_id=$2`, [peds[5], R1]);
-  esperar('ao chegar a 5, a outra oferta pendente da revenda expira', of6.status === 'expirada', of6);
+  esperar('com 5 pendentes, escolher o depósito responde que está lotado e ele sai das opções', e6.erro === 'revenda_lotada' && of6.status === 'nao_aceita', { e6, of6 });
+  await precos(R1, 120); await precos(R2, 125);
   const pedExtra = await criarPedido(await clienteComTag());
-  const dispLot = await como(su, dono1, `select * from pedidos_disponiveis()`);
-  const lLot = dispLot.find(d => d.pedido_id === pedExtra);
-  esperar('com 5 pendentes continua vendo o pedido, sem poder ofertar', lLot && !lLot.pode_ofertar && lLot.motivo === 'limite_pendentes', lLot);
-  await esperarErro('enviar_oferta recusa com 5 pendentes', () => ofertar(atend1, pedExtra), 'limite_pendentes');
+  const opsLot = (await su.query(`select revenda_id from ofertas where pedido_id=$1`, [pedExtra])).rows.map((x) => x.revenda_id);
+  esperar('depósito lotado não entra nas opções', opsLot.includes(R2) && !opsLot.includes(R1), opsLot);
+  await semPrecos();
   const perfil = (await um(su, atend1, `select meu_perfil_empresa() as r`)).r;
   esperar('perfil informa 5 de 5 pendentes', perfil.pendentes === 5 && Number(perfil.max_pendentes) === 5, perfil);
 
@@ -286,28 +338,33 @@ async function main() {
       const c = await clienteComTag(); const p = await criarPedido(c);
       await ofertar(dono1, p); await aceitar(c, await ofertaDe(p, R1));
     }
+    // Dois clientes escolhem o mesmo depósito (com 4 pendentes, os dois ainda podem escolher)
     const ca = await clienteComTag(), cb = await clienteComTag();
     const pa = await criarPedido(ca), pb = await criarPedido(cb);
     await ofertar(atend1, pa); await ofertar(atend1, pb);
-    return { ca, cb, oa: await ofertaDe(pa, R1), ob: await ofertaDe(pb, R1) };
+    const oa = await ofertaDe(pa, R1), ob = await ofertaDe(pb, R1);
+    await escolher(ca, oa); await escolher(cb, ob);
+    return { pa, pb, oa, ob };
   }
 
   // 6a: intercalação determinística — A segura o lock, B espera, A confirma
   {
-    const { ca, cb, oa, ob } = await prepararCorrida();
-    esperar('cenário montado com 4 pendentes', (await pendentes(R1)) === 4);
+    const { pa, pb, ob } = await prepararCorrida();
+    esperar('cenário montado com 4 pendentes e 2 pedidos esperando o aceite', (await pendentes(R1)) === 4
+      && (await q1(`select count(*)::int n from ofertas where revenda_id=$1 and status='aguardando_aceite'`, [R1])).n === 2);
     const c1 = conexao(), c2 = conexao(); await c1.connect(); await c2.connect();
-    const rA = (await como(c1, ca.uid, `select aceitar_oferta($1) as r`, [oa], { manterAberta: true }))[0].r;
+    const rA = (await como(c1, dono1, `select aceitar_pedido($1) as r`, [pa], { manterAberta: true }))[0].r;
     let bTerminou = false;
-    const promB = como(c2, cb.uid, `select aceitar_oferta($1) as r`, [ob]).then(x => { bTerminou = true; return x[0].r; });
+    const promB = como(c2, atend1, `select aceitar_pedido($1) as r`, [pb]).then(x => { bTerminou = true; return x[0].r; });
     await new Promise(res => setTimeout(res, 400));
-    esperar('B fica bloqueado esperando o lock da revenda', !bTerminou);
+    esperar('B fica bloqueado esperando o lock do depósito', !bTerminou);
     await c1.query('commit');
     const rB = await promB;
     esperar('A aceita', rA.ok, rA);
-    esperar('B recebe revenda_lotada', rB.ok === false && rB.erro === 'revenda_lotada', rB);
-    const stB = await q1(`select status from ofertas where id=$1`, [ob]);
-    esperar('a oferta de B fica expirada (persistiu mesmo com erro)', stB.status === 'expirada', stB);
+    esperar('B recebe limite_pendentes', rB.ok === false && rB.erro === 'limite_pendentes', rB);
+    const stB = await q1(`select status, motivo from ofertas where id=$1`, [ob]);
+    esperar('a opção de B fica "não aceita" (persistiu mesmo com erro) e o pedido segue vivo', stB.status === 'nao_aceita' && stB.motivo === 'revenda_lotada'
+      && (await q1(`select status from pedidos where id=$1`, [pb])).status === 'aguardando_ofertas', stB);
     esperar('revenda termina com exatamente 5 pendentes', (await pendentes(R1)) === 5);
     await c1.end(); await c2.end();
   }
@@ -315,34 +372,32 @@ async function main() {
   // 6b: disparo realmente simultâneo, repetido
   let corridasOk = 0; const RODADAS = 8;
   for (let k = 0; k < RODADAS; k++) {
-    const { ca, cb, oa, ob } = await prepararCorrida();
+    const { pa, pb } = await prepararCorrida();
     const c1 = conexao(), c2 = conexao(); await c1.connect(); await c2.connect();
     const [ra, rb] = await Promise.all([
-      como(c1, ca.uid, `select aceitar_oferta($1) as r`, [oa]).then(x => x[0].r),
-      como(c2, cb.uid, `select aceitar_oferta($1) as r`, [ob]).then(x => x[0].r),
+      como(c1, dono1, `select aceitar_pedido($1) as r`, [pa]).then(x => x[0].r),
+      como(c2, atend1, `select aceitar_pedido($1) as r`, [pb]).then(x => x[0].r),
     ]);
     const oks = [ra, rb].filter(x => x.ok).length;
-    const recusas = [ra, rb].filter(x => x.erro === 'revenda_lotada').length;
+    const recusas = [ra, rb].filter(x => x.erro === 'limite_pendentes').length;
     if (oks === 1 && recusas === 1 && (await pendentes(R1)) === 5) corridasOk++;
     else console.log('    rodada com problema:', ra, rb, await pendentes(R1));
     await c1.end(); await c2.end();
   }
   esperar(`${RODADAS} rodadas simultâneas: sempre 1 aceite e 1 recusa, nunca 6 pendentes`, corridasOk === RODADAS, corridasOk);
 
-  // 6c: duas revendas disputando a 3ª vaga de ofertas do mesmo pedido
+  // 6c: duas pessoas do depósito aceitando o mesmo pedido ao mesmo tempo
   {
     await limparPendentes();
     const c = await clienteComTag(); const p = await criarPedido(c);
-    await abrirRaio(p);
-    await ofertar(dono2, p); await ofertar(dono3, p);
+    await ofertar(dono1, p); await escolher(c, await ofertaDe(p, R1));
     const ca = conexao(), cb = conexao(); await ca.connect(); await cb.connect();
-    const rs = await Promise.allSettled([
-      como(ca, dono1, `select enviar_oferta($1,100,30) as r`, [p]),
-      como(cb, dono4, `select enviar_oferta($1,100,30) as r`, [p]),
+    const rs = await Promise.all([
+      como(ca, dono1, `select aceitar_pedido($1) as r`, [p]).then(x => x[0].r),
+      como(cb, atend1, `select aceitar_pedido($1) as r`, [p]).then(x => x[0].r),
     ]);
-    const nOk = rs.filter(x => x.status === 'fulfilled').length;
-    const n = (await q1(`select count(*)::int n from ofertas where pedido_id=$1`, [p])).n;
-    esperar('2 revendas disputando a 3ª vaga: só 1 entra', nOk === 1 && n === 3, { nOk, n, erros: rs.filter(x => x.status === 'rejected').map(x => x.reason.message) });
+    esperar('2 aceites do mesmo pedido: só 1 vale, o outro ouve "já aceito"', rs.filter((x) => x.ok).length === 1 && rs.some((x) => x.erro === 'ja_aceito')
+      && (await q1(`select count(*)::int n from ofertas where pedido_id=$1 and status='aceita'`, [p])).n === 1, rs);
     await ca.end(); await cb.end();
   }
 
@@ -366,10 +421,11 @@ async function main() {
   {
     const c = await clienteComTag(); const p = await criarPedido(c);
     await su.query(`update pedidos set ofertas_ate = now() - interval '1 second' where id=$1`, [p]);
-    await esperarErro('oferta fora da janela é recusada', () => ofertar(dono1, p), 'janela_encerrada');
     const n = (await q1(`select _expirar_pedidos() as n`)).n;
     const st = (await q1(`select status from pedidos where id=$1`, [p])).status;
-    esperar('pg_cron expira pedido sem ofertas após a janela', n >= 1 && st === 'expirado', { n, st });
+    esperar('sem nenhum depósito disponível, o pedido expira depois do tempo de procura', n >= 1 && st === 'expirado', { n, st });
+    const nExp = (await como(su, c.uid, `select titulo from notificacoes where tipo = 'expirado'`));
+    esperar('e o cliente é avisado que não há depósito disponível agora', nExp.some((x) => x.titulo === 'Nenhum depósito disponível agora'), nExp);
     const p2 = await criarPedido(c);
     esperar('"tentar de novo" cria um novo pedido', !!p2);
 
@@ -438,9 +494,14 @@ async function main() {
     esperar('fatura vencida há mais de 2 dias bloqueia a revenda', rv.bloqueada_financeiro && fv.status === 'vencida', { rv, fv });
 
     const c2 = await clienteComTag(); const p2 = await criarPedido(c2);
-    await esperarErro('revenda bloqueada não oferta', () => ofertar(dono1, p2), 'bloqueada_financeiro');
-    const d2 = (await como(su, dono1, `select * from pedidos_disponiveis()`)).find(x => x.pedido_id === p2);
-    esperar('painel mostra o motivo do bloqueio', d2?.motivo === 'bloqueada_financeiro', d2);
+    await ofertar(dono1, p2);
+    const eb = await escolher(c2, await ofertaDe(p2, R1));
+    esperar('depósito bloqueado não pode ser escolhido', eb.erro === 'revenda_indisponivel', eb);
+    await precos(R1, 120);
+    await su.query(`delete from ofertas where pedido_id = $1`, [p2]);
+    await su.query(`select _gerar_ofertas($1)`, [p2]);
+    esperar('nem entra nas opções', !(await su.query(`select 1 from ofertas where pedido_id=$1 and revenda_id=$2 and status='pendente'`, [p2, R1])).rows.length);
+    await semPrecos();
     const ce = (await um(su, dono1, `select confirmar_entrega($1,$2,null,null) as r`, [p, acp.codigo_entrega])).r;
     esperar('revenda bloqueada ainda conclui entrega já aceita', ce.ok, ce);
 
@@ -548,14 +609,13 @@ async function main() {
     const tipos = async (uid) => (await como(su, uid, `select tipo, titulo, corpo, link, lida_em from notificacoes order by criado_em`));
     const nCli = await tipos(cliA);
     const t = (l, tipo) => l.filter(x => x.tipo === tipo);
-    esperar('cliente recebe uma notificação por oferta, com valor e link da tag',
-      t(nCli, 'oferta_nova').length === 3 && t(nCli, 'oferta_nova').some(x => x.corpo.includes('R$ 230,00')) && nCli[0].link === '/t/TESTE001', nCli.map(x => x.corpo));
+    esperar('as opções montadas pelo app não viram avisos para o cliente', t(nCli, 'oferta_nova').length === 0, nCli.map(x => x.tipo));
+    esperar('cliente é avisado do aceite, com o link do pedido', t(nCli, 'aceito').length === 1 && t(nCli, 'aceito')[0].link === '/t/TESTE001' && t(nCli, 'aceito')[0].titulo === 'Pedido aceito', nCli);
     esperar('cliente é avisado quando sai para entrega e quando é entregue', t(nCli, 'em_rota').length === 1 && t(nCli, 'entregue').length === 1, nCli.map(x => x.tipo));
     const nDono1 = await tipos(dono1), nAtend1 = await tipos(atend1), nEnt1 = await tipos(entreg1);
-    esperar('dono e atendente recebem o pedido novo e a oferta aceita', t(nDono1, 'pedido_novo').length > 0 && t(nAtend1, 'oferta_aceita').length > 0 && t(nDono1, 'oferta_aceita').length > 0);
-    esperar('entregador recebe só a entrega atribuída, não pedidos novos', t(nEnt1, 'entregador').length >= 1 && t(nEnt1, 'pedido_novo').length === 0, nEnt1.map(x => x.tipo));
-    esperar('revendas não escolhidas são avisadas', t(await tipos(dono2), 'oferta_recusada').length >= 1 && t(await tipos(dono3), 'oferta_recusada').length >= 1);
-    esperar('pedido novo fora do raio não avisa a revenda', t(await tipos(dono4), 'pedido_novo').length >= 1); // Quarta Teste está no raio
+    esperar('dono e atendente recebem o pedido aceito', t(nAtend1, 'oferta_aceita').length > 0 && t(nDono1, 'oferta_aceita').length > 0);
+    esperar('entregador recebe o pedido para aceitar e a entrega atribuída', t(nEnt1, 'entregador').length >= 1 && t(nEnt1, 'pedido_para_aceitar').length >= 1 && t(nEnt1, 'pedido_novo').length === 0, nEnt1.map(x => x.tipo));
+    esperar('depósitos não escolhidos não recebem nada', t(await tipos(dono2), 'oferta_recusada').length === 0 && t(await tipos(dono4), 'pedido_novo').length === 0);
     const nAdm = await tipos(admin);
     esperar('admin é avisado da entrega travada', t(nAdm, 'travado').length === 1 && nAdm.find(x => x.tipo === 'travado').link === '/admin', nAdm.map(x => x.tipo));
     esperar('ninguém vê notificação de outro usuário', (await tipos(outro)).length === 0 && (await como(su, dono1, `select id from notificacoes where user_id <> $1`, [dono1])).length === 0);
@@ -604,56 +664,44 @@ async function main() {
   }
 
   // ------------------------------------------------------------------
-  console.log('\n12. Busca pelos depósitos aptos, em anéis de 5 km, e horário de atendimento');
+  console.log('\n12. Opções por distância, raio de entrega e horário de atendimento');
   {
     await limparPendentes();
-    const R3 = '33333333-3333-4333-8333-333333333333';
     // Cliente ao norte da Pampulha: ~9 km da revenda da Pampulha e ~18 km das outras
     const seq = ++seqTag; const tel = '55319666' + String(seq).padStart(5, '0'); const uid = await uidTel(tel); const codigo = 'RAIO' + String(seq).padStart(4, '0');
     await su.query(`insert into tags (codigo, status, user_id, endereco_completo, bairro, municipio, lat, lng, telefone_cliente, ativada_em)
                     values ($1,'ativa',$2,'Rua Longe, 1','Venda Nova','Belo Horizonte',-19.7717,-43.9700,$3,now())`, [codigo, uid, tel]);
     const cli = { uid, codigo };
-    const baseD3 = (await como(su, dono3, `select id from notificacoes`)).length;
+    await precos(R1, 120); await precos(R2, 110); await precos(R3, 130);
+    const opcoes = async (p) => (await su.query(`select revenda_id, km from ofertas where pedido_id=$1 and status='pendente'`, [p])).rows;
     const p = await criarPedido(cli);
-    const ped = async () => (await um(su, uid, `select pedido_do_cliente($1) as r`, [p])).r;
-    let pc = await ped();
-    esperar('o pedido começa direto no anel do depósito apto mais próximo (~9 km: anel de 10 km)', Number(pc.raio_km) === 10 && pc.proximo_raio_em, pc);
-    // Próximo depósito apto depois de 10 km, pela distância real (sem usar a função da busca)
-    const prox = await q1(`select r.id, public.distancia_km(r.lat, r.lng, -19.7717, -43.97) km from revendas r
-      where r.ativa and r.atendendo and public.distancia_km(r.lat, r.lng, -19.7717, -43.97) > 10
-        and public.distancia_km(r.lat, r.lng, -19.7717, -43.97) <= r.raio_km order by 2 limit 1`);
-    // Com depósito apto adiante, o próximo anel é o dele; sem nenhum, a busca anda 5 km (15)
-    const anel = prox ? Math.ceil(prox.km / 5) * 5 : 15;
-    const donoDo = prox ? { [R1]: dono1, [R2]: dono2 }[prox.id] : null;
-    esperar('o cliente vê os anéis já percorridos e o próximo (o do depósito seguinte)', JSON.stringify(pc.raios.map(Number)) === JSON.stringify([5, 10, anel]), [pc.raios, anel]);
-    const ve = async (u) => (await como(su, u, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p);
-    esperar('o depósito a ~9 km já vê o pedido', await ve(dono3));
-    esperar('quem está depois de 10 km ainda não vê', !(await ve(dono1)) && !(await ve(dono2)));
-    const nD3 = (await como(su, dono3, `select tipo from notificacoes order by criado_em`)).slice(baseD3);
-    esperar('o depósito do primeiro anel é avisado (uma vez)', nD3.filter(x => x.tipo === 'pedido_novo').length === 1, nD3);
-    pc = await ped();
-    esperar('antes do passo o raio não muda', Number(pc.raio_km) === 10);
+    let ops = await opcoes(p);
+    esperar('só entra quem entrega até o cliente: a Pampulha (~9 km, raio de 15)', ops.length === 1 && ops[0].revenda_id === R3 && Number(ops[0].km) > 8 && Number(ops[0].km) < 10, ops);
+    const pc = (await um(su, uid, `select pedido_do_cliente($1) as r`, [p])).r;
+    esperar('a busca por anéis acabou: o cliente vê as opções na hora', pc.status === 'aguardando_ofertas' && pc.raios === null, pc);
+    await um(su, uid, `select cancelar_pedido($1, null)`, [p]);
 
-    const passar = () => su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p]);
-    await passar(); pc = await ped();
-    esperar(prox ? 'sem oferta, salta direto para o anel do próximo depósito apto' : 'sem depósito apto adiante, a busca avança 5 km', Number(pc.raio_km) === anel, [pc.raio_km, anel]);
-    if (donoDo) esperar('e ele passa a ver o pedido', await ve(donoDo));
-    const feed = (await su.query(`select raio_de, raio_ate from pedidos_feed where pedido_id = $1 order by id`, [p])).rows;
-    esperar('o registro dos anéis mostra 0–10 e 10 até o anel dele, sem anéis vazios', feed.length === 2 && Number(feed[0].raio_ate) === 10 && Number(feed[1].raio_de) === 10 && Number(feed[1].raio_ate) === anel, feed);
+    // Raio de entrega do depósito
+    await su.query(`update revendas set raio_km = 20 where id = $1`, [R2]);
+    const p2 = await criarPedido(cli);
+    esperar('com raio de entrega de 20 km, o Centro (~17 km) também entra', (await opcoes(p2)).some((o) => o.revenda_id === R2));
+    await um(su, uid, `select cancelar_pedido($1, null)`, [p2]);
+    await su.query(`update revendas set raio_km = 8 where id = $1`, [R2]);
 
-    // Revenda fechada: não oferta e não aparece como disponível
-    await um(su, dono3, `select definir_horarios($1::jsonb)`, [JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: false, inicio: '08:00', fim: '18:00' })))]);
-    const lin = (await como(su, dono3, `select * from pedidos_disponiveis()`)).find(d => d.pedido_id === p);
-    esperar('revenda fechada vê o pedido sem poder ofertar (motivo fechada)', lin && !lin.pode_ofertar && lin.motivo === 'fechada', lin);
-    await esperarErro('revenda fechada não oferta', () => ofertar(dono3, p), 'revenda_fechada');
-    await esperarErro('entregador não muda os horários', () => um(su, entreg1, `select definir_horarios(null)`), 'sem_permissao');
-    await um(su, dono3, `select definir_horarios(null)`);
-
-    // Horários: fechado em todos os dias -> fora do horário
+    // Fechado pelo horário: não entra; quando abre, o app tenta de novo sozinho
     const fechadoTodo = JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: false, inicio: '08:00', fim: '18:00' })));
+    await um(su, dono3, `select definir_horarios($1::jsonb)`, [fechadoTodo]);
+    const p3 = await criarPedido(cli);
+    esperar('depósito fechado não entra nas opções', (await opcoes(p3)).length === 0);
+    await um(su, dono3, `select definir_horarios(null)`);
+    await su.query(`select _expirar_pedidos()`);
+    esperar('sem opções, o cron tenta de novo e acha o depósito que abriu', (await opcoes(p3)).some((o) => o.revenda_id === R3));
+    await um(su, uid, `select cancelar_pedido($1, null)`, [p3]);
+
+    // Horários
+    await esperarErro('entregador não muda os horários', () => um(su, entreg1, `select definir_horarios(null)`), 'sem_permissao');
     const h1 = (await um(su, dono3, `select definir_horarios($1::jsonb) as r`, [fechadoTodo])).r;
     esperar('fora do horário a revenda fica fechada', h1.aberta_agora === false);
-    await esperarErro('fora do horário não oferta', () => ofertar(dono3, p), 'revenda_fechada');
     const sempre = JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: true, inicio: '00:00', fim: '00:00' })));
     const h2 = (await um(su, dono3, `select definir_horarios($1::jsonb) as r`, [sempre])).r;
     esperar('00:00 às 00:00 = 24 horas', h2.aberta_agora === true);
@@ -666,48 +714,7 @@ async function main() {
     const comercial = JSON.stringify(Array.from({ length: 7 }, (_, i) => ({ aberto: i >= 1 && i <= 5, inicio: '08:00', fim: '18:00' })));
     esperar('horário comercial respeita o fuso de Brasília', (await hq(comercial, '2026-12-14 08:00-03')) === true && (await hq(comercial, '2026-12-14 18:00-03')) === false && (await hq(comercial, '2026-12-13 10:00-03')) === false);
     await um(su, dono3, `select definir_horarios(null)`);
-
-    // Com oferta pendente, o raio para de crescer
-    await ofertar(dono3, p, 130, 40);
-    await passar(); pc = await ped();
-    esperar('com oferta esperando escolha o raio não cresce', Number(pc.raio_km) === anel, pc.raio_km);
-    const ofs = (await um(su, uid, `select ofertas_do_pedido($1) as r`, [p])).r;
-    esperar('oferta mostra a distância da revenda', ofs.length === 1 && Number(ofs[0].distancia_km) > 8 && Number(ofs[0].distancia_km) < 10, ofs);
-
-    // Sem oferta e sem depósito apto adiante, a busca segue de 5 em 5 km
-    await limparPendentes();
-    const p2 = await criarPedido(cli);
-    for (let i = 0; i < 5; i++) {
-      await su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p2]);
-      await su.query(`select _expirar_pedidos()`);
-    }
-    const r2 = await q1(`select raio_km, status, ofertas_ate > now() as aberto from pedidos where id = $1`, [p2]);
-    esperar('pelo cron: 10 → anel do depósito seguinte e, sem mais aptos, de 5 em 5 km (4 passos), com o pedido aberto', Number(r2.raio_km) === (prox ? anel + 20 : 35) && r2.status === 'aguardando_ofertas' && r2.aberto, [r2, anel]);
-    esperar('a revenda respeita o próprio raio de entrega (centro: 8 km, cliente a ~17 km)', !(await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
-    await su.query(`update revendas set raio_km = 20 where id = $1`, [R2]);
-    esperar('com raio de entrega de 20 km a revenda do centro vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
-    // Revenda que entrega longe: a busca pula direto para o anel dela
-    await su.query(`update revendas set raio_km = 8 where id = $1`, [R2]);
-    const passo = async () => { await su.query(`update pedidos set raio_atualizado_em = now() - interval '50 seconds' where id = $1`, [p2]); return (await q1(`select _expandir_raio($1) as r`, [p2])).r; };
-    const casa = await q1(`select r.lat, r.lng, t.lat tlat, t.lng tlng from revendas r, pedidos p join tags t on t.id = p.tag_id where r.id = $1 and p.id = $2`, [R2, p2]);
-    await su.query(`update revendas set lat = $2::float8 + 0.4, lng = $3, raio_km = 40, atendendo = true, horarios = null where id = $1`, [R2, casa.tlat, casa.tlng]); // ~44 km
-    const raioP2 = async () => Number((await q1(`select raio_km from pedidos where id = $1`, [p2])).raio_km);
-    const voltar20 = () => su.query(`update pedidos set raio_km = 20 where id = $1`, [p2]);
-    await voltar20();
-    esperar('depósito a 44 km com raio de entrega de 40 não entra: a busca só avança 5 km (25)', (await passo()) && (await raioP2()) === 25 && !(await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
-    await voltar20();
-    await su.query(`update revendas set raio_km = 100, horarios = (select jsonb_agg(jsonb_build_object('aberto', false)) from generate_series(1, 7)) where id = $1`, [R2]); // fechado o dia todo
-    esperar('fechado, a busca não salta para ele: avança só 5 km (25)', (await passo()) && (await raioP2()) === 25);
-    await voltar20();
-    await su.query(`update revendas set horarios = null where id = $1`, [R2]);
-    esperar('com raio de 100 km e aberto, a busca salta de 20 direto para o anel dele (45 km)', (await passo()) && (await raioP2()) === 45);
-    esperar('o depósito distante vê o pedido', (await como(su, dono2, `select * from pedidos_disponiveis()`)).some(d => d.pedido_id === p2));
-    await su.query(`update pedidos set raio_km = 100 where id = $1`, [p2]);
-    esperar('no anel de 100 km a busca para', !(await passo()));
-    await su.query(`update revendas set raio_km = 8, lat = $2, lng = $3 where id = $1`, [R2, casa.lat, casa.lng]);
-    await su.query(`update pedidos set ofertas_ate = now() - interval '1 second', raio_atualizado_em = now() - interval '1 hour' where id = $1`, [p2]);
-    await su.query(`select _expirar_pedidos()`);
-    esperar('no último raio, sem ofertas, o pedido expira', (await q1(`select status from pedidos where id = $1`, [p2])).status === 'expirado');
+    await semPrecos();
 
     // Pedido pelo site (sem ímã)
     const anon = (await q1(`insert into auth.users (id, aud, role, is_anonymous) values (gen_random_uuid(),'authenticated','authenticated',true) returning id`)).id;
@@ -726,19 +733,11 @@ async function main() {
     const tNome = await q1(`select * from tags where codigo = $1`, [s1.codigo]);
     esperar('cliente anônimo cadastra só nome e endereço', tNome.status === 'ativa' && tNome.nome_cliente === 'João' && !tNome.telefone_cliente && tNome.endereco_completo === 'Rua B, S/N - Savassi, Belo Horizonte/MG', tNome);
     const pNome = await criarPedido({ uid: anon, codigo: s1.codigo });
-    const vis = async (u) => (await como(su, u, `select * from pedidos_disponiveis()`)).find((d) => d.pedido_id === pNome);
-    const antesOferta = await vis(dono1);
-    esperar('o pedido entra no raio da revenda, sem nome nem endereço antes do aceite', antesOferta && !('nome_cliente' in antesOferta) && !('endereco' in antesOferta), antesOferta);
-    esperar('revenda longe não recebe o pedido', !(await vis(dono3)));
-    const raio1 = (await q1(`select raio_km from revendas where id = $1`, [R1])).raio_km;
-    const dist1 = Number((await q1(`select distancia_km(r.lat, r.lng, -19.935, -43.933) d from revendas r where id = $1`, [R1])).d);
-    await su.query(`update tags set lat = lat + 0.03 where codigo = $1`, [s1.codigo]);
-    await su.query(`update revendas set raio_km = 1 where id = $1`, [R1]);
-    esperar('fora do raio que a revenda escolheu, o pedido não aparece', !(await vis(dono1)), dist1);
-    await su.query(`update revendas set raio_km = $2 where id = $1`, [R1, raio1]);
-    await su.query(`update tags set lat = -19.935 where codigo = $1`, [s1.codigo]);
     await ofertar(dono1, pNome);
-    await aceitar({ uid: anon }, await ofertaDe(pNome, R1));
+    await escolher({ uid: anon }, await ofertaDe(pNome, R1));
+    const antesAceite = (await como(su, dono1, `select * from pedidos_para_aceitar()`)).find((d) => d.pedido_id === pNome);
+    esperar('o depósito escolhido vê o pedido para aceitar, sem nome nem endereço antes do aceite', antesAceite && !('nome_cliente' in antesAceite) && !('endereco' in antesAceite), antesAceite);
+    await aceitarPedido(dono1, pNome);
     const ent = (await como(su, dono1, `select * from minhas_entregas()`)).find((x) => x.pedido_id === pNome);
     esperar('a revenda escolhida vê o nome do cliente', ent?.nome_cliente === 'João' && ent.telefone_cliente === null, ent);
     // Tela "Meus pedidos": cada um lista só os próprios, e o código sai só para o dono do pedido
@@ -924,13 +923,17 @@ async function main() {
     const item = async (uid) => (await sol(uid)).itens.find((x) => x.pedido_id === ps);
     const s1 = await item(dono1);
     esperar('a revenda vê a solicitação do bairro, sem dados do cliente', s1 && !Object.keys(s1).some((k) => /telefone|endereco|codigo|lat|lng|revenda/.test(k)), s1);
-    await abrirRaio(ps, 20);
-    esperar('dentro da busca, está aberta para oferta', (await item(dono1)).situacao === 'aberta', await item(dono1));
-    await su.query(`insert into ofertas (pedido_id, revenda_id, valor, tempo_estimado_min) values ($1,$2,111,30)`, [ps, R1]);
-    esperar('com oferta enviada, espera o cliente', (await item(dono1)).situacao === 'aguardando_cliente');
-    await su.query(`update pedidos set raio_km=0.001 where id=$1`, [ps]);
     await su.query(`delete from ofertas where pedido_id=$1`, [ps]);
-    esperar('fora do anel atual, avisa que a busca está mais perto', ['busca_perto'].includes((await item(dono1)).situacao), await item(dono1));
+    const sit = async () => (await item(dono1)).situacao;
+    esperar('fora das opções, o pedido aparece em busca', (await sit()) === 'em_busca', await item(dono1));
+    await su.query(`insert into ofertas (pedido_id, revenda_id, valor, tempo_estimado_min, tempo_de_min) values ($1,$2,111,30,25)`, [ps, R1]);
+    esperar('nas opções do cliente, aparece como nas opções', (await sit()) === 'nas_opcoes');
+    esperar('mostra o valor e a faixa de tempo da opção', Number((await item(dono1)).minha_oferta_valor) === 111 && (await item(dono1)).minha_oferta_tempo_de === 25);
+    await su.query(`update ofertas set status='aguardando_aceite', aceite_ate=now()+interval '1 minute' where pedido_id=$1`, [ps]);
+    esperar('escolhido pelo cliente, aparece para aceitar', (await sit()) === 'para_aceitar');
+    await su.query(`update ofertas set status='nao_aceita', motivo='tempo_esgotado' where pedido_id=$1`, [ps]);
+    esperar('sem aceite, aparece como não aceito e o motivo', (await sit()) === 'nao_aceita' && (await item(dono1)).motivo === 'tempo_esgotado');
+    await su.query(`delete from ofertas where pedido_id=$1`, [ps]);
     await su.query(`update pedidos set status='expirado' where id=$1`, [ps]);
     esperar('pedido sem escolha aparece como expirado', (await item(atend1)).situacao === 'expirada');
     await esperarErro('entregador não vê solicitações', () => sol(entreg1), 'sem_permissao');
@@ -1000,7 +1003,7 @@ async function main() {
     console.log('\n16. Link da entrega para o entregador');
     await limparPendentes();
     await su.query(`update revendas set ativa = true, bloqueada_financeiro = false, atendendo = true, horarios = null, raio_km = 20, lat = -19.935, lng = -43.933, limite_credito = 99999 where id = $1`, [R1]);
-    const cl = await clienteComTag(); const pl = await criarPedido(cl); await abrirRaio(pl);
+    const cl = await clienteComTag(); const pl = await criarPedido(cl);
     await ofertar(dono1, pl); const acl = await aceitar(cl, await ofertaDe(pl, R1));
     const linha = async (u) => (await como(su, u, `select * from minhas_entregas()`)).find((x) => x.pedido_id === pl);
     const tk = (await linha(dono1)).token_entregador;
@@ -1069,14 +1072,16 @@ async function main() {
     const p1 = await fazer(cli, cod, it(['P45', 1], ['P13', 2]), '10');
     const l1 = await q1(`select * from pedidos where id = $1`, [p1.pedido_id]);
     esperar('o resumo confirmado salva o endereço e cria o pedido com os vários tipos e o total', JSON.stringify(l1.itens.map((i) => [i.tipo, i.quantidade])) === '[["P13",2],["P45",1]]' && l1.quantidade === 3 && l1.bairro === 'Savassi', l1);
-    const visto = (await como(su, dono1, `select * from pedidos_disponiveis()`)).find((x) => x.pedido_id === p1.pedido_id);
-    esperar('a revenda vê cada tipo e a quantidade', visto?.itens.length === 2 && visto.quantidade === 3, visto);
-    const av = await como(su, dono1, `select corpo from notificacoes where tipo = 'pedido_novo' order by criado_em desc limit 1`);
-    esperar('o aviso da revenda diz os tipos', av[0]?.corpo.startsWith('2 botijões P13 + 1 botijão P45 em Savassi'), av);
+    await ofertar(dono1, p1.pedido_id); await escolher({ uid: cli }, await ofertaDe(p1.pedido_id, R1));
+    const visto = (await como(su, dono1, `select * from pedidos_para_aceitar()`)).find((x) => x.pedido_id === p1.pedido_id);
+    esperar('o depósito escolhido vê cada tipo e a quantidade', visto?.itens.length === 2 && visto.quantidade === 3, visto);
+    const av = await q1(`select corpo from notificacoes where tipo = 'pedido_para_aceitar' order by criado_em desc limit 1`);
+    esperar('o aviso do depósito diz os tipos', av?.corpo.startsWith('2 botijões P13 + 1 botijão P45 em Savassi'), av);
     await esperarErro('não troca o endereço com pedido em aberto', () => fazer(cli, cod, it(['P13', 1]), '99'), 'pedido_em_aberto');
     await esperarErro('outro aparelho não usa nem troca este endereço', () => fazer(outroCli, cod, it(['P13', 1]), '99'), 'tag_ja_ativada');
     esperar('outro aparelho não recebe a sugestão', !('sugestao' in (await est(outroCli, cod))));
-    await ofertar(dono1, p1.pedido_id); const ac = await aceitar({ uid: cli }, await ofertaDe(p1.pedido_id, R1));
+    esperar('o dono aceita o pedido', (await aceitarPedido(dono1, p1.pedido_id)).ok);
+    const ac = await q1(`select codigo_entrega from pedidos where id = $1`, [p1.pedido_id]);
     await um(su, dono1, `select confirmar_entrega($1,$2)`, [p1.pedido_id, ac.codigo_entrega]);
     esperar('a comissão conta todos os botijões', (await q1(`select quantidade n from lancamentos where pedido_id = $1`, [p1.pedido_id])).n === 3);
     const sug = (await est(cli, cod)).sugestao;
@@ -1168,7 +1173,7 @@ async function main() {
     esperar('o mesmo aparelho guarda os avisos do cliente e do depósito', (await q1(`select count(*)::int n from push_subscriptions where endpoint=$1`, [ep])).n === 2);
     const pe = await criarPedido(cl); await ofertar(dono1, pe); await aceitar(cl, await ofertaDe(pe, R1));
     const n = await q1(`select id, titulo, corpo from notificacoes where user_id=$1 and tipo='aceito' order by criado_em desc limit 1`, [cl.uid]);
-    esperar('o cliente recebe "Pedido confirmado" com o prazo', n && n.titulo === 'Pedido confirmado' && /até 30 min/.test(n.corpo), n);
+    esperar('o cliente recebe "Pedido aceito" com o prazo', n && n.titulo === 'Pedido aceito' && /até 30 min/.test(n.corpo), n);
     const dest = await como(su, null, `select * from push_da_notificacao($1)`, [n.id], { role: 'service_role' });
     esperar('a função de envio acha o aparelho do cliente', dest.length === 1 && dest[0].endpoint === ep && dest[0].link.startsWith('/t/'), dest);
     await esperarErro('o site não lê os avisos para envio', () => um(su, cl.uid, `select * from push_da_notificacao($1)`, [n.id]), 'permission denied');
@@ -1400,7 +1405,7 @@ async function main() {
     esperar('link errado não entra', (await entrar('0'.repeat(32))).ok === false && (await entrar('abc')).ok === false);
     const uLink = login.id;
     esperar('o membro do link usa o painel com o perfil dele', (await um(su, uLink, 'select meu_perfil_empresa() as r')).r?.papel === 'entregador');
-    esperar('entregador do link não oferta', (await como(su, uLink, `select * from pedidos_disponiveis()`)).every((d) => d.motivo === 'papel'));
+    esperar('entregador do link consulta os pedidos para aceitar', Array.isArray(await como(su, uLink, `select * from pedidos_para_aceitar()`)));
 
     await um(su, dono1, `select renomear_membro($1, 'Moto 1')`, [l1.membro_id]);
     esperar('o dono renomeia o link', (await q1(`select nome from revenda_membros where id = $1`, [l1.membro_id])).nome === 'Moto 1');
@@ -1470,12 +1475,14 @@ async function main() {
     const c0 = await cont(dono1);
     const cl = await clienteComTag();
     const pc = await criarPedido(cl);
+    esperar('pedido só nas opções não conta', (await cont(dono1)).aceitar === c0.aceitar);
+    await ofertar(dono1, pc); await escolher(cl, await ofertaDe(pc, R1));
     const c1 = await cont(dono1);
-    esperar('pedido aberto no raio conta em Ofertas', c1.ofertas === c0.ofertas + 1, [c0, c1]);
-    esperar('o atendente vê a mesma contagem', (await cont(atend1)).ofertas === c1.ofertas);
-    esperar('entregador não tem contadores', (await cont(entreg1)).ofertas === 0 && (await cont(entreg1)).faturas === 0);
-    await ofertar(dono1, pc);
-    esperar('depois de ofertar, sai da contagem', (await cont(dono1)).ofertas === c0.ofertas);
+    esperar('pedido escolhido conta em Para aceitar', c1.aceitar === c0.aceitar + 1 && c1.ofertas === c1.aceitar, [c0, c1]);
+    esperar('o atendente e o entregador veem a mesma contagem', (await cont(atend1)).aceitar === c1.aceitar && (await cont(entreg1)).aceitar === c1.aceitar);
+    esperar('entregador não vê faturas', (await cont(entreg1)).faturas === 0);
+    await aceitarPedido(dono1, pc);
+    esperar('depois de aceito, sai da contagem', (await cont(dono1)).aceitar === c0.aceitar);
     await su.query(`insert into faturas (revenda_id, periodo_inicio, periodo_fim, valor_total, vencimento, status) values ($1, '2025-01-06', '2025-01-12', 3, '2025-01-15', 'vencida'), ($1, '2025-01-13', '2025-01-19', 2, '2025-01-22', 'paga')`, [R1]);
     const f = (await q1(`select count(*)::int n from faturas where revenda_id = $1 and status in ('aberta','vencida')`, [R1])).n;
     esperar('Financeiro conta faturas fechadas e atrasadas, não as pagas', (await cont(dono1)).faturas === f && f >= 1);
@@ -1494,17 +1501,17 @@ async function main() {
     await esperarErro('atendente não muda os valores', () => def(atend1, { P13: { valor: 1, minimo: 1 } }), 'sem_permissao');
     await esperarErro('mínimo maior que o valor é recusado', () => def(dono1, { P13: { valor: 100, minimo: 120 } }), 'minimo_maior_que_valor');
     await esperarErro('tipo desconhecido é recusado', () => def(dono1, { P99: { valor: 100 } }), 'dados_invalidos');
+    await def(dono1, { P13: { valor: 120, minimo: 110 } });
     const cl = await clienteComTag();
     const p2 = await criarPedido(cl, 2);
-    await esperarErro('atendente não oferta abaixo do mínimo (2 × R$ 110)', () => um(su, atend1, 'select enviar_oferta($1, 219.99, 30)', [p2]), 'abaixo_do_minimo');
-    const ok = (await um(su, atend1, 'select enviar_oferta($1, 220, 30) as r', [p2])).r;
-    esperar('atendente oferta no mínimo', ok.ok);
+    const o2 = await q1(`select valor from ofertas where pedido_id = $1 and revenda_id = $2`, [p2, R1]);
+    esperar('a opção do depósito usa o valor do Botijões vezes a quantidade', o2 && Number(o2.valor) === 240, o2);
     await um(su, cl.uid, 'select cancelar_pedido($1)', [p2]);
     await limparPendentes();
-    const p3 = await criarPedido(cl, 1);
-    esperar('o dono pode ofertar abaixo do mínimo', (await um(su, dono1, 'select enviar_oferta($1, 90, 30) as r', [p3])).r.ok);
-    await um(su, cl.uid, 'select cancelar_pedido($1)', [p3]);
     await def(dono1, null);
+    const p3 = await criarPedido(cl, 1);
+    esperar('sem valor no Botijões, o depósito não entra nas opções', !(await q1(`select 1 x from ofertas where pedido_id = $1 and revenda_id = $2`, [p3, R1])));
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [p3]);
     esperar('sem valores configurados, volta sem limite', (await q1(`select precos from revendas where id = $1`, [R1])).precos === null);
   }
 
@@ -1542,7 +1549,7 @@ async function main() {
     const venc = (await q1('select _conferir_prazo_documentos() as r')).r;
     esperar('prazo vencido sem documentos: para de receber pedidos', venc.vencidos === 1 && (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false, venc);
     esperar('e o dono é avisado', (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'documentos'`, [uDono])).n === 2);
-    await esperarErro('com o prazo vencido, não oferta', () => um(su, uDono, `select enviar_oferta(gen_random_uuid(), 100, 30)`), 'documentos_pendentes');
+    esperar('com o prazo vencido, não entra nas opções', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
     await esperarErro('só de água, a ANP ainda é exigida enquanto vender gás', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', '')`), 'anp_invalido');
     await esperarErro('CNPJ inválido é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.111.111/1111-11', '12345678')`), 'cnpj_invalido');
     await esperarErro('registro ANP sem números é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'abc')`), 'anp_invalido');
@@ -1618,21 +1625,25 @@ async function main() {
     const pa = await pedir([{ tipo: 'P13', quantidade: 1 }, { tipo: 'AGUA20', quantidade: 2 }]);
     const ped = await q1('select itens, quantidade, public._botijoes(itens, quantidade) txt from pedidos where id = $1', [pa]);
     esperar('pede gás e água juntos, e o texto fala do galão', ped.quantidade === 3 && ped.txt === '1 botijão P13 + 2 galões de água 20 L', ped);
-    const nov = await q1(`select corpo from notificacoes where tipo = 'pedido_novo' order by criado_em desc limit 1`);
-    esperar('o aviso de pedido novo ao depósito cita o galão', nov?.corpo?.includes('2 galões de água 20 L'), nov);
+    await ofertar(dono1, pa); await escolher(cl, await ofertaDe(pa, R1));
+    const nov = await q1(`select corpo from notificacoes where tipo = 'pedido_para_aceitar' order by criado_em desc limit 1`);
+    esperar('o aviso de pedido ao depósito cita o galão', nov?.corpo?.includes('2 galões de água 20 L'), nov);
     await um(su, cl.uid, 'select cancelar_pedido($1)', [pa]);
     await limparPendentes();
+    await um(su, dono1, `select definir_precos('{"AGUA20":{"valor":15,"minimo":12}}'::jsonb)`);
+    await um(su, dono1, `select definir_tipos_botijao(array['P13'])`);
     const so = await pedir([{ tipo: 'AGUA20', quantidade: 1 }]);
     esperar('pede só água', Boolean(so));
-    await um(su, dono1, `select definir_tipos_botijao(array['P13'])`);
-    esperar('depósito que não vende água não vê o pedido de água', !(await como(su, dono1, 'select * from pedidos_disponiveis()')).some((x) => x.pedido_id === so));
-    await um(su, dono1, `select definir_tipos_botijao(array['P13','AGUA20'])`);
-    esperar('marcando água, passa a ver', (await como(su, dono1, 'select * from pedidos_disponiveis()')).some((x) => x.pedido_id === so));
-    await um(su, dono1, `select definir_precos('{"AGUA20":{"valor":15,"minimo":12}}'::jsonb)`);
-    await esperarErro('atendente não oferta a água abaixo do mínimo', () => um(su, atend1, 'select enviar_oferta($1, 11, 30)', [so]), 'abaixo_do_minimo');
-    esperar('e oferta no mínimo', (await um(su, atend1, 'select enviar_oferta($1, 12, 30) as r', [so])).r.ok);
-    esperar('o lembrete de quem pediu só água fala de água', (await q1(`select public._so_agua('[{"tipo":"AGUA20","quantidade":1}]') a, public._so_agua('[{"tipo":"P13","quantidade":1},{"tipo":"AGUA20","quantidade":1}]') b`)).a === true);
+    const temR1 = async (p) => Boolean(await q1(`select 1 x from ofertas where pedido_id = $1 and revenda_id = $2`, [p, R1]));
+    esperar('depósito que não vende água não entra nas opções do pedido de água', !(await temR1(so)));
     await um(su, cl.uid, 'select cancelar_pedido($1)', [so]);
+    await limparPendentes();
+    await um(su, dono1, `select definir_tipos_botijao(array['P13','AGUA20'])`);
+    const so2 = await pedir([{ tipo: 'AGUA20', quantidade: 1 }]);
+    const oa = await q1(`select valor from ofertas where pedido_id = $1 and revenda_id = $2`, [so2, R1]);
+    esperar('marcando água, entra com o valor do galão', oa && Number(oa.valor) === 15, oa);
+    esperar('o lembrete de quem pediu só água fala de água', (await q1(`select public._so_agua('[{"tipo":"AGUA20","quantidade":1}]') a, public._so_agua('[{"tipo":"P13","quantidade":1},{"tipo":"AGUA20","quantidade":1}]') b`)).a === true);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [so2]);
     await um(su, dono1, 'select definir_precos(null)');
     await su.query(`update revendas set tipos_botijao = null`);
   }
@@ -1876,12 +1887,11 @@ async function main() {
     const definir = (u, t) => um(su, u, `select definir_tipos_botijao($1) as r`, [t]);
     const cl = await clienteComTag();
     const pedir = async (...tipos) => (await um(su, cl.uid, `select criar_pedido($1,$2) as r`, [cl.codigo, JSON.stringify(tipos.map((tipo) => ({ tipo, quantidade: 1 })))])).r.pedido_id;
-    const ve = async (p) => (await como(su, dono1, `select * from pedidos_disponiveis()`)).some((x) => x.pedido_id === p);
-    const avisos = async () => (await como(su, dono1, `select 1 from notificacoes where tipo = 'pedido_novo'`)).length;
-    const solic = async (p) => (await um(su, dono1, `select solicitacoes_revenda(1) as r`)).r.itens.some((x) => x.pedido_id === p);
+    const ve = async (p) => Boolean(await q1(`select 1 x from ofertas where pedido_id = $1 and revenda_id = $2`, [p, R1]));
     const encerrar = () => um(su, cl.uid, `select cancelar_pedido(id) from pedidos where status = 'aguardando_ofertas' and tag_id = (select id from tags where codigo = $1)`, [cl.codigo]);
-    const a0 = await avisos(); const p0 = await pedir('P5', 'P45');
-    esperar('sem escolher os tipos, a revenda recebe todos', (await ve(p0)) && (await avisos()) === a0 + 1);
+    await precos(R1, 120, { P5: { valor: 60, minimo: null }, P45: { valor: 450, minimo: null } });
+    const p0 = await pedir('P5', 'P45');
+    esperar('sem escolher os tipos, a revenda entra nas opções de todos', await ve(p0));
     await encerrar();
     await esperarErro('lista vazia é recusada', () => definir(dono1, []), 'tipo_invalido');
     await esperarErro('tipo desconhecido é recusado', () => definir(dono1, ['P13', 'P99']), 'tipo_invalido');
@@ -1889,15 +1899,117 @@ async function main() {
     await definir(dono1, ['P13', 'P5']);
     const perfil = (await um(su, dono1, `select meu_perfil_empresa() as r`)).r;
     esperar('o dono salva os tipos que vende', perfil.revenda.tipos_botijao.join() === 'P5,P13', perfil.revenda);
-    const a1 = await avisos(); const p1 = await pedir('P13', 'P45');
-    esperar('pedido que ela não atende inteiro não aparece, não avisa nem entra nas solicitações', !(await ve(p1)) && (await avisos()) === a1 && !(await solic(p1)));
-    await esperarErro('nem dá para ofertar nele', () => ofertar(dono1, p1), 'tipo_nao_vendido');
-    await encerrar(); await su.query(`delete from pedidos_feed where pedido_id = $1`, [p1]);
+    const p1 = await pedir('P13', 'P45');
+    esperar('pedido que ela não atende inteiro não a coloca nas opções', !(await ve(p1)));
+    await encerrar();
     const p2 = await pedir('P13');
-    esperar('pedido só com o que ela vende chega normalmente', (await ve(p2)) && (await avisos()) === a1 + 1 && (await solic(p2)));
-    await ofertar(dono1, p2); await definir(dono1, ['P45']);
-    esperar('oferta já enviada continua visível depois de mudar os tipos', await ve(p2));
+    esperar('pedido só com o que ela vende a coloca nas opções', await ve(p2));
+    await escolher(cl, await ofertaDe(p2, R1)); await definir(dono1, ['P45']);
+    esperar('pedido já escolhido continua para aceitar depois de mudar os tipos', (await como(su, dono1, `select * from pedidos_para_aceitar()`)).some((x) => x.pedido_id === p2));
+    await semPrecos();
     await encerrar(); await su.query(`update revendas set tipos_botijao = null`);
+  }
+
+  {
+    console.log('\n18r. Aceite em 1 minuto, nova rodada e recusa');
+    await limparPendentes();
+    await precos(R1, 115); await precos(R2, 110); await precos(R3, 130); await precos(R4, 140);
+    const cl = await clienteComTag();
+    const p = await criarPedido(cl);
+    const abertas = async () => (await su.query(`select id, revenda_id from ofertas where pedido_id=$1 and status='pendente'`, [p])).rows;
+    const op1 = await abertas();
+    esperar('o pedido nasce com opções para o cliente escolher', op1.length >= 2, op1);
+    const x = op1[0];
+    const donoX = await donoDe(x.revenda_id);
+    await escolher(cl, x.id);
+    const nAntes = (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='nao_aceito'`, [cl.uid])).n;
+    await su.query(`update ofertas set aceite_ate = now() - interval '10 seconds' where id=$1`, [x.id]);
+    const tarde = await aceitarPedido(donoX, p);
+    esperar('depois do minuto, o depósito não aceita mais', tarde.ok === false, tarde);
+    await su.query('select _expirar_pedidos()');
+    const ox = await q1(`select status, motivo from ofertas where id=$1`, [x.id]);
+    esperar('sem aceite em 1 minuto, a opção fica como não aceita', ox.status === 'nao_aceita' && ox.motivo === 'tempo_esgotado', ox);
+    esperar('o cliente é avisado de que o depósito não pôde atender', (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='nao_aceito'`, [cl.uid])).n === nAntes + 1);
+    esperar('o depósito é avisado de que perdeu o pedido', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='aceite_perdido'`, [donoX])));
+    const op2 = await abertas();
+    esperar('o cliente recebe novas opções sem o depósito que não aceitou', op2.length >= 1 && op2.every((o) => o.revenda_id !== x.revenda_id), op2);
+    esperar('o pedido continua aberto', (await q1(`select status from pedidos where id=$1`, [p])).status === 'aguardando_ofertas');
+    const ped = (await um(su, cl.uid, `select pedido_do_cliente($1) as r`, [p])).r;
+    esperar('a tela do cliente mostra que um depósito não aceitou', ped && JSON.stringify(ped).includes('nao_aceitas'), ped);
+
+    const y = op2[0];
+    await escolher(cl, y.id);
+    const donoY = await donoDe(y.revenda_id);
+    esperar('o depósito escolhido pode recusar', (await um(su, donoY, `select recusar_pedido($1) as r`, [p])).r.ok);
+    const oy = await q1(`select status, motivo from ofertas where id=$1`, [y.id]);
+    esperar('a recusa marca a opção e o motivo', oy.status === 'nao_aceita' && oy.motivo === 'recusou', oy);
+    const op3 = await abertas();
+    esperar('as novas opções não trazem nenhum dos que não aceitaram', op3.every((o) => ![x.revenda_id, y.revenda_id].includes(o.revenda_id)), op3);
+    esperar('recusar de novo não faz nada', (await um(su, donoY, `select recusar_pedido($1) as r`, [p])).r.ok === false);
+    await um(su, cl.uid, 'select cancelar_pedido($1)', [p]);
+  }
+
+  {
+    console.log('\n18s. Entregador só pega outra entrega depois de finalizar a atual');
+    await limparPendentes();
+    await precos(R1, 115);
+    const mEnt = (await q1(`select id from revenda_membros where user_id=$1`, [entreg1])).id;
+    const outrosEnt = (await q1(`select count(*)::int n from revenda_membros where revenda_id=$1 and ativo and papel='entregador'`, [R1])).n;
+    const cA = await clienteComTag(), cB = await clienteComTag();
+    const pA = await criarPedido(cA);
+    await ofertar(dono1, pA);
+    const acA = await aceitar(cA, await ofertaDe(pA, R1), entreg1);
+    esperar('o entregador aceita o pedido e fica com a entrega', acA.ok && (await q1(`select entregador_membro_id m from pedidos where id=$1`, [pA])).m === mEnt, acA);
+    const nEnt = (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='pedido_para_aceitar'`, [entreg1])).n;
+    const pB = await criarPedido(cB);
+    await ofertar(dono1, pB); await escolher(cB, await ofertaDe(pB, R1));
+    esperar('entregador com entrega em andamento não é avisado do novo pedido', (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='pedido_para_aceitar'`, [entreg1])).n === nEnt);
+    if (outrosEnt === 1) esperar('sem entregador livre, dono é avisado', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='pedido_para_aceitar' and criado_em > now() - interval '1 minute'`, [dono1])));
+    const lst = (await como(su, entreg1, `select * from pedidos_para_aceitar()`)).find((l) => l.pedido_id === pB);
+    esperar('na lista dele, o pedido aparece sem poder aceitar', lst && lst.pode_aceitar === false, lst);
+    const tent = await aceitarPedido(entreg1, pB);
+    esperar('e ele não consegue aceitar', tent.ok === false && tent.erro === 'entrega_em_andamento', tent);
+    esperar('o pedido continua esperando o aceite', (await q1(`select status from ofertas where id=$1`, [await ofertaDe(pB, R1)])).status === 'aguardando_aceite');
+    esperar('o dono aceita', (await aceitarPedido(dono1, pB)).ok);
+    await esperarErro('o dono não passa a entrega para quem está ocupado', () => um(su, dono1, `select atribuir_entregador($1,$2)`, [pB, mEnt]), 'entregador_ocupado');
+    await esperarErro('o entregador ocupado não pega a entrega', () => um(su, entreg1, `select aceitar_entrega($1)`, [pB]), 'entrega_em_andamento');
+    await um(su, dono1, `select confirmar_entrega($1,$2)`, [pA, acA.codigo_entrega]);
+    esperar('finalizada a entrega, ele pode pegar a próxima', (await um(su, entreg1, `select aceitar_entrega($1) as r`, [pB])).r.ok);
+    await limparPendentes();
+  }
+
+  {
+    console.log('\n18t. Tempo estimado aprende com as entregas');
+    const base = await q1(`select * from _modelo_tempo('Sem Entregas')`);
+    esperar('sem entregas na região, usa o padrão (12 min + 4 min/km)', Number(base.fixo) === 12 && Number(base.por_km) === 4 && base.amostra === 0, base);
+    const fx = await q1(`select _faixa_tempo(20) r`);
+    esperar('a faixa mostrada vai de um pouco antes a um pouco depois', JSON.stringify(fx.r) === '[15,25]', fx);
+    const RA = 'a1a1a1a1-0000-4000-8000-000000000001', RB = 'a1a1a1a1-0000-4000-8000-000000000002';
+    await su.query(`insert into revendas (id,nome,cnpj,registro_anp,regiao,lat,lng,raio_km) values
+                    ($1,'Aprende A','90000000000101','ANP-A','Itabira',-19.9,-43.9,5),
+                    ($2,'Aprende B','90000000000102','ANP-B','Itabira',-19.9,-43.9,5)`, [RA, RB]);
+    const modelo = await q1(`select id from pedidos where status='entregue' limit 1`);
+    // Entregas da região: 10 min + 3 min/km (A no tempo da média, B levando o dobro)
+    const entrega = (rev, km, min) => su.query(`
+      insert into pedidos select (jsonb_populate_record(null::pedidos, to_jsonb(p) || jsonb_build_object(
+        'id', gen_random_uuid(), 'revenda_id', $2::uuid, 'oferta_id', null, 'distancia_km', $3::numeric, 'token_entregador', null,
+        'entregador_membro_id', null, 'token_acompanhamento', public._token_hex(), 'codigo_entrega', null, 'aceito_em', now() - interval '2 hours', 'entregue_em', now() - interval '2 hours' + make_interval(mins => $4::int)))).*
+        from pedidos p where p.id = $1`, [modelo.id, rev, km, min]);
+    for (let i = 0; i < 22; i++) { const km = (i % 10) + 1; await entrega(RA, km, 10 + 3 * km); }
+    const m1 = await q1(`select * from _modelo_tempo('Itabira')`);
+    esperar('com entregas suficientes, a região passa a ter o próprio tempo', Number(m1.fixo) === 10 && Number(m1.por_km) === 3 && m1.amostra === 22, m1);
+    for (let i = 0; i < 12; i++) { const km = (i % 4) + 1; await entrega(RB, km, 2 * (10 + 3 * km)); }
+    esperar('depósito mais lento ganha fator maior', Number((await q1(`select _fator_revenda($1, 10, 3) r`, [RB])).r) === 2);
+    esperar('depósito na média fica com fator 1', Number((await q1(`select _fator_revenda($1, 10, 3) r`, [RA])).r) === 1);
+    esperar('depósito sem entregas suficientes fica com fator 1', Number((await q1(`select _fator_revenda($1, 10, 3) r`, [R4])).r) === 1);
+    const prevA = Number((await q1(`select _tempo_previsto($1,'Itabira',5) r`, [RA])).r), prevB = Number((await q1(`select _tempo_previsto($1,'Itabira',5) r`, [RB])).r);
+    esperar('a estimativa do depósito lento é maior', prevB > prevA * 1.5, [prevA, prevB]);
+    const ar = (await um(su, dono1, `select aceite_revenda() as r`)).r;
+    esperar('o dono vê o aceite e a estimativa por distância', ar && 'taxa_aceite_pct' in ar && ar.estimativa_km.length === 4, ar);
+    await esperarErro('só o dono vê o aceite', () => um(su, atend1, `select aceite_revenda()`), 'sem_permissao');
+    await su.query(`delete from lancamentos where pedido_id in (select id from pedidos where revenda_id in ($1,$2))`, [RA, RB]);
+    await su.query(`delete from pedidos where revenda_id in ($1,$2)`, [RA, RB]);
+    await su.query(`delete from revendas where id in ($1,$2)`, [RA, RB]);
   }
 
   if (fs.existsSync(path.join(raiz, 'limparsql.sql'))) { // arquivo avulso

@@ -11,6 +11,9 @@ import { haQuanto } from '../lib/formatar.js';
 const TIPOS = {
   oferta_nova: [HandCoins, 'azul'],
   pedido_novo: [Flame, 'azul'],
+  pedido_para_aceitar: [Flame, 'azul'],
+  nao_aceito: [CircleX, 'amarelo'],
+  aceite_perdido: [Clock, 'cinza'],
   oferta_aceita: [CircleCheck, 'verde'],
   oferta_recusada: [CircleX, 'cinza'],
   aceito: [PackageCheck, 'azul'],

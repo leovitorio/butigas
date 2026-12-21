@@ -20,7 +20,7 @@ import './cliente.css';
 
 const ABERTOS = ['aguardando_ofertas', 'oferta_escolhida', 'em_rota'];
 const STATUS = {
-  aguardando_ofertas: ['Recebendo ofertas', 'selo-alerta'],
+  aguardando_ofertas: ['Escolhendo o depósito', 'selo-alerta'],
   oferta_escolhida: ['Pedido confirmado', 'selo-chama'],
   em_rota: ['Saiu para entrega', 'selo-info'],
   entregue: ['Entregue', 'selo-ok'],
@@ -160,7 +160,7 @@ function Aberto({ p }) {
     <div className="cartao cartao-destaque">
       <div className="linha-entre mb">
         <div>
-          <h2 style={{ margin: 0 }}>{p.revenda_nome || 'Escolha uma oferta'}</h2>
+          <h2 style={{ margin: 0 }}>{p.revenda_nome || 'Escolha o depósito'}</h2>
           <small className="suave">Pedido às {hora(p.criado_em)} · {botijoes(p)}{p.valor != null && ` · ${moeda(p.valor)}`}</small>
         </div>
         {p.chegou_em ? <span className="selo selo-ok">O entregador chegou</span> : <Selo status={p.status} />}
@@ -172,8 +172,8 @@ function Aberto({ p }) {
           <small>Só diga o código quando o gás estiver na sua porta.</small>
         </div>
       )}
-      <p className="suave">{aguardando ? 'O código de entrega aparece aqui depois que você escolher uma oferta.' : `Chega até ${hora(p.prazo_em)}.`}<br />{p.tags?.endereco_completo}</p>
-      <Link className="btn btn-bloco mb" to={`/t/${p.tags?.codigo}`}>{aguardando ? 'Ver ofertas' : 'Acompanhar pedido'}<ArrowRight /></Link>
+      <p className="suave">{aguardando ? 'O código de entrega aparece aqui depois que o depósito aceitar o pedido.' : `Chega até ${hora(p.prazo_em)}.`}<br />{p.tags?.endereco_completo}</p>
+      <Link className="btn btn-bloco mb" to={`/t/${p.tags?.codigo}`}>{aguardando ? 'Ver opções' : 'Acompanhar pedido'}<ArrowRight /></Link>
       {p.token_acompanhamento && <Compartilhar token={p.token_acompanhamento} />}
     </div>
   );

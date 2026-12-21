@@ -73,7 +73,7 @@ export default function Entregas() {
       {entregador && <AvisoNotificacoes sb={sb} />}
       {abertas.length === 0 ? (
         <Vazio icone={Truck} titulo="Nenhuma entrega pendente">
-          {entregador ? 'Quando um cliente aceitar uma oferta, a entrega aparece aqui para você pegar, ou quando o atendente passar uma para você.' : 'Os pedidos que os clientes aceitarem aparecem aqui.'}
+          {entregador ? 'Quando você aceitar um pedido em Pedidos, a entrega aparece aqui. Ela também aparece quando o atendente passar uma para você.' : 'Os pedidos que a equipe aceitar aparecem aqui.'}
         </Vazio>
       ) : (
         <div className="grade-cartoes">

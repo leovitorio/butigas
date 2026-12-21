@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Sparkles, Flame, MessageCircle, Store, MapPin, CircleCheck, CircleX } from 'lucide-react';
+import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap } from 'lucide-react';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import LinhaTempo from '../../components/LinhaTempo.jsx';
@@ -12,7 +12,7 @@ import { mensagemErro } from '../../lib/erros.js';
 import { SITE_ABERTO } from '../../lib/site.js';
 import AvisosPedido from '../../components/AvisosPedido.jsx';
 
-// Acompanha o pedido do cliente: ofertas ao vivo, pedido confirmado e fim
+// Acompanha o pedido do cliente: opções montadas pelo app, aceite do depósito, entrega e fim
 export default function PedidoEmAndamento({ sb, pedidoId, codigo, onNovoPedido, onFim }) {
   const visivel = useVisivel();
   const [pedido, setPedido] = useState(null);
@@ -63,21 +63,27 @@ function Estatisticas({ o }) {
   );
 }
 
-// Anéis da busca (de 5 em 5 km): os últimos percorridos, o atual aceso e o próximo, com o tempo até ampliar
-function Aneis({ pedido, agora }) {
-  const raios = (pedido.raios || [5, 10, 15, 20]).map(Number);
-  const atual = Number(pedido.raio_km ?? raios[0]);
-  const prox = pedido.proximo_raio_em ? Math.max(0, (new Date(pedido.proximo_raio_em).getTime() - agora) / 1000) : null;
+// Selos das opções que o app monta
+const SELOS = {
+  mais_barato: [BadgeDollarSign, 'Mais barato'],
+  mais_perto: [MapPin, 'Mais perto'],
+  mais_rapido: [Zap, 'Mais rápido'],
+};
+const faixa = (de, ate) => (de && de < ate ? `${de} a ${ate} min` : `até ${ate} min`);
+
+// Espera o depósito escolhido aceitar (1 minuto); se não aceitar, o app traz novas opções
+function AguardandoAceite({ pedido, agora, onCancelar }) {
+  const a = pedido.aguardando_aceite;
+  const falta = Math.max(0, (new Date(a.aceite_ate).getTime() - agora) / 1000);
   return (
-    <div className="aneis">
-      <ol className="aneis-lista" aria-label="Raio da busca">
-        {raios.map((r) => (
-          <li key={r} className={r < atual ? 'feito' : r === atual ? 'atual' : ''} aria-current={r === atual ? 'step' : undefined}>
-            {String(r).replace('.', ',')} km
-          </li>
-        ))}
-      </ol>
-      {prox != null && <small className="suave">Sem resposta? Ampliamos a busca em {Math.ceil(prox)} s</small>}
+    <div className="cartao centro aguardando-aceite" aria-live="polite">
+      <span className="chama-anim" aria-hidden="true"><Hourglass size={40} strokeWidth={1.75} /></span>
+      <h2>Aguardando {a.revenda_nome} aceitar</h2>
+      <div className="contagem">{mmss(falta)}</div>
+      <div className="aceite-barra" aria-hidden="true"><span style={{ width: `${Math.min(1, falta / 60) * 100}%` }} /></div>
+      <p className="suave">{moeda(a.valor)} · Pedido de {botijoes(pedido)}</p>
+      <p className="suave">O depósito tem 1 minuto para aceitar. Se não aceitar, mostramos novas opções para você escolher.</p>
+      <button type="button" className="btn btn-texto" onClick={onCancelar}>Cancelar pedido</button>
     </div>
   );
 }
@@ -89,9 +95,9 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
   const [msg, setMsg] = useState(null);
   const restante = (new Date(pedido.ofertas_ate).getTime() - agora) / 1000;
   const paraEscolher = (new Date(pedido.escolha_ate).getTime() - agora) / 1000;
-  const janelaAberta = restante > 0;
+  const opcoes = ofertas.filter((o) => o.status === 'pendente');
 
-  async function aceitar() {
+  async function escolher() {
     setOcupado(true); setMsg(null);
     try {
       const r = await rpc(sb, 'aceitar_oferta', { p_oferta_id: escolhida.id });
@@ -107,57 +113,76 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
     catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); setCancelar(false); } finally { setOcupado(false); }
   }
 
+  const confirmarCancelar = (
+    <Confirmacao aberto={cancelar} titulo="Cancelar o pedido?" textoSim="Sim, cancelar" textoNao="Não, continuar" perigo
+      ocupado={ocupado} onSim={cancelarPedido} onNao={() => setCancelar(false)} />
+  );
+
+  if (pedido.aguardando_aceite) {
+    return <>{msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}<AguardandoAceite pedido={pedido} agora={agora} onCancelar={() => setCancelar(true)} />{confirmarCancelar}</>;
+  }
+
   return (
     <div className="colunas">
       <div>
         {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
-        {ofertas.length === 0 ? (
+        {pedido.nao_aceitas > 0 && opcoes.length > 0 && (
+          <Aviso tipo="alerta">{pedido.nao_aceita_nome || 'O depósito'} não pôde atender agora. Escolha outra opção abaixo.</Aviso>
+        )}
+        {opcoes.length === 0 ? (
           <div className="cartao procurando">
             <span className="chama-anim" aria-hidden="true"><Flame size={40} strokeWidth={1.75} /></span>
-            <h2>Procurando depósitos abertos a até {String(pedido.raio_km ?? 5).replace('.', ',')} km…</h2>
-            <Aneis pedido={pedido} agora={agora} />
-            <p className="suave">Começamos pelas mais próximas. As ofertas aparecem aqui sozinhas: não precisa atualizar a página.</p>
+            <h2>{pedido.nao_aceitas > 0 ? `${pedido.nao_aceita_nome || 'O depósito'} não pôde atender. Procurando outro depósito…` : 'Procurando depósitos disponíveis…'}</h2>
+            <p className="suave">Assim que um depósito aberto puder atender, as opções aparecem aqui sozinhas.</p>
           </div>
         ) : (
-          <div className="grade-cartoes">
-            {ofertas.map((o, i) => (
-              <div key={o.id} className="oferta">
-                <div className="oferta-cabeca">
-                  <div><small className="suave">Oferta {i + 1}</small><h3 style={{ margin: 0 }}>{o.revenda_nome}</h3></div>
-                  <div className="valor-grande">{moeda(o.valor)}</div>
+          <>
+            <h2 className="opcoes-titulo">Escolha o depósito</h2>
+            <div className="grade-cartoes">
+              {opcoes.map((o) => (
+                <div key={o.id} className="oferta">
+                  {o.selos?.length > 0 && (
+                    <div className="oferta-selos">
+                      {o.selos.filter((s) => SELOS[s]).map((s) => { const [Ic, t] = SELOS[s]; return <span key={s} className={`selo selo-opcao selo-${s}`}><Ic size={14} />{t}</span>; })}
+                    </div>
+                  )}
+                  <div className="oferta-cabeca">
+                    <h3 style={{ margin: 0 }}>{o.revenda_nome}</h3>
+                    <div className="valor-grande">{moeda(o.valor)}</div>
+                  </div>
+                  <div>Entrega em <strong>{faixa(o.tempo_de_min, o.tempo_estimado_min)}</strong>
+                    {o.distancia_km != null && <span className="oferta-distancia"><MapPin size={14} />a {String(o.distancia_km).replace('.', ',')} km</span>}</div>
+                  <Estatisticas o={o} />
+                  <button type="button" className="btn btn-bloco" onClick={() => setEscolhida(o)}>Escolher este</button>
                 </div>
-                <div>Chega em até <strong>{o.tempo_estimado_min} min</strong>
-                  {o.distancia_km != null && <span className="oferta-distancia"><MapPin size={14} />a {String(o.distancia_km).replace('.', ',')} km</span>}</div>
-                <Estatisticas o={o} />
-                <button type="button" className="btn btn-bloco" onClick={() => setEscolhida(o)}>Escolher esta</button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
       <div className="cartao centro">
         <p className="suave" style={{ marginBottom: 0 }}>Pedido de {botijoes(pedido)}</p>
-        {janelaAberta ? (
-          <>
-            <div className="contagem">{mmss(restante)}</div>
-            <p className="suave">para os depósitos ofertarem · até 3 ofertas</p>
-          </>
-        ) : (
+        {opcoes.length > 0 ? (
           <>
             <div className="contagem">{mmss(paraEscolher)}</div>
-            <p className="suave">para você escolher uma oferta</p>
+            <p className="suave">para você escolher um depósito</p>
+          </>
+        ) : restante > 0 && (
+          <>
+            <div className="contagem">{mmss(restante)}</div>
+            <p className="suave">procurando depósitos</p>
           </>
         )}
+        <p className="suave"><small>O app mostra até 3 opções: o mais barato, o mais perto e o mais rápido. O tempo conta do aceite do depósito até a entrega.</small></p>
         <button type="button" className="btn btn-texto" onClick={() => setCancelar(true)}>Cancelar pedido</button>
       </div>
 
-      <Confirmacao aberto={Boolean(escolhida)} titulo="Confirmar esta oferta?" textoSim="Confirmar pedido" ocupado={ocupado}
-        onSim={aceitar} onNao={() => setEscolhida(null)}>
-        {escolhida && <p><strong>{escolhida.revenda_nome}</strong><br />{moeda(escolhida.valor)} · chega em até {escolhida.tempo_estimado_min} min</p>}
-        <p className="suave">Pague na entrega, direto ao entregador.</p>
+      <Confirmacao aberto={Boolean(escolhida)} titulo="Escolher este depósito?" textoSim="Escolher" ocupado={ocupado}
+        onSim={escolher} onNao={() => setEscolhida(null)}>
+        {escolhida && <p><strong>{escolhida.revenda_nome}</strong><br />{moeda(escolhida.valor)} · entrega em {faixa(escolhida.tempo_de_min, escolhida.tempo_estimado_min)}</p>}
+        <p className="suave">O depósito tem 1 minuto para aceitar. Pague na entrega, direto ao entregador.</p>
       </Confirmacao>
-      <Confirmacao aberto={cancelar} titulo="Cancelar o pedido?" textoSim="Sim, cancelar" textoNao="Não, continuar" perigo
-        ocupado={ocupado} onSim={cancelarPedido} onNao={() => setCancelar(false)} />
+      {confirmarCancelar}
     </div>
   );
 }
@@ -191,7 +216,7 @@ function PedidoAtivo({ sb, pedido, agora, onAtualizar }) {
       <div className="pilha">
         <div className="cartao centro">
           <p className="bordao">Ó o gás!</p>
-          <h2>{pedido.chegou_em ? 'O entregador chegou!' : pedido.status === 'em_rota' ? 'Seu gás saiu para entrega' : 'Pedido confirmado'}</h2>
+          <h2>{pedido.chegou_em ? 'O entregador chegou!' : pedido.status === 'em_rota' ? 'Seu pedido saiu para entrega' : 'Pedido aceito'}</h2>
           <p><strong>{pedido.revenda_nome}</strong> · {moeda(pedido.valor)} · {botijoes(pedido)}</p>
           {faltam > 0
             ? <p>Chega em até <span className="contagem">{mmss(faltam)}</span><br /><small className="suave">prazo estimado: {hora(pedido.prazo_em)}</small></p>
@@ -239,8 +264,8 @@ function Final({ sb, pedido, codigo, onNovoPedido, onFim }) {
     return (
       <div className="cartao">
         <Vazio icone={Store} titulo="Nenhum depósito disponível agora">
-          <p>Os depósitos da sua região estão ocupadas ou fora do horário. Tente de novo em alguns minutos.</p>
-          {pedido.itens?.length > 1 && <p>Você pediu tipos diferentes juntos, e só recebe ofertas de quem vende todos. Pedir um tipo por vez pode ajudar.</p>}
+          <p>Os depósitos da sua região estão ocupados ou fora do horário. Tente de novo em alguns minutos.</p>
+          {pedido.itens?.length > 1 && <p>Você pediu tipos diferentes juntos, e só aparecem depósitos que vendem todos. Pedir um tipo por vez pode ajudar.</p>}
         </Vazio>
         <Erro erro={erro} />
         <div className="colunas">

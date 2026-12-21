@@ -13,8 +13,8 @@ const MAXIMO = 50;
 
 const ABERTOS = ['aguardando_ofertas', 'oferta_escolhida', 'em_rota'];
 const STATUS = {
-  aguardando_ofertas: ['Recebendo ofertas', 'selo-alerta'],
-  oferta_escolhida: ['Pedido confirmado', 'selo-chama'],
+  aguardando_ofertas: ['Escolhendo o depósito', 'selo-alerta'],
+  oferta_escolhida: ['Pedido aceito', 'selo-chama'],
   em_rota: ['Saiu para entrega', 'selo-info'],
   entregue: ['Entregue', 'selo-ok'],
   cancelado: ['Cancelado', 'selo-erro'],
