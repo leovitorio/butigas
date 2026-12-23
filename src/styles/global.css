@@ -674,3 +674,8 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .selo-cliente_fiel { background: #e6f6ec; color: #0f7a3d; border-color: #b9e4c8; }
 .oferta-preco { text-align: right; }
 .oferta-preco s { display: block; color: var(--texto-suave, #6b7280); font-size: 0.85rem; }
+
+/* Faixa do ambiente de teste (só aparece com VITE_AMBIENTE=teste) */
+.faixa-teste { position: fixed; left: 50%; bottom: 0.6rem; transform: translateX(-50%); z-index: 9999; pointer-events: none;
+  padding: 0.3rem 0.9rem; border-radius: 99px; background: #b42318; color: #fff; font-size: 0.78rem; font-weight: 800;
+  letter-spacing: 0.02em; box-shadow: 0 4px 14px rgba(0,0,0,0.25); white-space: nowrap; }

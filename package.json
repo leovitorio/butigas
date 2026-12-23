@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:teste": "vite --mode teste",
     "build": "vite build",
+    "build:teste": "vite build --mode teste",
     "preview": "vite preview",
     "test:db": "node supabase/tests/run-db-tests.mjs",
     "sql:instalar": "node supabase/gerar-instalar.mjs",
     "sql:aplicar": "node supabase/aplicar.mjs",
+    "sql:aplicar:teste": "node supabase/aplicar.mjs --teste",
     "publicar": "node scripts/publicar.mjs",
     "test:carga": "node supabase/tests/carga.mjs",
     "escritorio": "node scripts/escritorio.mjs"

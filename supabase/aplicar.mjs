@@ -1,5 +1,6 @@
 // Gera o instalar.sql e aplica no banco do Supabase, sem copiar e colar.
 // Uso: npm run sql:aplicar (precisa de SUPABASE_DB_URL e SUPABASE_DB_PASSWORD no .env.local)
+//      npm run sql:aplicar:teste (o mesmo, no projeto de teste, com o .env.teste.local)
 // Tudo numa transação só: se algo falhar, nada muda. Nunca roda o limparsql.sql.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,10 +10,13 @@ import pg from 'pg';
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const parar = (msg) => { console.error(`\n✘ ${msg}`); process.exit(1); };
 
-const env = path.join(aqui, '..', '.env.local');
+const teste = process.argv.includes('--teste');
+const arquivoEnv = teste ? '.env.teste.local' : '.env.local';
+const env = path.join(aqui, '..', arquivoEnv);
+if (teste && !fs.existsSync(env)) parar('Falta o .env.teste.local (configuração do projeto de teste).');
 if (fs.existsSync(env)) process.loadEnvFile(env);
 const { SUPABASE_DB_URL: endereco, SUPABASE_DB_PASSWORD: senha, VITE_SUPABASE_URL: site } = process.env;
-if (!endereco || !senha) parar('Faltam SUPABASE_DB_URL e SUPABASE_DB_PASSWORD no .env.local. Veja o passo a passo no README (1.1 Banco).');
+if (!endereco || !senha) parar(`Faltam SUPABASE_DB_URL e SUPABASE_DB_PASSWORD no ${arquivoEnv}. Veja o passo a passo no README (1.1 Banco).`);
 
 // O endereço vem do painel com [YOUR-PASSWORD] no lugar da senha, que fica na outra linha
 const m = endereco.trim().match(/^postgres(?:ql)?:\/\/([^:@/]+)(?::.*)?@([^:@/]+)(?::(\d+))?\/([^?]+)/);
@@ -38,10 +42,10 @@ banco.on('error', () => {});
 try {
   await banco.connect();
 } catch (e) {
-  if (e.code === '28P01') parar('Senha do banco incorreta. Confira SUPABASE_DB_PASSWORD no .env.local.');
+  if (e.code === '28P01') parar(`Senha do banco incorreta. Confira SUPABASE_DB_PASSWORD no ${arquivoEnv}.`);
   parar(`Não consegui conectar ao banco: ${e.message}${/ENOTFOUND|ETIMEDOUT|ENETUNREACH|timeout/i.test(`${e.code} ${e.message}`) ? '\n  Use o endereço "Session pooler": a conexão direta não funciona em toda internet.' : ''}`);
 }
-console.log('Aplicando no Supabase…');
+console.log(teste ? 'Aplicando no Supabase de TESTE…' : 'Aplicando no Supabase…');
 let erro;
 try {
   await banco.query('begin');

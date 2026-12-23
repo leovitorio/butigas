@@ -14,6 +14,7 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter basename={BASE}>
       <App />
       <CarregandoGlobal />
+      {import.meta.env.VITE_AMBIENTE === 'teste' && <div className="faixa-teste" role="note">Ambiente de teste · os pedidos daqui não são reais</div>}
     </BrowserRouter>
   </StrictMode>,
 );
