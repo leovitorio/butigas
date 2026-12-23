@@ -2148,6 +2148,57 @@ async function main() {
   }
 
   {
+    console.log('\n18z. Desconto para cliente fiel, em cada produto');
+    await limparPendentes();
+    await su.query(`update config set valor = '10000' where chave = 'max_pedidos_minuto'`); // os pedidos do teste saem todos no mesmo minuto
+    // Valores e desconto pelo próprio dono
+    await esperarErro('desconto do tamanho do valor é recusado', () => um(su, dono1, `select definir_precos($1::jsonb)`,
+      [JSON.stringify({ P13: { valor: 120, desconto: 120 } })]), 'desconto_maior_que_valor');
+    await esperarErro('desconto sem valor é recusado', () => um(su, dono1, `select definir_precos($1::jsonb)`,
+      [JSON.stringify({ P13: { minimo: 100, desconto: 5 } })]), 'desconto_maior_que_valor');
+    const sem = (await um(su, dono1, `select definir_precos($1::jsonb) as r`, [JSON.stringify({ P13: { valor: 120, desconto: 0 } })])).r;
+    esperar('desconto zero não fica salvo', sem.precos.P13.desconto === undefined, sem);
+    const com = (await um(su, dono1, `select definir_precos($1::jsonb) as r`, [JSON.stringify({ P13: { valor: 120, desconto: 10 }, AGUA20: { valor: 15, desconto: 2 } })])).r;
+    esperar('desconto salvo em cada produto', Number(com.precos.P13.desconto) === 10 && Number(com.precos.AGUA20.desconto) === 2, com);
+    esperar('desconto do pedido = desconto de cada item × quantidade',
+      Number((await q1(`select _desconto_pedido($1::jsonb, $2::jsonb) as v`, [JSON.stringify(com.precos), JSON.stringify([{ tipo: 'P13', quantidade: 2 }, { tipo: 'AGUA20', quantidade: 3 }])])).v) === 26);
+    await precos(R2, 115);
+
+    const cli = await clienteComTag(), outroCli = await clienteComTag();
+    const novoPedido = async (c, qtd = 1) => { await su.query(`update pedidos set criado_em = criado_em - interval '1 day' where status = 'cancelado' and tag_id in (select id from tags where user_id = $1)`, [c.uid]); return criarPedido(c, qtd); };
+    const opR1 = async (p) => q1(`select id, valor, valor_cheio, desconto_volta, selos from ofertas where pedido_id=$1 and revenda_id=$2 and status='pendente'`, [p, R1]);
+    const p0 = await novoPedido(cli);
+    const a0 = await opR1(p0);
+    esperar('cliente novo: sem desconto', Number(a0.valor) === 120 && Number(a0.desconto_volta) === 0, a0);
+    await su.query(`update ofertas set status='expirada' where pedido_id=$1`, [p0]);
+    await su.query(`update pedidos set status='entregue', revenda_id=$2, entregue_em=now() where id=$1`, [p0, R1]);
+
+    const p1 = await novoPedido(cli, 2);
+    const a1 = await opR1(p1);
+    esperar('cliente que já comprou: a opção vem com o desconto', Number(a1.valor) === 220 && Number(a1.valor_cheio) === 240 && Number(a1.desconto_volta) === 20, a1);
+    esperar('o preço com desconto conta para o "mais barato"', (a1.selos || []).includes('mais_barato'), a1.selos);
+    const vista = (await um(su, cli.uid, `select ofertas_do_pedido($1) as r`, [p1])).r.find((o) => o.id === a1.id);
+    esperar('o cliente vê o valor cheio e o desconto', Number(vista.valor_cheio) === 240 && Number(vista.desconto_volta) === 20, vista);
+    const pOutro = await novoPedido(outroCli);
+    esperar('outro cliente não ganha o desconto', Number((await opR1(pOutro)).desconto_volta) === 0);
+    await um(su, outroCli.uid, `select cancelar_pedido($1, null)`, [pOutro]);
+
+    await escolher(cli, a1.id);
+    const paraAceitar = (await um(su, dono1, `select desconto_volta, valor from pedidos_para_aceitar() where pedido_id = $1`, [p1]));
+    esperar('o depósito vê o desconto antes de aceitar', Number(paraAceitar?.desconto_volta) === 20 && Number(paraAceitar?.valor) === 220, paraAceitar);
+    const ac = await aceitarPedido(dono1, p1);
+    const ped = await q1(`select valor, desconto_volta, codigo_entrega from pedidos where id=$1`, [p1]);
+    esperar('o pedido aceito guarda o valor com desconto e o desconto', ac.ok && Number(ped.valor) === 220 && Number(ped.desconto_volta) === 20, { ac, ped });
+    const ent = await um(su, dono1, `select desconto_volta from minhas_entregas() where pedido_id = $1`, [p1]);
+    esperar('nas entregas aparece o desconto', Number(ent?.desconto_volta) === 20, ent);
+    await um(su, dono1, `select confirmar_entrega($1,$2)`, [p1, ped.codigo_entrega]);
+    const lanc = await q1(`select l.valor, _comissao(220) as esperado from lancamentos l where pedido_id = $1`, [p1]);
+    esperar('a comissão é sobre o valor com desconto', lanc && Number(lanc.valor) === Number(lanc.esperado), lanc);
+    await precos(R1, null); await precos(R2, null);
+    await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
+  }
+
+  {
     console.log('\n18x. Aviso por SMS a depósitos que não ativaram o cadastro');
     const cfg = (k, v) => su.query(`insert into config (chave, valor) values ($1, $2) on conflict (chave) do update set valor = excluded.valor`, [k, String(v)]);
     await su.query(`delete from avisos_sms`);

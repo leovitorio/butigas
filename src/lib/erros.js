@@ -90,6 +90,7 @@ const MENSAGENS = {
   documentos_pendentes: 'O prazo dos documentos terminou: informe o CNPJ (e, se o depósito vende gás, a autorização da ANP) para voltar a ofertar.',
   anp_invalido: 'Confira o registro da ANP: use o número da autorização de revenda.',
   abaixo_do_minimo: 'Valor abaixo do mínimo que o dono do depósito definiu.',
+  desconto_maior_que_valor: 'O desconto precisa ser menor que o valor do produto.',
   minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
   entrega_de_outro: 'Outro entregador já pegou esta entrega.',
   membro_ativo: 'Desative o membro antes de excluir.',

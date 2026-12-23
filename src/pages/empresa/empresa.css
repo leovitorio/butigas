@@ -134,3 +134,9 @@
 .som-notif-acoes svg { transition: transform 0.2s; }
 .som-notif-passos { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
 .som-notif-feito { justify-self: start; }
+
+/* Desconto para cliente fiel (Produtos e valores) */
+.tipo-rodape .campo-desconto { margin-top: 0.5rem; }
+.fiel-explica { display: flex; gap: 0.6rem; align-items: flex-start; background: #eef4fc; border: 1px solid #cfe0f5; border-radius: 12px; padding: 0.7rem 0.85rem; }
+.fiel-explica svg { color: var(--azul, #104fa2); flex: none; margin-top: 0.1rem; }
+.fiel-explica p { margin: 0; font-size: 0.92rem; }

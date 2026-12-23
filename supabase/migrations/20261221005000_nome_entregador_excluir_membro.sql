@@ -59,6 +59,7 @@ end $$;
 revoke execute on function public.excluir_membro(uuid) from public, anon;
 grant execute on function public.excluir_membro(uuid) to authenticated;
 
+drop function if exists public.minhas_entregas(); -- a versão mais nova devolve mais colunas
 create or replace function public.minhas_entregas()
 returns table (pedido_id uuid, status text, quantidade int, valor numeric, tempo_prometido_min int,
                aceito_em timestamptz, saiu_em timestamptz, prazo_em timestamptz, entregue_em timestamptz,

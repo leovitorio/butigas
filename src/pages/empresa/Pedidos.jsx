@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ehAgua } from '../../lib/botijoes.js';
-import { Check, Cylinder, Flame, MapPin, Timer, X } from 'lucide-react';
+import { Check, Cylinder, Flame, HeartHandshake, MapPin, Timer, X } from 'lucide-react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
@@ -166,6 +166,7 @@ function CartaoPedido({ sb, p, restante, onAceito, onRecusado, onFalhou }) {
       <div className="aceite-barra" aria-hidden="true"><span style={{ width: `${fracao * 100}%` }} /></div>
       <div className="pedido-resumo">
         <span>Valor <strong>{moeda(p.valor)}</strong></span>
+        {p.desconto_volta > 0 && <span className="pedido-fiel"><HeartHandshake size={16} />Cliente fiel: desconto de {moeda(p.desconto_volta)} já aplicado</span>}
         <span>Entrega em <strong>{p.tempo_de_min}–{p.tempo_ate_min} min</strong></span>
       </div>
       <small className="suave">O valor vem dos seus Produtos e valores; o tempo é a média calculada pelo app a partir das entregas.</small>

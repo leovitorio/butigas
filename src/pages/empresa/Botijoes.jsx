@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, HeartHandshake } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import TiposBotijao from '../../components/TiposBotijao.jsx';
 import { Aviso } from '../../components/Estados.jsx';
@@ -20,7 +20,7 @@ export default function Botijoes() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();
   const salvos = perfil.revenda.tipos_botijao; // nulo: ainda não escolheu e recebe todos
   const precos = perfil.revenda.precos || {};
-  const camposSalvos = Object.fromEntries(TODOS.map((id) => [id, { valor: paraTexto(precos[id]?.valor), minimo: paraTexto(precos[id]?.minimo) }]));
+  const camposSalvos = Object.fromEntries(TODOS.map((id) => [id, { valor: paraTexto(precos[id]?.valor), minimo: paraTexto(precos[id]?.minimo), desconto: paraTexto(precos[id]?.desconto) }]));
   const [tipos, setTipos] = useRascunho(salvos || TODOS);
   const [campos, setCampos] = useRascunho(camposSalvos);
   const [ocupado, setOcupado] = useState(false);
@@ -39,10 +39,12 @@ export default function Botijoes() {
     setMsg(null);
     const envio = {};
     for (const id of tipos) {
-      const valor = paraNumero(campos[id]?.valor); const minimo = paraNumero(campos[id]?.minimo);
+      const valor = paraNumero(campos[id]?.valor); const minimo = paraNumero(campos[id]?.minimo); const desconto = paraNumero(campos[id]?.desconto);
       if ((valor != null && !(valor > 0)) || (minimo != null && !(minimo > 0))) { setMsg({ tipo: 'erro', texto: `Confira os valores do ${id}.` }); return; }
       if (valor != null && minimo != null && minimo > valor) { setMsg({ tipo: 'erro', texto: `No ${id}, o mínimo não pode passar do valor.` }); return; }
-      if (valor != null || minimo != null) envio[id] = { valor, minimo };
+      if (desconto != null && !(desconto >= 0)) { setMsg({ tipo: 'erro', texto: `Confira o desconto do ${id}.` }); return; }
+      if (desconto > 0 && (valor == null || desconto >= valor)) { setMsg({ tipo: 'erro', texto: `No ${id}, o desconto precisa ser menor que o valor.` }); return; }
+      if (valor != null || minimo != null) envio[id] = { valor, minimo, desconto: desconto > 0 ? desconto : null };
     }
     setOcupado(true);
     try {
@@ -65,9 +67,13 @@ export default function Botijoes() {
             <label className="campo campo-reais"><span>Valor</span><i>R$</i>
               <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.valor || ''} onChange={mudar(t.id, 'valor')} aria-label={`Valor do ${t.id}`} />
             </label>
+            <label className="campo campo-reais campo-desconto"><span>Desconto para cliente fiel</span><i>R$</i>
+              <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.desconto || ''} onChange={mudar(t.id, 'desconto')} aria-label={`Desconto de cliente fiel do ${t.id}`} />
+            </label>
           </>
         )} />
-        {ex && <p className="suave mt">Exemplo: num pedido de 2 botijões P13, o cliente vê {moeda(ex.valor * 2)} na sua opção.</p>}
+        <div className="fiel-explica mt"><HeartHandshake size={20} aria-hidden="true" /><p><strong>Desconto para cliente fiel:</strong> quem já recebeu um pedido seu vê a sua opção com esse desconto em cada unidade, com o selo <em>Desconto de cliente fiel</em>. O desconto é seu, e a comissão do Butigás é calculada sobre o valor com desconto. Deixe em branco para não dar desconto.</p></div>
+        {ex && <p className="suave mt">Exemplo: num pedido de 2 botijões P13, o cliente vê {moeda(ex.valor * 2)} na sua opção{ex.desconto ? <>, e o cliente fiel vê {moeda((ex.valor - ex.desconto) * 2)}</> : null}.</p>}
         <div className="mt">
           {!tipos.length && <Aviso tipo="alerta">Marque pelo menos um tipo. Para parar de receber pedidos, feche os dias em Horários.</Aviso>}
           {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}

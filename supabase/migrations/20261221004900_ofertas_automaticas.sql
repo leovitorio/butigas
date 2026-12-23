@@ -597,6 +597,7 @@ begin
 end $$;
 
 -- Pedidos esperando o aceite deste depósito (a tela "Pedidos para aceitar")
+drop function if exists public.pedidos_para_aceitar(); -- a versão mais nova devolve mais colunas
 create or replace function public.pedidos_para_aceitar()
 returns table (pedido_id uuid, oferta_id uuid, bairro text, municipio text, distancia_km numeric, quantidade int, itens jsonb,
                valor numeric, tempo_de_min int, tempo_ate_min int, aceite_ate timestamptz, segundos_restantes int,
