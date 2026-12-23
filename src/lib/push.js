@@ -29,9 +29,40 @@ export async function ativarPush(cliente) {
   await rpc(cliente, 'salvar_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
 }
 
-// Pedido novo com o painel aberto: o celular vibra (sem voz)
-export function avisarPedidoNovo() {
+// Pedido novo com o painel aberto: toca o som do Butigás e vibra. Repete algumas vezes
+// até alguém tocar na tela (ou chegar ao limite), para não passar despercebido.
+const SOM_PEDIDO = '/sons/pedido-novo.mp3';
+let som = null, repetir = null, vezes = 0;
+function pararAviso() {
+  clearInterval(repetir); repetir = null; vezes = 0;
+  ['pointerdown', 'keydown'].forEach((ev) => window.removeEventListener(ev, pararAviso, true));
+}
+function tocar() {
+  try {
+    if (!som) { som = new Audio(SOM_PEDIDO); som.preload = 'auto'; }
+    som.currentTime = 0;
+    som.play().catch(() => { /* o navegador só deixa tocar depois do primeiro toque na página */ });
+  } catch { /* sem áudio */ }
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* sem vibração */ }
+}
+// Deixa o som pronto no primeiro toque na página (exigência dos navegadores para tocar áudio depois)
+export function prepararSomPedido() {
+  const liberar = () => {
+    try {
+      if (!som) { som = new Audio(SOM_PEDIDO); som.preload = 'auto'; }
+      som.muted = true;
+      som.play().then(() => { som.pause(); som.currentTime = 0; som.muted = false; }).catch(() => { som.muted = false; });
+    } catch { /* sem áudio */ }
+  };
+  window.addEventListener('pointerdown', liberar, { once: true, capture: true });
+  return () => window.removeEventListener('pointerdown', liberar, true);
+}
+export function avisarPedidoNovo() {
+  pararAviso();
+  tocar();
+  vezes = 1;
+  repetir = setInterval(() => { if (++vezes > 4) pararAviso(); else tocar(); }, 3500);
+  setTimeout(() => ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, pararAviso, true)), 300);
 }
 
 // Para o interruptor do menu: este aparelho recebe as notificações desta conta?
