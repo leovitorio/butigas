@@ -5,6 +5,7 @@
 | panfleto-7x10-frente.pdf e panfleto-7x10-verso.pdf | Gráfica (frente e verso separados) | 7 x 10 cm | 7,6 x 10,6 cm |
 | panfletos-modelos/modelo-1 a 5 (frente e verso) | 5 modelos de panfleto para clientes, com foco em gás rápido: 1 Acabou o gás?, 2 Cronômetro, 3 Guarde perto do fogão, 4 Jãozin, 5 Celular e números | 7 x 10 cm | 7,6 x 10,6 cm |
 | panfleto-a4-depositos.pdf | Panfleto para depósitos (cadastro); QR aponta para butigas.com.br/empresa/cadastro e tem espaço para escrever o contato | A4 (21 x 29,7 cm) | 21,6 x 30,3 cm |
+| itabira/ (feed-carrossel-1 a 4, story-1 a 3, legendas.md) | Lançamento em Itabira e primeiro parceiro (Gás Amigão); carrossel do feed e stories, com as legendas prontas | Feed 1080 x 1350 px · Story 1080 x 1920 px | — |
 | ima-4,5x5,5.pdf | Gráfica (ímã de geladeira) | 4,5 x 5,5 cm | 5,1 x 6,1 cm |
 | stories-instagram/story-01 a 10.png | Stories do Instagram (sem QR Code; use o adesivo de link) | 1080 x 1920 px | — |
 | videos/pedido-com-jaozin-story.mp4 | Vídeo do pedido pelo Jãozin (Story, Reels, Status) | 1080 x 1920 px, 1min16 | — |
