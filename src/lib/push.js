@@ -57,7 +57,11 @@ export function prepararSomPedido() {
   window.addEventListener('pointerdown', liberar, { once: true, capture: true });
   return () => window.removeEventListener('pointerdown', liberar, true);
 }
+let ultimoAviso = 0;
 export function avisarPedidoNovo() {
+  // A notificação e a tela podem avisar o mesmo pedido: um aviso só a cada 5 segundos
+  if (Date.now() - ultimoAviso < 5000) return;
+  ultimoAviso = Date.now();
   pararAviso();
   tocar();
   vezes = 1;
@@ -82,4 +86,12 @@ export async function pushLigado(cliente) {
 export async function desativarPush(cliente) {
   const sub = await inscricaoAtual();
   if (sub) await rpc(cliente, 'remover_push', { p_endpoint: sub.endpoint });
+}
+
+// O service worker avisa quando chega a notificação de pedido: toca o som mesmo com o painel em segundo plano
+export function ouvirSomDasNotificacoes() {
+  if (!('serviceWorker' in navigator)) return () => {};
+  const aoReceber = (e) => { if (e.data?.tipo === 'som_pedido') avisarPedidoNovo(); };
+  navigator.serviceWorker.addEventListener('message', aoReceber);
+  return () => navigator.serviceWorker.removeEventListener('message', aoReceber);
 }

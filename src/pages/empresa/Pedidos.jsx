@@ -10,7 +10,7 @@ import { useIntervalo, useVisivel } from '../../lib/hooks.js';
 import { mmss, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../../lib/instalar.js';
-import { ativarPush, avisarPedidoNovo, prepararSomPedido, pushPermitido, pushSuportado } from '../../lib/push.js';
+import { ativarPush, avisarPedidoNovo, pushPermitido, pushSuportado } from '../../lib/push.js';
 import PassosIphone from '../../components/PassosIphone.jsx';
 
 const MOTIVO = {
@@ -59,7 +59,6 @@ export default function Pedidos() {
   useIntervalo(carregar, visivel ? 20000 : null, true);
   useIntervalo(() => setTique((t) => t + 1), 1000);
   useAoVivo(sb, ['pedidos', 'ofertas', 'revendas'], carregar);
-  useEffect(() => prepararSomPedido(), []);
 
   async function ligarPush() {
     setMsgPush(null);

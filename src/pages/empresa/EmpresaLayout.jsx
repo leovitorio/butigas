@@ -8,6 +8,7 @@ import { Carregando, Erro } from '../../components/Estados.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
 import { definirRede, useAoVivo } from '../../lib/aoVivo.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
+import { ouvirSomDasNotificacoes, prepararSomPedido } from '../../lib/push.js';
 import { telefoneBonito } from '../../lib/formatar.js';
 import ConfirmarCadastro from './ConfirmarCadastro.jsx';
 import './empresa.css';
@@ -16,6 +17,9 @@ const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' }
 const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro', '/empresa/dados'];
 
 export default function EmpresaLayout() {
+  // Som do Butigás: fica pronto no primeiro toque e toca quando chega a notificação de pedido
+  useEffect(() => prepararSomPedido(), []);
+  useEffect(() => ouvirSomDasNotificacoes(), []);
   const sb = supabase('empresa');
   const navegar = useNavigate();
   const { pathname } = useLocation();
