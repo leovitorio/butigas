@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Check, MapPin, Pencil, Trash2 } from 'lucide-react';
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Check, FileCheck2, MapPin, Pencil, ShieldAlert, Trash2 } from 'lucide-react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { Aviso } from '../../components/Estados.jsx';
 import { CampoTelefone } from '../../components/Campos.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
@@ -19,6 +19,9 @@ const km = (v) => String(Number(v)).replace('.', ',');
 // /empresa/dados — o dono vê e muda os dados do depósito, ou exclui o cadastro
 export default function Dados() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();
+  const { hash } = useLocation();
+  // Vindo do aviso do painel: rola até os documentos
+  useEffect(() => { if (hash === '#documentos') document.getElementById('documentos')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [hash]);
   const navegar = useNavigate();
   const r = perfil.revenda;
   const [nome, setNome] = useRascunho(r.nome);
@@ -72,13 +75,11 @@ export default function Dados() {
         </button>
       </form>
 
-      {r.documentos_ok && (
-        <div className="cartao">
-          <h2>Documentos</h2>
-          <p className="suave">{textoImportancia(r.anp_obrigatorio === false)}</p>
-          <FormDocumentos sb={sb} revenda={r} onSalvo={recarregarPerfil} />
-        </div>
-      )}
+      <div id="documentos" className={`cartao${r.documentos_ok ? '' : ' docs-pendentes'}`}>
+        <h2 className="ic-texto">{r.documentos_ok ? <FileCheck2 size={20} /> : <ShieldAlert size={20} className="docs-ic" />}Documentos{!r.documentos_ok && ' · falta informar'}</h2>
+        <p className="suave">{textoImportancia(r.anp_obrigatorio === false)}</p>
+        <FormDocumentos sb={sb} revenda={r} onSalvo={recarregarPerfil} />
+      </div>
 
       <div className="cartao">
         <h2 className="ic-texto"><MapPin size={20} />Endereço</h2>

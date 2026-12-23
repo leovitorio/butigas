@@ -115,7 +115,7 @@ export default function EmpresaLayout() {
             {dono ? ' Veja o Financeiro para pagar.' : ' Avise o dono do depósito.'}
           </div>
         )}
-        {!perfil.revenda.documentos_ok && <DocumentosPendentes sb={sb} perfil={perfil} recarregarPerfil={recarregarPerfil} />}
+        {!perfil.revenda.documentos_ok && pathname !== '/empresa/dados' && <DocumentosPendentes perfil={perfil} />}
         <Outlet context={{ sb, perfil, recarregarPerfil }} />
     </MenuLateral>
   );

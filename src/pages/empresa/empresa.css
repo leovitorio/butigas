@@ -122,4 +122,5 @@
 .docs-cabeca p { margin: 0.25rem 0 0; }
 .docs-ic { color: #b7791f; flex: none; margin-top: 0.1rem; }
 .docs-form { display: grid; gap: 0.2rem; }
+.docs-ir { margin-top: 0.6rem; }
 @media (min-width: 760px) { .docs-form { grid-template-columns: 1fr 1fr; column-gap: 0.75rem; } .docs-form > .aviso, .docs-form > .btn { grid-column: 1 / -1; } }
