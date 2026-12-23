@@ -8,10 +8,11 @@ import './tipos-botijao.css';
  * rodape(tipo): conteúdo extra dentro do cartão marcado (ex.: valores do depósito).
  * reservarRodape: o espaço do rodapé existe em todos os cartões (vazio nos não marcados), para que
  * marcar um produto não mude o arranjo dos cartões (ex.: a quantidade no pedido).
+ * emLinhas: um produto por linha (imagem e nome à esquerda, rodapé ao lado), como nos valores do depósito.
  */
-export default function TiposBotijao({ marcados, onAlternar, destacarComum, rodape, reservarRodape = false }) {
+export default function TiposBotijao({ marcados, onAlternar, destacarComum, rodape, reservarRodape = false, emLinhas = false }) {
   return (
-    <div className="tipos" role="group" aria-label="Itens: botijões e água">
+    <div className={`tipos${emLinhas ? ' tipos-linhas' : ''}`} role="group" aria-label="Itens: botijões e água">
       {TIPOS_BOTIJAO.map((t) => {
         const ativo = marcados.includes(t.id);
         const botao = (

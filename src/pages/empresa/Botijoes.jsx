@@ -62,7 +62,7 @@ export default function Botijoes() {
       <div className="cartao">
         {!salvos && <Aviso>Você ainda não escolheu os tipos, por isso recebe pedidos de todos. Desmarque os que não vende e salve.</Aviso>}
         <p className="suave">Marque o que você vende, gás e água, e o <strong>valor</strong> de cada um. O app usa esses valores para colocar o seu depósito nas opções dos clientes, junto com a distância e o tempo médio de entrega. Item sem valor não entra nas opções.</p>
-        <TiposBotijao marcados={tipos} onAlternar={alternar} rodape={(t) => (
+        <TiposBotijao emLinhas marcados={tipos} onAlternar={alternar} rodape={(t) => (
           <>
             <label className="campo campo-reais"><span>Valor</span><i>R$</i>
               <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.valor || ''} onChange={mudar(t.id, 'valor')} aria-label={`Valor do ${t.id}`} />
