@@ -5,6 +5,7 @@ import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
+import SomNotificacao from './SomNotificacao.jsx';
 import { useIntervalo, useVisivel } from '../../lib/hooks.js';
 import { mmss, moeda } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
@@ -100,6 +101,7 @@ export default function Pedidos() {
         </Aviso>
       )}
       {msgPush && <Aviso tipo={msgPush.tipo}>{msgPush.texto}</Aviso>}
+      {pushOk && <SomNotificacao />}
       {!jaInstalado() && (podeInstalar() || ehIphone()) && (
         <Aviso>
           Instale o Butigás neste aparelho: as notificações chegam com o nome e a logo do Butigás, e o app abre com um toque.{' '}
