@@ -84,4 +84,5 @@
   border: 1.5px dashed var(--chama); border-radius: 12px; background: var(--chama-clara); color: var(--chama); font: inherit; font-weight: 700; font-size: 0.93rem; cursor: pointer; }
 .menu-instalar:hover { background: #fff; }
 .menu-instalar + .menu-notificacoes { margin-top: 0.6rem; }
+.menu-som + .menu-notificacoes { margin-top: 0.5rem; }
 .passos-instalar { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.5rem; line-height: 1.4; }

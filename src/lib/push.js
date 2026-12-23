@@ -33,11 +33,19 @@ export async function ativarPush(cliente) {
 // até alguém tocar na tela (ou chegar ao limite), para não passar despercebido.
 const SOM_PEDIDO = '/sons/pedido-novo.mp3';
 let som = null, repetir = null, vezes = 0;
+// Interruptor 'Som' do menu do depósito (ligado por padrão), guardado neste aparelho
+const CHAVE_SOM = 'butigas-som-pedido';
+export const somLigado = () => localStorage.getItem(CHAVE_SOM) !== '0';
+export function definirSom(ligado) {
+  localStorage.setItem(CHAVE_SOM, ligado ? '1' : '0');
+  if (ligado) tocar(); else pararAviso();
+}
 function pararAviso() {
   clearInterval(repetir); repetir = null; vezes = 0;
   ['pointerdown', 'keydown'].forEach((ev) => window.removeEventListener(ev, pararAviso, true));
 }
 function tocar() {
+  if (!somLigado()) { try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* sem vibração */ } return; }
   try {
     if (!som) { som = new Audio(SOM_PEDIDO); som.preload = 'auto'; }
     som.currentTime = 0;

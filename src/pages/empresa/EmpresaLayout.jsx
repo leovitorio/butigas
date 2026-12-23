@@ -98,7 +98,7 @@ export default function EmpresaLayout() {
   if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
 
   return (
-    <MenuLateral rotulo="Menu do depósito" onSair={sair} notificacoes={sb} topoSempre
+    <MenuLateral rotulo="Menu do depósito" onSair={sair} notificacoes={sb} som topoSempre
       info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
       topo={<Sininho n={notif} />}
       itens={[
