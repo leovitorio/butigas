@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { FileCheck2, ShieldAlert } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { FileCheck2 } from 'lucide-react';
 import { Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
@@ -46,24 +45,5 @@ export function FormDocumentos({ sb, revenda, onSalvo, rotuloBotao = 'Salvar doc
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
       <button className="btn btn-bloco" disabled={ocupado}><FileCheck2 size={18} />{ocupado ? 'Salvando…' : rotuloBotao}</button>
     </form>
-  );
-}
-
-// Aviso no topo do painel enquanto faltar CNPJ ou ANP: só lembra; o formulário fica em Dados do depósito
-export default function DocumentosPendentes({ perfil }) {
-  const dono = perfil.papel === 'dono';
-  const soAgua = perfil.revenda.anp_obrigatorio === false;
-  const docs = soAgua ? 'o CNPJ' : 'o CNPJ e a autorização da ANP';
-  return (
-    <div className="cartao docs-pendentes" role="status">
-      <div className="docs-cabeca">
-        <ShieldAlert size={26} className="docs-ic" />
-        <div>
-          <strong>Informe {docs} do depósito</strong>
-          <p className="suave">{textoImportancia(soAgua)}{!dono && ' Peça ao dono para informar no painel.'}</p>
-          {dono && <Link to="/empresa/dados#documentos" className="btn btn-sec btn-peq docs-ir"><FileCheck2 size={16} />Informar em Dados do depósito</Link>}
-        </div>
-      </div>
-    </div>
   );
 }
