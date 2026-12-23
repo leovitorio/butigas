@@ -1534,41 +1534,40 @@ async function main() {
     const cod = (await q1(`select codigo from codigos_empresa where telefone = '5531988881001'`)).codigo;
     const ent = (await como(su, null, `select entrar_com_codigo('31988881001', $1) as r`, [cod], { role: 'anon' }))[0].r;
     esperar('o dono entra com o código e o depósito fica ativo', ent.ok && (await q1(`select ativa from revendas where id = $1`, [rv.id])).ativa === true);
-    // Ativo, mas sem CNPJ e ANP: entra no painel e não recebe pedidos até preencher
+    // Ativo, mas sem CNPJ e ANP: recebe pedidos normalmente; o painel só lembra da importância
     const uDono = rv.user_id;
     const perf0 = (await um(su, uDono, 'select meu_perfil_empresa() as r')).r;
-    esperar('sem CNPJ e ANP o painel abre, mas avisa que faltam os documentos', perf0 && perf0.revenda.documentos_ok === false, perf0?.revenda);
+    esperar('sem CNPJ e ANP o painel abre e lembra dos documentos', perf0 && perf0.revenda.documentos_ok === false, perf0?.revenda);
     const prazo = await q1(`select atendendo, documentos_ate > now() + interval '6 days' and documentos_ate < now() + interval '8 days' as sete from revendas where id = $1`, [rv.id]);
-    esperar('ativado sem documentos: recebe pedidos durante 7 dias', prazo.atendendo === true && prazo.sete === true, prazo);
-    esperar('o painel mostra até quando vai o prazo', Boolean(perf0.revenda.documentos_ate) && perf0.revenda.anp_obrigatorio === true);
-    // Faltando 2 dias: o dono recebe um lembrete (uma vez só)
-    await su.query(`update revendas set documentos_ate = now() + interval '1 day' where id = $1`, [rv.id]);
-    await su.query('select _conferir_prazo_documentos()'); await su.query('select _conferir_prazo_documentos()');
-    esperar('faltando 2 dias, o dono é lembrado uma vez', (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'documentos'`, [uDono])).n === 1);
-    // Prazo vencido: para de ver pedidos e é avisado
+    esperar('ativado sem documentos: recebe pedidos, com lembrete marcado para 7 dias', prazo.atendendo === true && prazo.sete === true, prazo);
+    esperar('o painel sabe que o depósito vende gás', perf0.revenda.anp_obrigatorio === true);
+    // Passado o prazo: o dono é lembrado uma vez, e nada é desligado
     await su.query(`update revendas set documentos_ate = now() - interval '1 minute' where id = $1`, [rv.id]);
     const venc = (await q1('select _conferir_prazo_documentos() as r')).r;
-    esperar('prazo vencido sem documentos: para de receber pedidos', venc.vencidos === 1 && (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false, venc);
-    esperar('e o dono é avisado', (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'documentos'`, [uDono])).n === 2);
-    esperar('com o prazo vencido, não entra nas opções', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
-    await esperarErro('só de água, a ANP ainda é exigida enquanto vender gás', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', '')`), 'anp_invalido');
+    await su.query('select _conferir_prazo_documentos()');
+    esperar('passado o prazo sem documentos, o dono é lembrado uma vez', venc.lembretes === 1
+      && (await q1(`select count(*)::int n from notificacoes where user_id = $1 and tipo = 'documentos'`, [uDono])).n === 1, venc);
+    esperar('e continua recebendo pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === true);
+    await um(su, uDono, `select definir_documentos_revenda('', '')`);
+    esperar('salvar sem documentos é aceito', (await q1(`select cnpj, registro_anp from revendas where id = $1`, [rv.id])).cnpj === null);
+    await um(su, uDono, `select definir_documentos_revenda('', 'ANP 0099887')`);
+    esperar('pode informar só a ANP', (await q1(`select cnpj, registro_anp from revendas where id = $1`, [rv.id])).registro_anp === 'ANP 0099887');
     await esperarErro('CNPJ inválido é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.111.111/1111-11', '12345678')`), 'cnpj_invalido');
     await esperarErro('registro ANP sem números é recusado', () => um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'abc')`), 'anp_invalido');
     await um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', 'ANP 0012345')`);
     const doc = await q1(`select cnpj, registro_anp, atendendo from revendas where id = $1`, [rv.id]);
-    esperar('com os documentos, passa a receber pedidos', doc.cnpj === '11444777000161' && doc.registro_anp === 'ANP 0012345' && doc.atendendo === true, doc);
-    esperar('o painel deixa de avisar', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.documentos_ok === true);
+    esperar('com os documentos, tudo salvo', doc.cnpj === '11444777000161' && doc.registro_anp === 'ANP 0012345' && doc.atendendo === true, doc);
+    esperar('o painel deixa de lembrar', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.documentos_ok === true);
     await su.query(`update revendas set registro_anp = null, documentos_ate = now() - interval '1 day' where id = $1`, [rv.id]);
-    esperar('se apagar um documento depois do prazo, para de receber de novo', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
-    // Só água: a autorização da ANP não é exigida
+    esperar('apagar um documento não desliga o depósito', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === true);
+    // Só água: a autorização da ANP não se aplica
     await su.query(`update revendas set tipos_botijao = '{AGUA20}' where id = $1`, [rv.id]);
-    esperar('vende só água: com CNPJ e sem ANP, recebe pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === true);
     await um(su, uDono, `select definir_documentos_revenda('11.444.777/0001-61', '')`);
     esperar('só água: salva o CNPJ sem a ANP', (await um(su, uDono, 'select meu_perfil_empresa() as r')).r.revenda.anp_obrigatorio === false);
     const naLista = await um(su, admin, 'select documentos_ok, anp_obrigatorio from admin_revendas() where id = $1', [rv.id]);
     esperar('na lista do admin, só água aparece com documentos completos sem a ANP', naLista.documentos_ok === true && naLista.anp_obrigatorio === false, naLista);
     await su.query(`update revendas set tipos_botijao = '{AGUA20,P13}' where id = $1`, [rv.id]);
-    esperar('voltou a vender gás sem ANP (prazo já vencido): para de receber', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === false);
+    esperar('voltou a vender gás sem ANP: continua recebendo pedidos', (await q1(`select atendendo from revendas where id = $1`, [rv.id])).atendendo === true);
     await su.query(`delete from revendas where telefone_principal in ('5531988881001', '5531988881003')`);
     await su.query(`delete from notificacoes where tipo in ('cadastro_revenda', 'otp')`);
   }

@@ -9,7 +9,7 @@ import { useRascunho } from '../../lib/aoVivo.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
 import TrocarEndereco from './TrocarEndereco.jsx';
-import { FormDocumentos } from './Documentos.jsx';
+import { FormDocumentos, textoImportancia } from './Documentos.jsx';
 
 const FRASE = 'EXCLUIR MEU DEPOSITO';
 // Maiúsculas ou minúsculas, com ou sem acento: o banco confere do mesmo jeito
@@ -75,7 +75,7 @@ export default function Dados() {
       {r.documentos_ok && (
         <div className="cartao">
           <h2>Documentos</h2>
-          <p className="suave">{r.anp_obrigatorio === false ? 'O CNPJ é obrigatório para receber pedidos. Como o depósito vende só água, a autorização da ANP é opcional.' : 'CNPJ e autorização da ANP são obrigatórios para receber pedidos de gás.'}</p>
+          <p className="suave">{textoImportancia(r.anp_obrigatorio === false)}</p>
           <FormDocumentos sb={sb} revenda={r} onSalvo={recarregarPerfil} />
         </div>
       )}

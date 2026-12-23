@@ -112,8 +112,7 @@ export default function Quadros({ sb, escritorio, onGestao, onAbrirAgente, onIni
   if (d.recebendo === 0) avisos.push(['erro', Store, 'Nenhum depósito está recebendo pedidos: quem pedir agora fica sem oferta.']);
   if (g.pedidos_sem_oferta_7d > 0) avisos.push(['alerta', CircleAlert, `${g.pedidos_sem_oferta_7d} pedido(s) ficaram sem nenhuma oferta nos últimos 7 dias.`]);
   if (f.atrasadas > 0) avisos.push(['erro', BadgeDollarSign, `${f.atrasadas} fatura(s) em atraso: ${moeda(f.atrasadas_valor)}.`]);
-  if (d.docs_vencidos > 0) avisos.push(['alerta', CircleAlert, `${d.docs_vencidos} depósito(s) com documentos vencidos: não recebem pedidos.`]);
-  else if (d.docs_no_prazo > 0) avisos.push(['info', Clock, `${d.docs_no_prazo} depósito(s) ainda no prazo para mandar CNPJ/ANP.`]);
+  if (d.docs_vencidos + d.docs_no_prazo > 0) avisos.push(['info', CircleAlert, `${d.docs_vencidos + d.docs_no_prazo} depósito(s) sem CNPJ/ANP informado (recebem pedidos normalmente).`]);
   if (atrasadas.length) avisos.push(['alerta', CalendarClock, `${atrasadas.length} tarefa(s) do quadro estão atrasadas.`]);
   if (pendentes.length) avisos.push(['info', Lightbulb, `${pendentes.length} sugestão(ões) dos agentes esperando sua decisão.`]);
   if (escritorio && !escritorio.conectado && escritorio.auto) avisos.push(['info', PauseCircle, 'Computador do escritório desligado: a análise diária automática espera ele ligar.']);

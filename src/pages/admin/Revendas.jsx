@@ -190,8 +190,8 @@ export default function Revendas() {
                         : r.ativa ? <span className="selo selo-ok">Ativo</span> : <span className="selo">Inativo</span>}
                       {!r.aguardando_validacao && r.dono_nunca_entrou && !r.teste && <span className="selo selo-alerta">Dono nunca entrou</span>}
                       {!r.aguardando_validacao && r.ativa && !r.documentos_ok && (r.documentos_ate && new Date(r.documentos_ate) > new Date()
-                        ? <span className="selo selo-alerta">Sem {r.anp_obrigatorio ? 'CNPJ/ANP' : 'CNPJ'}: prazo até {dataCurta(r.documentos_ate)}</span>
-                        : <span className="selo selo-erro">Sem {r.anp_obrigatorio ? 'CNPJ/ANP' : 'CNPJ'}: não recebe pedidos</span>)}
+                        ? <span className="selo selo-info">Sem {r.anp_obrigatorio ? 'CNPJ/ANP' : 'CNPJ'}: lembrete em {dataCurta(r.documentos_ate)}</span>
+                        : <span className="selo selo-alerta">Sem {r.anp_obrigatorio ? 'CNPJ/ANP' : 'CNPJ'} informado</span>)}
                       {r.bloqueada_financeiro && <span className="selo selo-erro">Bloqueado</span>}
                       {r.teste && <span className="selo selo-info">Teste</span>}
                       {r.origem === 'importado' && <span className="selo">Prospecção</span>}
