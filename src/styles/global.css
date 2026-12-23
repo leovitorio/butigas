@@ -518,6 +518,9 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .selo-opcao { background: var(--azul-claro); color: var(--chama-escura); }
 .selo-mais_barato { background: var(--verde-claro); color: #146b3c; }
 .selo-mais_rapido { background: var(--amarelo-claro); color: #7a5300; }
+.selo-ultimo_entregou { background: var(--chama); color: #fff; }
+.oferta.oferta-ultimo { border-color: var(--chama); box-shadow: 0 0 0 2px color-mix(in srgb, var(--chama) 25%, transparent); }
+.oferta-ocultar { align-self: center; margin-top: -.25rem; }
 .opcoes-titulo { margin: 0 0 0.6rem; }
 .aceite-barra { height: 6px; border-radius: 99px; background: var(--chama-clara); overflow: hidden; }
 .aceite-barra span { display: block; height: 100%; border-radius: inherit; background: var(--chama); transition: width 1s linear; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap } from 'lucide-react';
+import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap, History } from 'lucide-react';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import LinhaTempo from '../../components/LinhaTempo.jsx';
@@ -65,6 +65,7 @@ function Estatisticas({ o }) {
 
 // Selos das opções que o app monta
 const SELOS = {
+  ultimo_entregou: [History, 'Entregou da última vez'],
   mais_barato: [BadgeDollarSign, 'Mais barato'],
   mais_perto: [MapPin, 'Mais perto'],
   mais_rapido: [Zap, 'Mais rápido'],
@@ -107,6 +108,13 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); setEscolhida(null); } finally { setOcupado(false); }
   }
 
+  // Tira o destaque do depósito da última entrega (e o cartão a mais, se ele não estava entre as 3)
+  async function naoMostrar(o) {
+    setOcupado(true); setMsg(null);
+    try { await rpc(sb, 'ocultar_ultimo_deposito', { p_oferta_id: o.id }); onAtualizar(); }
+    catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); } finally { setOcupado(false); }
+  }
+
   async function cancelarPedido() {
     setOcupado(true);
     try { await rpc(sb, 'cancelar_pedido', { p_pedido_id: pedido.id, p_motivo: 'cliente_desistiu' }); setCancelar(false); onAtualizar(); }
@@ -140,7 +148,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
             <h2 className="opcoes-titulo">Escolha o depósito</h2>
             <div className="grade-cartoes">
               {opcoes.map((o) => (
-                <div key={o.id} className="oferta">
+                <div key={o.id} className={`oferta${o.selos?.includes('ultimo_entregou') ? ' oferta-ultimo' : ''}`}>
                   {o.selos?.length > 0 && (
                     <div className="oferta-selos">
                       {o.selos.filter((s) => SELOS[s]).map((s) => { const [Ic, t] = SELOS[s]; return <span key={s} className={`selo selo-opcao selo-${s}`}><Ic size={14} />{t}</span>; })}
@@ -154,6 +162,9 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
                     {o.distancia_km != null && <span className="oferta-distancia"><MapPin size={14} />a {String(o.distancia_km).replace('.', ',')} km</span>}</div>
                   <Estatisticas o={o} />
                   <button type="button" className="btn btn-bloco" onClick={() => setEscolhida(o)}>Escolher este</button>
+                  {o.selos?.includes('ultimo_entregou') && (
+                    <button type="button" className="btn btn-texto btn-peq oferta-ocultar" disabled={ocupado} onClick={() => naoMostrar(o)}>Não mostrar mais este depósito em destaque</button>
+                  )}
                 </div>
               ))}
             </div>
@@ -173,7 +184,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
             <p className="suave">procurando depósitos</p>
           </>
         )}
-        <p className="suave"><small>O app mostra até 3 opções: o mais barato, o mais perto e o mais rápido. O tempo conta do aceite do depósito até a entrega.</small></p>
+        <p className="suave"><small>O app mostra até 3 opções: o mais barato, o mais perto e o mais rápido. Quem fez a sua última entrega também aparece, se puder atender. O tempo conta do aceite do depósito até a entrega.</small></p>
         <button type="button" className="btn btn-texto" onClick={() => setCancelar(true)}>Cancelar pedido</button>
       </div>
 

@@ -2087,6 +2087,67 @@ async function main() {
   }
 
   {
+    console.log('\n18y. O depósito da última entrega entra nas opções do próximo pedido');
+    await limparPendentes();
+    await su.query(`insert into config (chave, valor) values ('ofertas_por_vez', '1') on conflict (chave) do update set valor = excluded.valor`);
+    await precos(R1, 120); await precos(R2, 110);
+    const cli = await clienteComTag(), outroCli = await clienteComTag();
+    const ops = async (p) => (await su.query(`select revenda_id, selos from ofertas where pedido_id=$1 and status='pendente'`, [p])).rows;
+    const tem = (o, s) => (o.selos || []).includes(s);
+    // Sem o limite de pedidos por hora atrapalhar: os pedidos cancelados do teste ficam no passado
+    const novoPedido = async (c) => { await su.query(`update pedidos set criado_em = criado_em - interval '1 day' where status = 'cancelado' and tag_id in (select id from tags where user_id = $1)`, [c.uid]); return criarPedido(c); };
+    const p0 = await novoPedido(cli);
+    esperar('primeiro pedido: nada de destaque', (await ops(p0)).every((o) => !tem(o, 'ultimo_entregou')));
+    // O R1 fez a entrega desse pedido
+    await su.query(`update ofertas set status='expirada' where pedido_id=$1`, [p0]);
+    await su.query(`update pedidos set status='entregue', revenda_id=$2, entregue_em=now() where id=$1`, [p0, R1]);
+    const p1 = await novoPedido(cli);
+    const o1 = await ops(p1);
+    esperar('no pedido seguinte, quem entregou entra num cartão a mais, com o selo', o1.length === 2
+      && o1.some((o) => o.revenda_id === R2 && tem(o, 'mais_barato')) && o1.some((o) => o.revenda_id === R1 && o.selos.join() === 'ultimo_entregou'), o1);
+    const lista = (await um(su, cli.uid, `select ofertas_do_pedido($1) as r`, [p1])).r;
+    esperar('para o cliente, ele vem primeiro', lista[0]?.selos?.includes('ultimo_entregou'), lista.map((x) => x.selos));
+    const pOutro = await novoPedido(outroCli);
+    esperar('outro cliente não vê o destaque', (await ops(pOutro)).every((o) => !tem(o, 'ultimo_entregou')));
+    await um(su, outroCli.uid, `select cancelar_pedido($1, null)`, [pOutro]);
+    await um(su, cli.uid, `select cancelar_pedido($1, null)`, [p1]);
+
+    // Se ele já é uma das opções, só ganha o selo
+    await precos(R1, 100);
+    const p2 = await novoPedido(cli);
+    const o2 = await ops(p2);
+    esperar('se já está entre as opções, aparece uma vez só, com os dois selos', o2.length === 1 && o2[0].revenda_id === R1 && tem(o2[0], 'mais_barato') && tem(o2[0], 'ultimo_entregou'), o2);
+    const of2 = await ofertaDe(p2, R1);
+    await esperarErro('outro cliente não mexe nas opções', () => um(su, outroCli.uid, `select ocultar_ultimo_deposito($1)`, [of2]), 'pedido_inexistente');
+    await um(su, cli.uid, `select ocultar_ultimo_deposito($1)`, [of2]);
+    const o2b = await ops(p2);
+    esperar('"não mostrar mais": a opção continua, sem o destaque', o2b.length === 1 && o2b[0].revenda_id === R1 && !tem(o2b[0], 'ultimo_entregou'), o2b);
+    await um(su, cli.uid, `select cancelar_pedido($1, null)`, [p2]);
+    await precos(R1, 120);
+    const p3 = await novoPedido(cli);
+    esperar('depois de "não mostrar mais", ele não é mais destacado', (await ops(p3)).every((o) => o.revenda_id !== R1), await ops(p3));
+    await um(su, cli.uid, `select cancelar_pedido($1, null)`, [p3]);
+
+    // Cartão a mais: "não mostrar mais" tira o cartão
+    await su.query(`delete from clientes_ocultar_ultimo`);
+    const p4 = await novoPedido(cli);
+    await um(su, cli.uid, `select ocultar_ultimo_deposito($1)`, [await ofertaDe(p4, R1)]);
+    esperar('no cartão a mais, "não mostrar mais" tira o cartão da lista', (await ops(p4)).every((o) => o.revenda_id !== R1), await ops(p4));
+    await um(su, cli.uid, `select cancelar_pedido($1, null)`, [p4]);
+
+    // Precisa poder atender: fechado, não entra
+    await su.query(`delete from clientes_ocultar_ultimo`);
+    const fechado = JSON.stringify(Array.from({ length: 7 }, () => ({ aberto: false, inicio: '08:00', fim: '18:00' })));
+    await um(su, dono1, `select definir_horarios($1::jsonb)`, [fechado]);
+    const p5 = await novoPedido(cli);
+    esperar('se estiver fechado, não entra', (await ops(p5)).every((o) => o.revenda_id !== R1));
+    await um(su, cli.uid, `select cancelar_pedido($1, null)`, [p5]);
+    await um(su, dono1, `select definir_horarios(null)`);
+    await su.query(`update config set valor = '3' where chave = 'ofertas_por_vez'`);
+    await su.query(`delete from clientes_ocultar_ultimo`);
+  }
+
+  {
     console.log('\n18x. Aviso por SMS a depósitos que não ativaram o cadastro');
     const cfg = (k, v) => su.query(`insert into config (chave, valor) values ($1, $2) on conflict (chave) do update set valor = excluded.valor`, [k, String(v)]);
     await su.query(`delete from avisos_sms`);
