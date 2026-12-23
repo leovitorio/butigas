@@ -4,6 +4,7 @@ import { Building2, Handshake, Percent, KeyRound, LayoutDashboard, MessageSquare
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
+import { avisarNotificacaoAdmin, CHAVE_SOM_ADMIN, ouvirSomAdmin, prepararSomPedido } from '../../lib/push.js';
 import { Carregando, Erro } from '../../components/Estados.jsx';
 import { supabase, rpc } from '../../lib/supabase.js';
 import { useIntervalo } from '../../lib/hooks.js';
@@ -16,6 +17,10 @@ export default function AdminLayout() {
   const [erro, setErro] = useState(null);
   const [otps, setOtps] = useState(0);
   const notif = useNotificacoes(sb, estado === 'ok');
+  // Som do Butigás a cada notificação nova (pelo tempo real ou pelo celular)
+  useEffect(() => prepararSomPedido(), []);
+  useEffect(() => ouvirSomAdmin(), []);
+  useEffect(() => { if (notif.nova) avisarNotificacaoAdmin(); }, [notif.nova]);
 
   async function verificar() {
     try {
@@ -58,6 +63,7 @@ export default function AdminLayout() {
 
   return (
     <MenuLateral rotulo="Menu do painel" classe="pagina-larga" onSair={sair} notificacoes={sb}
+      som={{ chave: CHAVE_SOM_ADMIN, rotulo: 'Som das notificações' }}
       instalar={{ rotulo: 'Baixar o app', nomeApp: 'Butigás' }}
       topo={<Sininho n={notif} />}
       topoLateral={<Sininho n={notif} semAviso />}

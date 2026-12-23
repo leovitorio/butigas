@@ -35,17 +35,17 @@ const SOM_PEDIDO = '/sons/pedido-novo.mp3';
 let som = null, repetir = null, vezes = 0;
 // Interruptor 'Som' do menu do depósito (ligado por padrão), guardado neste aparelho
 const CHAVE_SOM = 'butigas-som-pedido';
-export const somLigado = () => localStorage.getItem(CHAVE_SOM) !== '0';
-export function definirSom(ligado) {
-  localStorage.setItem(CHAVE_SOM, ligado ? '1' : '0');
-  if (ligado) tocar(); else pararAviso();
+export const somLigado = (chave = CHAVE_SOM) => localStorage.getItem(chave) !== '0';
+export function definirSom(ligado, chave = CHAVE_SOM) {
+  localStorage.setItem(chave, ligado ? '1' : '0');
+  if (ligado) tocar(chave); else pararAviso();
 }
 function pararAviso() {
   clearInterval(repetir); repetir = null; vezes = 0;
   ['pointerdown', 'keydown'].forEach((ev) => window.removeEventListener(ev, pararAviso, true));
 }
-function tocar() {
-  if (!somLigado()) { try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* sem vibração */ } return; }
+function tocar(chave = CHAVE_SOM) {
+  if (!somLigado(chave)) { try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch { /* sem vibração */ } return; }
   try {
     if (!som) { som = new Audio(SOM_PEDIDO); som.preload = 'auto'; }
     som.currentTime = 0;
@@ -100,6 +100,21 @@ export async function desativarPush(cliente) {
 export function ouvirSomDasNotificacoes() {
   if (!('serviceWorker' in navigator)) return () => {};
   const aoReceber = (e) => { if (e.data?.tipo === 'som_pedido') avisarPedidoNovo(); };
+  navigator.serviceWorker.addEventListener('message', aoReceber);
+  return () => navigator.serviceWorker.removeEventListener('message', aoReceber);
+}
+
+// Painel do admin: toca o som do Butigás uma vez a cada notificação nova (interruptor próprio no menu)
+export const CHAVE_SOM_ADMIN = 'butigas-som-admin';
+let ultimoAdmin = 0;
+export function avisarNotificacaoAdmin() {
+  if (Date.now() - ultimoAdmin < 3000) return; // a mesma notificação pode chegar pelo tempo real e pelo celular
+  ultimoAdmin = Date.now();
+  tocar(CHAVE_SOM_ADMIN);
+}
+export function ouvirSomAdmin() {
+  if (!('serviceWorker' in navigator)) return () => {};
+  const aoReceber = (e) => { if (e.data?.tipo === 'som_aviso') avisarNotificacaoAdmin(); };
   navigator.serviceWorker.addEventListener('message', aoReceber);
   return () => navigator.serviceWorker.removeEventListener('message', aoReceber);
 }

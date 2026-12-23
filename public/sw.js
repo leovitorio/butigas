@@ -1,5 +1,5 @@
 /* Butigás · service worker: instalação do PWA, página offline e Web Push */
-const CACHE = 'butigas-v9';
+const CACHE = 'butigas-v10';
 // '/' no próprio domínio, '/butigas/' no GitHub Pages
 const BASE = new URL('./', self.location).pathname;
 const OFFLINE = `${BASE}offline.html`;
@@ -31,14 +31,16 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   const titulo = d.title || 'Ó o gás! Novo pedido para você';
   const tag = d.tag || 'novo-pedido';
-  // Pedido para aceitar: o painel aberto (mesmo em segundo plano) toca o som do Butigás junto com a notificação
+  // Pedido para aceitar: o painel do depósito aberto (mesmo em segundo plano) toca o som do Butigás junto com a notificação
   const ehPedido = /^(pedido-|novo-pedido|aviso-pedido_para_aceitar)/.test(tag);
-  const tocarSom = ehPedido
-    ? self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-        .then((janelas) => janelas.filter((j) => new URL(j.url).pathname.startsWith(noSite('/empresa')))
-          .forEach((j) => j.postMessage({ tipo: 'som_pedido' })))
-        .catch(() => {})
-    : Promise.resolve();
+  // Painel do admin aberto: toca o som a cada notificação
+  const tocarSom = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((janelas) => janelas.forEach((j) => {
+      const caminho = new URL(j.url).pathname;
+      if (ehPedido && caminho.startsWith(noSite('/empresa'))) j.postMessage({ tipo: 'som_pedido' });
+      if (caminho.startsWith(noSite('/admin'))) j.postMessage({ tipo: 'som_aviso' });
+    }))
+    .catch(() => {});
   e.waitUntil(Promise.all([tocarSom, self.registration.showNotification(titulo, {
     body: d.body || 'Abra o Butigás para ver o pedido.',
     // Toda notificação leva a logo do Butigás: no navegador (sem o app instalado, como nos links de membros)

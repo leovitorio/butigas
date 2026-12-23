@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { Check, Volume2, VolumeX } from 'lucide-react';
 import { definirSom, somLigado } from '../lib/push.js';
 
-// Interruptor do menu do depósito: som do Butigás quando chega pedido (neste aparelho)
-export default function SomMenu() {
-  const [ligado, setLigado] = useState(somLigado);
+// Interruptor do menu: som do Butigás quando chega pedido (depósito) ou notificação (admin), neste aparelho
+export default function SomMenu({ chave, rotulo = 'Som dos pedidos' }) {
+  const [ligado, setLigado] = useState(() => somLigado(chave));
   function alternar() {
     const novo = !ligado;
-    definirSom(novo); // ao ligar, toca o som uma vez para a pessoa ouvir
+    definirSom(novo, chave); // ao ligar, toca o som uma vez para a pessoa ouvir
     setLigado(novo);
   }
   return (
     <div className="menu-notificacoes menu-som">
       <label>
         {ligado ? <Volume2 size={20} /> : <VolumeX size={20} />}
-        <span>Som dos pedidos</span>
-        <button type="button" role="switch" aria-checked={ligado} aria-label="Som dos pedidos"
+        <span>{rotulo}</span>
+        <button type="button" role="switch" aria-checked={ligado} aria-label={rotulo}
           className={`interruptor${ligado ? ' ligado' : ''}`} onClick={alternar}>
           <span className="interruptor-bola">{ligado && <Check size={14} strokeWidth={3} />}</span>
         </button>
