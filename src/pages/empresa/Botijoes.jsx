@@ -67,13 +67,13 @@ export default function Botijoes() {
             <label className="campo campo-reais"><span>Valor</span><i>R$</i>
               <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.valor || ''} onChange={mudar(t.id, 'valor')} aria-label={`Valor do ${t.id}`} />
             </label>
-            <label className="campo campo-reais campo-desconto"><span>Desconto para cliente fiel</span><i>R$</i>
-              <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.desconto || ''} onChange={mudar(t.id, 'desconto')} aria-label={`Desconto de cliente fiel do ${t.id}`} />
+            <label className="campo campo-reais campo-desconto"><span>Desconto fidelidade</span><i>R$</i>
+              <input inputMode="decimal" placeholder="0,00" value={campos[t.id]?.desconto || ''} onChange={mudar(t.id, 'desconto')} aria-label={`Desconto fidelidade do ${t.id}`} />
             </label>
           </>
         )} />
-        <div className="fiel-explica mt"><HeartHandshake size={20} aria-hidden="true" /><p><strong>Desconto para cliente fiel:</strong> quem já recebeu um pedido seu vê a sua opção com esse desconto em cada unidade, com o selo <em>Desconto de cliente fiel</em>. O desconto é seu, e a comissão do Butigás é calculada sobre o valor com desconto. Deixe em branco para não dar desconto.</p></div>
-        {ex && <p className="suave mt">Exemplo: num pedido de 2 botijões P13, o cliente vê {moeda(ex.valor * 2)} na sua opção{ex.desconto ? <>, e o cliente fiel vê {moeda((ex.valor - ex.desconto) * 2)}</> : null}.</p>}
+        <div className="fiel-explica mt"><HeartHandshake size={20} aria-hidden="true" /><p><strong>Desconto fidelidade:</strong> quem já recebeu um pedido seu vê a sua opção com esse desconto em cada unidade, com o selo <em>Desconto fidelidade</em>. O desconto é seu, e a comissão do Butigás é calculada sobre o valor com desconto. Deixe em branco para não dar desconto.</p></div>
+        {ex && <p className="suave mt">Exemplo: num pedido de 2 botijões P13, o cliente vê {moeda(ex.valor * 2)} na sua opção{ex.desconto ? <>, e quem já comprou de você vê {moeda((ex.valor - ex.desconto) * 2)}</> : null}.</p>}
         <div className="mt">
           {!tipos.length && <Aviso tipo="alerta">Marque pelo menos um tipo. Para parar de receber pedidos, feche os dias em Horários.</Aviso>}
           {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}

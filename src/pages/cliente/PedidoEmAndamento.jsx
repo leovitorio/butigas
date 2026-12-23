@@ -152,7 +152,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
                   {(o.selos?.length > 0 || o.desconto_volta > 0) && (
                     <div className="oferta-selos">
                       {(o.selos || []).filter((s) => SELOS[s]).map((s) => { const [Ic, t] = SELOS[s]; return <span key={s} className={`selo selo-opcao selo-${s}`}><Ic size={14} />{t}</span>; })}
-                      {o.desconto_volta > 0 && <span className="selo selo-opcao selo-cliente_fiel"><HeartHandshake size={14} />Desconto de cliente fiel · {moeda(o.desconto_volta)}</span>}
+                      {o.desconto_volta > 0 && <span className="selo selo-opcao selo-cliente_fiel"><HeartHandshake size={14} />Desconto fidelidade · {moeda(o.desconto_volta)}</span>}
                     </div>
                   )}
                   <div className="oferta-cabeca">
@@ -185,13 +185,13 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
             <p className="suave">procurando depósitos</p>
           </>
         )}
-        <p className="suave"><small>O app mostra até 3 opções: o mais barato, o mais perto e o mais rápido. Quem fez a sua última entrega também aparece, se puder atender. Depósito de que você já comprou pode dar desconto de cliente fiel. O tempo conta do aceite do depósito até a entrega.</small></p>
+        <p className="suave"><small>O app mostra até 3 opções: o mais barato, o mais perto e o mais rápido. Quem fez a sua última entrega também aparece, se puder atender. Depósito de que você já comprou pode dar desconto fidelidade. O tempo conta do aceite do depósito até a entrega.</small></p>
         <button type="button" className="btn btn-texto" onClick={() => setCancelar(true)}>Cancelar pedido</button>
       </div>
 
       <Confirmacao aberto={Boolean(escolhida)} titulo="Escolher este depósito?" textoSim="Escolher" ocupado={ocupado}
         onSim={escolher} onNao={() => setEscolhida(null)}>
-        {escolhida && <p><strong>{escolhida.revenda_nome}</strong><br />{moeda(escolhida.valor)}{escolhida.desconto_volta > 0 && <> (com {moeda(escolhida.desconto_volta)} de desconto de cliente fiel)</>} · entrega em {faixa(escolhida.tempo_de_min, escolhida.tempo_estimado_min)}</p>}
+        {escolhida && <p><strong>{escolhida.revenda_nome}</strong><br />{moeda(escolhida.valor)}{escolhida.desconto_volta > 0 && <> (com {moeda(escolhida.desconto_volta)} de desconto fidelidade)</>} · entrega em {faixa(escolhida.tempo_de_min, escolhida.tempo_estimado_min)}</p>}
         <p className="suave">O depósito tem 1 minuto para aceitar. Pague na entrega, direto ao entregador.</p>
       </Confirmacao>
       {confirmarCancelar}

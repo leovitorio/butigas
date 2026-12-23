@@ -92,7 +92,7 @@ export default function Entregas() {
                     <h3 style={{ margin: '0.3rem 0 0' }}>{p.bairro}</h3>
                     <small className="suave">{p.municipio}</small>
                   </div>
-                  <div className="entrega-resumo"><span className="selo selo-chama">{botijoes(p)}</span><strong>{moeda(p.valor)}</strong>{p.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />cliente fiel · {moeda(p.desconto_volta)} de desconto</small>}</div>
+                  <div className="entrega-resumo"><span className="selo selo-chama">{botijoes(p)}</span><strong>{moeda(p.valor)}</strong>{p.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />desconto fidelidade · {moeda(p.desconto_volta)}</small>}</div>
                 </div>
                 <div className="endereco-caixa" style={{ background: '#fff', border: '1px dashed var(--borda)', borderRadius: 12, padding: '0.6rem' }}>{p.nome_cliente && <><strong>{p.nome_cliente}</strong><br /></>}{p.endereco}</div>
                 <div className={`tempo-restante ${faltam < 300 ? 'acabando' : ''}`}>

@@ -60,7 +60,7 @@ export default function Entrega() {
       <div className="colunas">
         <div className="cartao">
           <div className="linha-entre mb">
-            <div><small className="suave">Entrega · {d.revenda_nome}</small><h1 style={{ margin: 0 }}>{botijoes(d)} · {moeda(d.valor)}</h1>{d.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />Cliente fiel: cobre {moeda(d.valor)} (desconto de {moeda(d.desconto_volta)} já aplicado)</small>}</div>
+            <div><small className="suave">Entrega · {d.revenda_nome}</small><h1 style={{ margin: 0 }}>{botijoes(d)} · {moeda(d.valor)}</h1>{d.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />Desconto fidelidade: cobre {moeda(d.valor)} (desconto de {moeda(d.desconto_volta)} já aplicado)</small>}</div>
             <span className={`selo ${faltam > 0 ? 'selo-info' : 'selo-erro'}`}>{faltam > 0 ? `Faltam ${mmss(faltam)}` : `Atrasado · prazo ${hora(d.prazo_em)}`}</span>
           </div>
           <div className="endereco-caixa mb">{d.nome_cliente && <><strong>{d.nome_cliente}</strong><br /></>}{d.endereco}</div>

@@ -166,7 +166,7 @@ function CartaoPedido({ sb, p, restante, onAceito, onRecusado, onFalhou }) {
       <div className="aceite-barra" aria-hidden="true"><span style={{ width: `${fracao * 100}%` }} /></div>
       <div className="pedido-resumo">
         <span>Valor <strong>{moeda(p.valor)}</strong></span>
-        {p.desconto_volta > 0 && <span className="pedido-fiel"><HeartHandshake size={16} />Cliente fiel: desconto de {moeda(p.desconto_volta)} já aplicado</span>}
+        {p.desconto_volta > 0 && <span className="pedido-fiel"><HeartHandshake size={16} />Desconto fidelidade de {moeda(p.desconto_volta)} já aplicado</span>}
         <span>Entrega em <strong>{p.tempo_de_min}–{p.tempo_ate_min} min</strong></span>
       </div>
       <small className="suave">O valor vem dos seus Produtos e valores; o tempo é a média calculada pelo app a partir das entregas.</small>
