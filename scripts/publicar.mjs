@@ -202,6 +202,9 @@ if (noSite.length) {
 }
 
 if (!mudados.length) { // --site sem mudança no código
+  // Commits que ainda não subiram (ex.: o merge do teste na main) vão junto
+  const pendente = git('rev-list', '--count', `origin/${branch}..${branch}`);
+  if (!pendente.ok || pendente.saida !== '0') enviar();
   publicarSite(mensagem || 'Configuração do site');
   terminar('Site publicado de novo (sem mudança no código).');
 }
