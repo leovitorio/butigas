@@ -305,7 +305,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   );
   const blocoCelular = etapa === RESUMO && sugerirCelular && !precisaCelular ? (
     <div className="confirmar-celular">
-      <h2><Smartphone size={20} />Seu celular <small className="suave">(opcional)</small></h2>
+      <h2><Smartphone size={20} />Seu celular</h2>
       <p className="suave">Ajuda o entregador a falar com você se precisar. Não enviamos código.</p>
       <CampoTelefone valor={celular} onMudar={(v) => { setErro(null); setCelular(v); }} rotulo="Seu celular" />
     </div>
