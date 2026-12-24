@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Copy, Link2, MessageCircle, Pencil, RefreshCw, Trash2, Truck, Headset } from 'lucide-react';
+import { Copy, Link2, LogIn, MessageCircle, Pencil, RefreshCw, Trash2, Truck, Headset } from 'lucide-react';
 import Selecao from '../../components/Selecao.jsx';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Aviso } from '../../components/Estados.jsx';
 import Modal, { Confirmacao } from '../../components/Modal.jsx';
 import { rpc } from '../../lib/supabase.js';
@@ -114,6 +114,8 @@ export default function Membros() {
                     <div className="membro-acoes">
                       <a className="btn btn-sec btn-peq" target="_blank" rel="noreferrer" href={urlWhatsApp('', mensagemLink(m, deposito))}><MessageCircle size={17} />Enviar</a>
                       <button type="button" className="btn btn-sec btn-peq" onClick={() => copiar(m)}><Copy size={17} />Copiar</button>
+                      {/* Abre o painel como esse membro neste celular; a conta atual fica no menu de contas da página inicial */}
+                      {!m.sou_eu && <Link className="btn btn-sec btn-peq" to={`/empresa/acesso/${m.link_token}`} title="Abrir o painel com este link neste celular"><LogIn size={17} />Acessar</Link>}
                       <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => { setNovoNome(m.nome || ''); setRenomeando(m); }}><Pencil size={17} />Nome</button>
                       <button type="button" className="btn btn-sec btn-peq" disabled={ocupado} onClick={() => setTrocando(m)}><RefreshCw size={17} />Novo link</button>
                     </div>
@@ -175,6 +177,8 @@ export default function Membros() {
             <code className="link-acesso">{urlLink(criado.link_token)}</code>
             <a className="btn btn-bloco" target="_blank" rel="noreferrer" href={urlWhatsApp('', mensagemLink(criado, deposito))}><MessageCircle size={18} />Enviar pelo WhatsApp</a>
             <button type="button" className="btn btn-sec btn-bloco" onClick={() => copiar(criado)}><Copy size={18} />Copiar link</button>
+            <Link className="btn btn-sec btn-bloco" to={`/empresa/acesso/${criado.link_token}`}><LogIn size={18} />Acessar com este link</Link>
+            <small className="suave">Acessar abre o painel como {criado.nome} neste celular. Para voltar à sua conta, use o menu ☰ da página inicial.</small>
           </div>
         )}
       </Modal>
