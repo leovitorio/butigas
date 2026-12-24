@@ -80,9 +80,9 @@ export default function ContasMenu() {
               {i.id === ativa && <Check size={18} className="contas-ativa" aria-label="aberta agora" />}
             </button>
           ))}
-          <Link to="/empresa/login" role="menuitem" className="contas-item contas-entrar" onClick={() => setAberto(false)}>
+          <Link to="/empresa/login" role="menuitem" className={`contas-item${itens.length ? ' contas-entrar' : ''}`} onClick={() => setAberto(false)}>
             <span className="contas-ic"><LogIn size={18} /></span>
-            <span className="contas-texto"><strong>Entrar em outro depósito</strong></span>
+            <span className="contas-texto"><strong>{itens.length ? 'Entrar em outro depósito' : 'Entrar no painel do depósito'}</strong></span>
           </Link>
           {TESTE && (
             <a href={`${window.location.origin}/`} role="menuitem" className="contas-item contas-sair-teste">
