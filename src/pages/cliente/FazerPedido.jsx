@@ -50,9 +50,10 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [ocupado, setOcupado] = useState(false);
   const [localizando, setLocalizando] = useState(false); // false | 'local' (achando o CEP) | 'cep' (achando o endereço pelo CEP)
   const [avisoLocal, setAvisoLocal] = useState(null);
-  // Primeiro pedido do aparelho: o celular para contato (com código por SMS só se essa trava estiver ligada)
+  // Celular: sugerido (opcional) para o entregador ter mais um contato. Código por SMS só se essa trava estiver ligada.
   const [precisaCelular, setPrecisaCelular] = useState(false);
   const [comCodigo, setComCodigo] = useState(false);
+  const [sugerirCelular, setSugerirCelular] = useState(false);
   // Como vai pagar na entrega (a última escolha já vem marcada)
   const [pagamento, setPagamento] = useState(null);
   const [troco, setTroco] = useState('');
@@ -61,7 +62,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [codigoSms, setCodigoSms] = useState('');
   const [espera, setEspera] = useState(0);
   useEffect(() => {
-    rpc(sb, 'meu_celular').then((r) => { setPrecisaCelular(Boolean(r?.precisa)); setComCodigo(r?.codigo !== false); }).catch(() => {});
+    rpc(sb, 'meu_celular').then((r) => { setPrecisaCelular(Boolean(r?.precisa)); setComCodigo(r?.codigo === true); setSugerirCelular(Boolean(r?.sugerir)); }).catch(() => {});
     rpc(sb, 'meu_pagamento').then((r) => {
       if (!r?.pagamento) return;
       setPagamento((x) => x || r.pagamento);
@@ -185,14 +186,15 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
 
   const valorTroco = () => (pagamento === 'dinheiro' && troco.trim() ? Number(troco.replace(/\./g, '').replace(',', '.')) : null);
 
-  // Só o contato, sem código: guarda o celular e já envia o pedido
+  // Celular opcional, sem código: se a pessoa digitou, guarda e já envia o pedido
   async function informarCelularEPedir() {
+    if (!soDigitos(celular)) { await confirmar(); return; }
     const e164 = telefoneE164(celular);
     if (!e164 || soDigitos(celular).length !== 11) { setErro({ codigo: 'celular_invalido' }); return; }
     setOcupado(true);
     try {
       await rpc(sb, 'informar_celular_cliente', { p_telefone: e164 });
-      setPrecisaCelular(false);
+      setSugerirCelular(false);
     } catch (e) { setErro(e); return; } finally { setOcupado(false); }
     await confirmar();
   }
@@ -236,7 +238,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       if (!pagamento) { setErro('Escolha como vai pagar na entrega.'); return; }
       const t = valorTroco();
       if (t !== null && !(t > 0 && t <= 10000)) { setErro('Confira o valor do troco.'); return; }
-      if (precisaCelular && !comCodigo) { await informarCelularEPedir(); return; }
+      if (sugerirCelular && !precisaCelular) { await informarCelularEPedir(); return; }
       if (precisaCelular) { await (enviadoPara ? confirmarCelularEPedir() : pedirCodigoSms()); return; }
       await confirmar();
       return;
@@ -301,10 +303,10 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const blocoPagamento = etapa === RESUMO && (
     <FormaPagamento valor={pagamento} troco={troco} onMudar={(v) => { setErro(null); setPagamento(v); }} onTroco={(v) => { setErro(null); setTroco(v); }} />
   );
-  const blocoCelular = etapa === RESUMO && precisaCelular && !comCodigo ? (
+  const blocoCelular = etapa === RESUMO && sugerirCelular && !precisaCelular ? (
     <div className="confirmar-celular">
-      <h2><Smartphone size={20} />Seu celular</h2>
-      <p className="suave">Só no primeiro pedido. O depósito que você escolher usa este número se precisar falar com você na entrega.</p>
+      <h2><Smartphone size={20} />Seu celular <small className="suave">(opcional)</small></h2>
+      <p className="suave">Ajuda o entregador a falar com você se precisar. Não enviamos código.</p>
       <CampoTelefone valor={celular} onMudar={(v) => { setErro(null); setCelular(v); }} rotulo="Seu celular" />
     </div>
   ) : etapa === RESUMO && precisaCelular && (

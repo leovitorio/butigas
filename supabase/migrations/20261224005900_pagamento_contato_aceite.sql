@@ -3,8 +3,9 @@
 -- 1) O cliente escolhe como vai pagar na entrega: dinheiro (com troco para quanto),
 --    Pix, cartão de débito ou de crédito. Fica guardado no endereço (ímã) e vale
 --    também para "pedir de novo". Depósito e entregador veem antes de aceitar.
--- 2) Contato do cliente sem código por SMS: verificar_celular_cliente ganha o valor
---    'contato' (pede o celular, sem código). 'sim' volta ao código; 'nao' não pede.
+-- 2) Sem código por SMS no primeiro pedido: verificar_celular_cliente ganha o valor
+--    'contato' (sugere o celular, opcional, para o entregador ter mais um contato).
+--    'sim' volta ao código obrigatório; 'nao' nem sugere.
 -- 3) O depósito escolhido passa a ter 2 minutos para aceitar.
 -- Os ajustes de configuração rodam uma vez só (o admin pode mudar depois).
 -- =====================================================================
@@ -16,7 +17,7 @@ create table if not exists public.ajustes_aplicados (
 alter table public.ajustes_aplicados enable row level security;
 revoke all on public.ajustes_aplicados from anon, authenticated;
 
-update public.config set descricao = 'Celular do cliente no primeiro pedido: contato (pede o número), sim (pede e confirma por SMS) ou nao (não pede)'
+update public.config set descricao = 'Celular do cliente: contato (sugere, opcional, sem código), sim (obrigatório com código por SMS) ou nao (não pede)'
  where chave = 'verificar_celular_cliente';
 
 do $$ begin
@@ -38,9 +39,8 @@ language sql stable security definer set search_path = public as $$
     when 'sim' then not exists (select 1 from celulares_cliente where user_id = p_uid)
                 and not exists (select 1 from pedidos p join tags t on t.id = p.tag_id
                                  where t.user_id = p_uid and p.status = 'entregue')
-    -- Só o contato: enquanto o aparelho não tiver um celular informado
-    else not exists (select 1 from celulares_cliente where user_id = p_uid)
-     and not exists (select 1 from tags where user_id = p_uid and telefone_cliente is not null)
+    -- Contato sugerido: nunca impede o pedido
+    else false
   end
 $$;
 
@@ -51,10 +51,14 @@ begin
   if v_uid is null then raise exception 'nao_autenticado'; end if;
   select telefone into v_tel from celulares_cliente where user_id = v_uid;
   return json_build_object('precisa', public._precisa_celular(v_uid), 'telefone', v_tel,
-                           'codigo', cfg_txt('verificar_celular_cliente', 'contato') = 'sim');
+                           'codigo', cfg_txt('verificar_celular_cliente', 'contato') = 'sim',
+                           -- Sugere o celular (opcional) a quem ainda não informou nenhum
+                           'sugerir', cfg_txt('verificar_celular_cliente', 'contato') = 'contato'
+                                      and v_tel is null
+                                      and not exists (select 1 from tags where user_id = v_uid and telefone_cliente is not null));
 end $$;
 
--- O cliente informa o celular (sem código). Com o código por SMS ligado, não vale.
+-- O cliente informa o celular, se quiser (sem código). Com o código por SMS ligado, não vale.
 create or replace function public.informar_celular_cliente(p_telefone text)
 returns json language plpgsql security definer set search_path = public as $$
 declare v_uid uuid := auth.uid(); v_tel text;

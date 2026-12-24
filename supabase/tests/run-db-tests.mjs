@@ -2304,12 +2304,14 @@ async function main() {
     await su.query(`insert into tags (codigo, status, user_id, endereco_completo, bairro, municipio, lat, lng, ativada_em)
                     values ($1,'ativa',$2,'Rua P, 1','Savassi','Belo Horizonte',-19.935,-43.933,now())`, [cn.codigo, cn.uid]);
     const mc = (await um(su, cn.uid, 'select meu_celular() as r')).r;
-    esperar('sem celular, o cliente precisa informar, sem código', mc.precisa === true && mc.codigo === false, mc);
-    await esperarErro('sem o celular, o pedido não sai', () => criarPedido(cn), 'celular_nao_verificado');
+    esperar('sem código por SMS: o celular só é sugerido', mc.precisa === false && mc.codigo === false && mc.sugerir === true, mc);
+    const sem = await criarPedido(cn);
+    esperar('sem o celular, o pedido sai do mesmo jeito', Boolean(sem));
+    await um(su, cn.uid, 'select cancelar_pedido($1)', [sem]);
     await esperarErro('número fixo não serve', () => um(su, cn.uid, `select informar_celular_cliente('3133334444')`), 'celular_invalido');
     esperar('o cliente informa o celular, sem código', (await um(su, cn.uid, `select informar_celular_cliente('(31) 95555-0001') as r`)).r.ok);
     esperar('o número fica no endereço para o depósito', (await q1(`select telefone_cliente t from tags where codigo=$1`, [cn.codigo])).t === '5531955550001');
-    esperar('informado, não pede de novo', (await um(su, cn.uid, 'select meu_celular() as r')).r.precisa === false);
+    esperar('informado, não sugere de novo', (await um(su, cn.uid, 'select meu_celular() as r')).r.sugerir === false);
     await su.query(`update config set valor = 'sim' where chave = 'verificar_celular_cliente'`);
     await esperarErro('com o código por SMS ligado, informar sem código não vale', () => um(su, cn.uid, `select informar_celular_cliente('31955550001')`), 'celular_nao_verificado');
     await su.query(`update config set valor = 'nao' where chave = 'verificar_celular_cliente'`);
