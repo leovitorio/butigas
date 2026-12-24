@@ -17,7 +17,7 @@ import './menu-lateral.css';
  * som: mostra, acima das notificações, o interruptor do som (true no depósito; { chave, rotulo } no admin).
  * topoSempre: mantém a barra do topo também em telas largas; senão as ações vão para o menu (topoLateral).
  */
-export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, topoLateral, onSair, notificacoes, som, instalar, classe = 'pagina', children }) {
+export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, topoLateral, onSair, rotuloSair = 'Sair', notificacoes, som, instalar, classe = 'pagina', children }) {
   const [aberto, setAberto] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { setAberto(false); }, [pathname]);
@@ -62,7 +62,7 @@ export default function MenuLateral({ rotulo, itens, info, topo, topoSempre, top
         {instalar && <InstalarMenu {...instalar} />}
         {som && <SomMenu {...(som === true ? {} : som)} />}
         {notificacoes && <NotificacoesMenu sb={notificacoes} />}
-        {onSair && <button type="button" className="btn btn-texto casca-sair" onClick={onSair}><LogOut size={20} />Sair</button>}
+        {onSair && <button type="button" className="btn btn-texto casca-sair" onClick={onSair}><LogOut size={20} />{rotuloSair}</button>}
       </aside>
 
       <main className={`${classe} casca-conteudo`}>{children}</main>

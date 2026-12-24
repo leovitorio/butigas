@@ -9,6 +9,7 @@ import { mascaraTelefone, telefoneE164 } from '../../lib/formatar.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 import { tokenCaptcha } from '../../lib/turnstile.js';
+import { esquecerContaAnterior } from '../../lib/contaAnterior.js';
 
 // A revenda entra com o número e o código que chega por SMS.
 // "Receber código" serve para confirmar a empresa no primeiro acesso ou pedir um novo.
@@ -64,6 +65,7 @@ export default function EmpresaLogin() {
         await sb.auth.signOut();
         throw new Error('sem_acesso_empresa');
       }
+      esquecerContaAnterior(); // entrou com o WhatsApp: nada para voltar
       await rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {});
       navegar('/empresa', { replace: true }); // todos começam em Pedidos (para aceitar)
     } catch (err) { setErro(err); } finally { setOcupado(null); }

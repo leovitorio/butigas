@@ -12,6 +12,8 @@ import { ouvirSomDasNotificacoes, prepararSomPedido } from '../../lib/push.js';
 import { telefoneBonito } from '../../lib/formatar.js';
 import ConfirmarCadastro from './ConfirmarCadastro.jsx';
 import './empresa.css';
+import { temContaAnterior, voltarContaAnterior } from '../../lib/contaAnterior.js';
+import { BASE } from '../../lib/site.js';
 
 const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
 const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro', '/empresa/dados'];
@@ -75,7 +77,12 @@ export default function EmpresaLayout() {
       .catch(() => { /* fica em Pedidos */ });
   }, [perfil]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function sair() { await sb.auth.signOut(); navegar('/empresa/login', { replace: true }); }
+  // Sair só deste celular. Quem entrou por um link num celular que já tinha outra conta aberta volta para ela.
+  async function sair() {
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    if (await voltarContaAnterior(sb).catch(() => false)) { window.location.assign(`${BASE}empresa`); return; }
+    navegar('/empresa/login', { replace: true });
+  }
 
   if (semSessao) return <Navigate to="/empresa/login" replace />;
   if (erro && perfil === undefined) return <div className="pagina"><Erro erro={erro} onTentar={recarregarPerfil} /></div>;
@@ -98,7 +105,7 @@ export default function EmpresaLayout() {
   if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
 
   return (
-    <MenuLateral rotulo="Menu do depósito" onSair={sair} notificacoes={sb} som topoSempre
+    <MenuLateral rotulo="Menu do depósito" onSair={sair} rotuloSair={temContaAnterior() ? 'Sair do link' : 'Sair'} notificacoes={sb} som topoSempre
       info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
       topo={<Sininho n={notif} />}
       itens={[
