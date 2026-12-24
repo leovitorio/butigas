@@ -13,7 +13,7 @@ const git = (...a) => {
   return { ok: r.status === 0, saida: (r.stdout || '').trim(), erro: (r.stderr || '').trim() };
 };
 const parar = (msg) => { console.error(`\n✘ ${msg}`); process.exit(1); };
-const publicar = () => spawnSync(process.execPath, [path.join(raiz, 'scripts', 'publicar.mjs')], { cwd: raiz, stdio: 'inherit' }).status === 0;
+const publicar = (...a) => spawnSync(process.execPath, [path.join(raiz, 'scripts', 'publicar.mjs'), ...a], { cwd: raiz, stdio: 'inherit' }).status === 0;
 
 if (git('branch', '--show-current').saida !== 'teste') parar('Rode a partir da branch teste.');
 if (!publicar()) parar('A publicação no teste falhou; a produção não foi mexida.');
@@ -26,7 +26,8 @@ if (!r.ok) {
   git('checkout', 'teste');
   parar('A main tem mudanças que não estão no teste. Nada foi publicado na produção; é preciso juntar as duas versões.');
 }
-const ok = publicar();
+// --site: na main o código chega pelo merge (sem mudança nova), mas o site real precisa ser montado de novo
+const ok = publicar('--site');
 git('checkout', 'teste');
 if (!ok) parar('A publicação na produção falhou. Você está de volta na branch teste.');
 console.log('\n✔ Produção atualizada com o que estava no teste. Você está de volta na branch teste.');
