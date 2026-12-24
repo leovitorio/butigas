@@ -307,6 +307,8 @@ async function main() {
 
   // ------------------------------------------------------------------
   console.log('\n5. Limite de 5 entregas pendentes por revenda');
+  // O limite é entregas_por_entregador × entregadores (R1 tem 1): com 5 por entregador, R1 fica com 5, como nestes cenários
+  await su.query(`update config set valor = '5' where chave = 'entregas_por_entregador'`);
   // Os próximos cenários escolhem o depósito à mão (sem valores, o app não monta opções sozinho)
   await semPrecos();
   const clis = [];
@@ -416,6 +418,7 @@ async function main() {
   }
 
   // ------------------------------------------------------------------
+  await su.query(`update config set valor = '3' where chave = 'entregas_por_entregador'`);
   console.log('\n7. Janela de ofertas, expiração e cancelamento');
   await limparPendentes();
   {
@@ -1954,6 +1957,8 @@ async function main() {
     await limparPendentes();
     await precos(R1, 115);
     const mEnt = (await q1(`select id from revenda_membros where user_id=$1`, [entreg1])).id;
+    // Um segundo entregador deixa o depósito com vaga (limite 6) enquanto este fica com 3
+    const mEnt2 = (await q1(`insert into revenda_membros (revenda_id, user_id, telefone, papel, nome, link_token) values ($1, _criar_usuario_link(), null, 'entregador', 'Segundo', _token_hex()) returning id`, [R1])).id;
     const outrosEnt = (await q1(`select count(*)::int n from revenda_membros where revenda_id=$1 and ativo and papel='entregador'`, [R1])).n;
     const avisos = async () => (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='pedido_para_aceitar'`, [entreg1])).n;
     const pegar = async () => { const c = await clienteComTag(); const p = await criarPedido(c); await ofertar(dono1, p); return { c, p }; };
@@ -1981,6 +1986,7 @@ async function main() {
     await um(su, dono1, `select confirmar_entrega($1,$2)`, [A.p, acA.codigo_entrega]);
     esperar('finalizada uma entrega, ele pode pegar a próxima', (await um(su, entreg1, `select aceitar_entrega($1) as r`, [D.p])).r.ok);
     await limparPendentes();
+    await su.query(`update revenda_membros set ativo = false where id = $1`, [mEnt2]);
   }
 
   {
@@ -2196,6 +2202,20 @@ async function main() {
     esperar('a comissão é sobre o valor com desconto', lanc && Number(lanc.valor) === Number(lanc.esperado), lanc);
     await precos(R1, null); await precos(R2, null);
     await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
+  }
+
+  {
+    console.log('\n18w. Limite de pedidos em aberto = 3 × entregadores ativos (sem entregador, 3)');
+    const lim = async (rev) => (await q1(`select _limite_pendentes($1) as n`, [rev])).n;
+    const rev = (await q1(`insert into revendas (nome, regiao, lat, lng) values ('Limite', 'Itabira', -10.5, -50.5) returning id`)).id;
+    esperar('só o dono (sem entregador): 3', (await lim(rev)) === 3);
+    const ent = async (n) => { for (let i = 0; i < n; i++) await su.query(`insert into revenda_membros (revenda_id, user_id, telefone, papel, nome, link_token) values ($1, _criar_usuario_link(), null, 'entregador', 'E', _token_hex())`, [rev]); };
+    await ent(1); esperar('1 entregador: 3', (await lim(rev)) === 3);
+    await ent(1); esperar('2 entregadores: 6', (await lim(rev)) === 6);
+    await ent(2); esperar('4 entregadores: 12', (await lim(rev)) === 12);
+    await su.query(`update revenda_membros set ativo = false where revenda_id = $1 and papel = 'entregador' and id in (select id from revenda_membros where revenda_id = $1 limit 3)`, [rev]);
+    esperar('entregador desativado não conta: 1 ativo = 3', (await lim(rev)) === 3);
+    esperar('o limite fixo de 5 saiu do config', !(await su.query(`select 1 from config where chave = 'max_pendentes_revenda'`)).rows.length);
   }
 
   {
