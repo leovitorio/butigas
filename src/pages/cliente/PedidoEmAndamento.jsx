@@ -149,6 +149,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
         ) : (
           <>
             <h2 className="opcoes-titulo">Escolha o depósito</h2>
+            {opcoes.length < 3 && <p className="suave procurando-mais"><span className="girando-mini" />Procurando mais depósitos perto de você. As opções que você vê continuam aqui.</p>}
             <div className="grade-cartoes">
               {opcoes.map((o) => (
                 <div key={o.id} className={`oferta${o.selos?.includes('ultimo_entregou') ? ' oferta-ultimo' : ''}`}>

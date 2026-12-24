@@ -2348,6 +2348,43 @@ async function main() {
   }
 
   {
+    console.log('\n18w. Nova busca completa as opções sem tirar as que o cliente vê');
+    await su.query(`update config set valor = '10000' where chave = 'max_pedidos_minuto'`);
+    await limparPendentes();
+    await semPrecos();
+    await precos(R1, 130);
+    const cli = await clienteComTag();
+    const p = await criarPedido(cli);
+    const abertas = async () => (await su.query(`select revenda_id, valor::float v, selos from ofertas where pedido_id=$1 and status='pendente' order by valor`, [p])).rows;
+    esperar('na primeira busca só um depósito atende', (await abertas()).length === 1);
+    esperar('sem depósito novo, nada muda', (await q1(`select _completar_ofertas($1) n`, [p])).n === 0 && (await abertas())[0]?.revenda_id === R1);
+    await precos(R2, 110);
+    await q1(`select _expirar_pedidos()`);
+    let ab = await abertas();
+    esperar('a nova busca (de minuto em minuto) traz o depósito novo e mantém o primeiro', ab.length === 2 && ab.some((o) => o.revenda_id === R1) && ab.some((o) => o.revenda_id === R2), ab);
+    esperar('os selos são refeitos entre as opções', ab.find((o) => o.revenda_id === R2).selos.includes('mais_barato') && !ab.find((o) => o.revenda_id === R1).selos.includes('mais_barato'), ab);
+    await precos(R3, 120); await precos(R4, 125);
+    esperar('com mais candidatos que vagas, entram os de menor preço', (await q1(`select _completar_ofertas($1) n`, [p])).n === 2);
+    ab = await abertas();
+    esperar('ficam 3 opções e o mais caro (o da primeira busca) sai', ab.length === 3 && !ab.some((o) => o.revenda_id === R1) && ab.map((o) => o.v).join() === '110,120,125', ab);
+    esperar('com as 3 vagas cheias, a busca não mexe', (await q1(`select _completar_ofertas($1) n`, [p])).n === 0);
+    await um(su, cli.uid, 'select cancelar_pedido($1)', [p]);
+
+    // Empate no preço: fica o mais perto
+    await semPrecos();
+    await precos(R2, 110);
+    const c2 = await clienteComTag();
+    const p2 = await criarPedido(c2);
+    await precos(R1, 120); await precos(R4, 120); await precos(R3, 120);
+    await q1(`select _completar_ofertas($1)`, [p2]);
+    const ab2 = (await su.query(`select revenda_id from ofertas where pedido_id=$1 and status='pendente'`, [p2])).rows.map((o) => o.revenda_id);
+    esperar('no empate de preço, entram os mais perto', ab2.length === 3 && ab2.includes(R2) && ab2.includes(R4) && ab2.includes(R1) && !ab2.includes(R3), ab2);
+    await limparPendentes();
+    await precos(R1, 115); await precos(R2, 110); await precos(R3, 130); await precos(R4, 140);
+    await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
+  }
+
+  {
     console.log('\n18x. Aviso por SMS a depósitos que não ativaram o cadastro');
     const cfg = (k, v) => su.query(`insert into config (chave, valor) values ($1, $2) on conflict (chave) do update set valor = excluded.valor`, [k, String(v)]);
     await su.query(`delete from avisos_sms`);
