@@ -11,7 +11,8 @@ import { mensagemErro } from '../../lib/erros.js';
 import { SITE_ABERTO } from '../../lib/site.js';
 
 const PAPEIS = { dono: 'Dono (tudo)', atendente: 'Atendente (aceita e acompanha)', entregador: 'Entregador (faz as entregas)' };
-const PAPEIS_LINK = { atendente: 'Atendente', entregador: 'Entregador' };
+// 'dono' só aparece no ambiente de teste, onde os depósitos fictícios entram por link
+const PAPEIS_LINK = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
 const urlLink = (token) => `${SITE_ABERTO}/empresa/acesso/${token}`;
 const mensagemLink = (m, deposito) => `Olá, ${m.nome}! Este é o seu acesso ao ${deposito} no Butigás, como ${PAPEIS_LINK[m.papel].toLowerCase()}.\n\n`
   + `Abra o link para entrar direto, sem senha (não repasse para ninguém):\n${urlLink(m.link_token)}`;
