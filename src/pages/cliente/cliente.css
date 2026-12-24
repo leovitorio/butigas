@@ -13,6 +13,10 @@
 .contagem { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .endereco-caixa { background: #fff; border: 1px dashed var(--borda-forte); border-radius: 14px; padding: 0.75rem 0.9rem; }
 .codigo-caixa { background: linear-gradient(180deg, #f1f6fd, var(--chama-clara)); border: 1.5px solid #c4d5ee; border-radius: var(--raio); padding: 1rem; text-align: center; }
+.codigo-compartilhar { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; margin-top: 0.75rem; min-height: 44px; padding: 0.45rem 1rem; border-radius: 999px; background: var(--verde); color: #fff; font-weight: 800; font-size: 0.95rem; text-decoration: none; transition: filter var(--transicao); }
+.codigo-compartilhar:hover { filter: brightness(1.06); }
+.codigo-caixa .codigo-compartilhar { display: flex; width: 100%; box-sizing: border-box; }
+@media (min-width: 760px) { .codigo-caixa .codigo-compartilhar { width: fit-content; margin: 0.75rem auto 0; padding: 0.45rem 1.4rem; } }
 
 /* Pedido em etapas */
 .etapas { display: flex; list-style: none; margin: 0 0 1rem; padding: 0; }

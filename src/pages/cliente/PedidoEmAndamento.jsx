@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap, History, HeartHandshake, TriangleAlert, Clock, RotateCcw } from 'lucide-react';
 import '../../components/imprevisto.css';
 import { textoPagamento } from '../../lib/pagamento.js';
+import IconeWhatsApp from '../../components/IconeWhatsApp.jsx';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import LinhaTempo from '../../components/LinhaTempo.jsx';
@@ -258,6 +259,17 @@ function RespostaImprevisto({ sb, pedido, codigo, onNovoPedido, onAtualizar }) {
   );
 }
 
+// Manda o código pelo WhatsApp a quem vai receber o gás (com o link para acompanhar a entrega)
+export function CompartilharCodigo({ codigo, token }) {
+  const texto = `Código de entrega do gás (Butigás): *${codigo}*\nInforme ao entregador só quando o gás estiver na porta.`
+    + (token ? `\n\nAcompanhe a entrega: ${SITE_ABERTO}/p/${token}` : '');
+  return (
+    <a className="codigo-compartilhar" href={urlWhatsApp('', texto)} target="_blank" rel="noreferrer" aria-label="Enviar o código pelo WhatsApp">
+      <IconeWhatsApp size={20} />Enviar código pelo WhatsApp
+    </a>
+  );
+}
+
 function PedidoAtivo({ sb, pedido, agora, codigo, onNovoPedido, onAtualizar }) {
   const [cancelar, setCancelar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -295,11 +307,11 @@ function PedidoAtivo({ sb, pedido, agora, codigo, onNovoPedido, onAtualizar }) {
           <strong>Informe ao entregador</strong>
           <div className="codigo-entrega">{pedido.codigo_entrega}</div>
           <small>Só diga o código quando o gás estiver na sua porta.</small>
+          <CompartilharCodigo codigo={pedido.codigo_entrega} token={pedido.token_acompanhamento} />
         </div>
       </div>
       <div className="pilha">
         <div className="cartao"><LinhaTempo status={pedido.status} chegou={pedido.chegou_em} /></div>
-        <Compartilhar token={pedido.token_acompanhamento} />
         {msg && <Aviso tipo="erro">{msg}</Aviso>}
         {pedido.pode_cancelar ? (
           <button type="button" className="btn btn-texto btn-bloco" onClick={() => setCancelar(true)}>
