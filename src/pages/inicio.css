@@ -165,3 +165,5 @@
 .contas-texto small { color: var(--texto-suave); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .contas-ativa { color: #1f9d55; flex: none; }
 .contas-entrar { border-top: 1px solid var(--borda); border-radius: 0 0 12px 12px; margin-top: 0.2rem; padding-top: 0.65rem; }
+.contas-sair-teste .contas-ic { background: #fdecea; color: #b42318; }
+.contas-sair-teste strong { color: #b42318; }

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, LayoutDashboard, LogIn, Menu, Store, Truck, Headset } from 'lucide-react';
+import { Check, FlaskConicalOff, LayoutDashboard, LogIn, Menu, Store, Truck, Headset } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ativarConta, listarContas, rotuloConta, temAdminNoAparelho } from '../lib/contas.js';
 import { supabase } from '../lib/supabase.js';
 
 const ICONE = { dono: Store, atendente: Headset, entregador: Truck };
+// No ambiente de teste o menu ☰ aparece sempre, com a opção de voltar ao site real
+const TESTE = import.meta.env.VITE_AMBIENTE === 'teste';
 
 /**
  * Contas abertas neste celular, no topo da página inicial.
@@ -47,11 +49,11 @@ export default function ContasMenu() {
     ...contas.map((c) => ({ id: c.uid, ...rotuloConta(c), Icone: ICONE[c.papel] || Store, abrir: () => abrirConta(c.uid) })),
   ];
 
-  if (!itens.length) {
+  if (!itens.length && !TESTE) {
     return <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Depósitos</Link>;
   }
 
-  if (itens.length === 1) {
+  if (itens.length === 1 && !TESTE) {
     const [i] = itens;
     return (
       <button type="button" className="btn btn-texto btn-peq inicio-admin contas-uma" onClick={i.abrir} disabled={Boolean(trocando)}
@@ -69,7 +71,7 @@ export default function ContasMenu() {
       </button>
       {aberto && (
         <div className="contas-lista" role="menu" aria-label="Contas neste celular">
-          <p className="contas-titulo">Contas neste celular</p>
+          {itens.length > 0 && <p className="contas-titulo">Contas neste celular</p>}
           {itens.map((i) => (
             <button key={i.id} type="button" role="menuitem" className="contas-item" disabled={Boolean(trocando)}
               onClick={() => { setAberto(false); i.abrir(); }}>
@@ -82,6 +84,12 @@ export default function ContasMenu() {
             <span className="contas-ic"><LogIn size={18} /></span>
             <span className="contas-texto"><strong>Entrar em outro depósito</strong></span>
           </Link>
+          {TESTE && (
+            <a href={`${window.location.origin}/`} role="menuitem" className="contas-item contas-sair-teste">
+              <span className="contas-ic"><FlaskConicalOff size={18} /></span>
+              <span className="contas-texto"><strong>Sair do teste</strong><small>Voltar para o Butigás real</small></span>
+            </a>
+          )}
         </div>
       )}
     </div>
