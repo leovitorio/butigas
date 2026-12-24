@@ -5,10 +5,11 @@ import { PREFIXO } from './supabase.js';
 const CHAVE = `${PREFIXO}empresa-anterior`;
 const ehContaDeLink = (email) => /@empresa\.butigas\.invalid$/.test(email || '');
 
-/** Guarda a sessão aberta antes de entrar pelo link (só a de quem entrou com o WhatsApp, nunca outra de link). */
+/** Guarda a sessão aberta antes de entrar pelo link. Indo de um link para outro, a primeira conta guardada continua. */
 export function guardarContaAnterior(sessao, emailDoLink) {
   try {
-    if (!sessao?.refresh_token || ehContaDeLink(sessao.user?.email) || sessao.user?.email === emailDoLink) return;
+    if (!sessao?.refresh_token || sessao.user?.email === emailDoLink) return;
+    if (ehContaDeLink(sessao.user?.email) && localStorage.getItem(CHAVE)) return;
     localStorage.setItem(CHAVE, JSON.stringify({ access_token: sessao.access_token, refresh_token: sessao.refresh_token }));
   } catch { /* sem armazenamento: só não volta sozinho */ }
 }
