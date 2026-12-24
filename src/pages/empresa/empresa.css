@@ -124,18 +124,7 @@
 .docs-form { display: grid; gap: 0.2rem; }
 @media (min-width: 760px) { .docs-form { grid-template-columns: 1fr 1fr; column-gap: 0.75rem; } .docs-form > .aviso, .docs-form > .btn { grid-column: 1 / -1; } }
 
-/* Som do Butigás nas notificações (Android) */
-.som-notif { display: grid; gap: 0.6rem; }
-.som-notif-cabeca { display: flex; gap: 0.75rem; align-items: flex-start; }
-.som-notif-cabeca > div { flex: 1; min-width: 0; }
-.som-notif-cabeca p { margin: 0.2rem 0 0; }
-.som-notif-acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.som-notif-acoes .gira { transform: rotate(180deg); }
-.som-notif-acoes svg { transition: transform 0.2s; }
-.som-notif-passos { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
-.som-notif-feito { justify-self: start; }
-
-/* Desconto para cliente fiel (Produtos e valores) */
+/* Desconto fidelidade (Produtos e valores) */
 .tipo-rodape .campo-desconto { margin-top: 0.5rem; }
 .tipos-linhas .tipo-rodape .campo-desconto { margin-top: 0; }
 .fiel-explica { display: flex; gap: 0.6rem; align-items: flex-start; background: #eef4fc; border: 1px solid #cfe0f5; border-radius: 12px; padding: 0.7rem 0.85rem; }
