@@ -9,6 +9,7 @@ import { useAoVivo } from '../../lib/aoVivo.js';
 import { dataHora, haQuanto, telefoneBonito, urlWhatsApp } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { SITE_ABERTO } from '../../lib/site.js';
+import AcessoSuporte from './AcessoSuporte.jsx';
 
 const PAPEIS = { dono: 'Dono (tudo)', atendente: 'Atendente (aceita e acompanha)', entregador: 'Entregador (faz as entregas)' };
 // 'dono' só aparece no ambiente de teste, onde os depósitos fictícios entram por link
@@ -157,6 +158,7 @@ export default function Membros() {
             </div>
             <button className="btn btn-bloco" disabled={ocupado}><Link2 size={18} />Criar link</button>
           </form>
+          {perfil.papel === 'dono' && <AcessoSuporte sb={sb} />}
           <div className="cartao">
             <h2>Aparelhos que entraram</h2>
             <p className="suave">Cada aparelho novo usado para entrar aparece aqui. Desconfie de acessos que você não reconhece.</p>

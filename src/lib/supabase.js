@@ -9,6 +9,10 @@ export const configurado = Boolean(url && chave);
 const clientes = {};
 // No ambiente de teste (butigas.com.br/teste/) as sessões têm outro nome: o site real fica no mesmo endereço
 export const PREFIXO = import.meta.env.VITE_AMBIENTE === 'teste' ? 'butigas-teste-' : 'butigas-';
+// Admin dentro do painel de um depósito, com o acesso de suporte liberado pelo dono (só nesta aba)
+export const CHAVE_SUPORTE = `${PREFIXO}suporte`;
+export const emSuporte = () => { try { return sessionStorage.getItem(CHAVE_SUPORTE) === '1'; } catch { return false; } };
+
 export function supabase(area) {
   if (!configurado) throw new Error('config_ausente');
   if (!clientes[area]) {

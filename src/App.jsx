@@ -39,6 +39,7 @@ const AdminOtp = tela(() => import('./pages/admin/Otp.jsx'));
 const AdminEtiquetas = tela(() => import('./pages/admin/Etiquetas.jsx'));
 const AdminFaturas = tela(() => import('./pages/admin/Faturas.jsx'));
 const AdminEmpresa = tela(() => import('./pages/admin/Empresa.jsx'));
+const AdminSuporte = tela(() => import('./pages/admin/Suporte.jsx'));
 
 export default function App() {
   // A proteção recomeça a cada troca de tela: um erro numa tela não trava as outras
@@ -96,6 +97,7 @@ export default function App() {
           <Route path="avisos-sms" element={<AdminAvisosSms />} />
           <Route path="faturas" element={<AdminFaturas />} />
           <Route path="empresa" element={<AdminEmpresa />} />
+          <Route path="suporte" element={<AdminSuporte />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { Building2, Handshake, Percent, KeyRound, LayoutDashboard, MessageSquareText, Nfc, ReceiptText, Store } from 'lucide-react';
+import { Building2, Handshake, Percent, KeyRound, LayoutDashboard, LifeBuoy, MessageSquareText, Nfc, ReceiptText, Store } from 'lucide-react';
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
@@ -74,6 +74,7 @@ export default function AdminLayout() {
         { para: '/admin/etiquetas', Icone: Nfc, nome: 'Etiquetas NFC' },
         { para: '/admin/pesquisa', Icone: Handshake, nome: 'Pesquisa' },
         { para: '/admin/avisos-sms', Icone: MessageSquareText, nome: 'Avisos SMS' },
+        { para: '/admin/suporte', Icone: LifeBuoy, nome: 'Suporte' },
         { para: '/admin/faturas', Icone: ReceiptText, nome: 'Faturas' },
         { para: '/admin/valores', Icone: Percent, nome: 'Comissão' },
         { para: '/admin/empresa', Icone: Building2, nome: 'Empresa' },

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarClock, ClipboardList, Cylinder, Flame, Store, Truck, ChartColumn, Users, Wallet } from 'lucide-react';
+import { CalendarClock, LifeBuoy, ClipboardList, Cylinder, Flame, Store, Truck, ChartColumn, Users, Wallet } from 'lucide-react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import MenuLateral from '../../components/MenuLateral.jsx';
 import Sininho from '../../components/Sininho.jsx';
 import { useNotificacoes } from '../../lib/notificacoes.js';
 import { Carregando, Erro } from '../../components/Estados.jsx';
-import { supabase, rpc } from '../../lib/supabase.js';
+import { supabase, rpc, emSuporte, CHAVE_SUPORTE } from '../../lib/supabase.js';
 import { definirRede, useAoVivo } from '../../lib/aoVivo.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
 import { ouvirSomDasNotificacoes, prepararSomPedido } from '../../lib/push.js';
@@ -22,7 +22,9 @@ export default function EmpresaLayout() {
   // Som do Butigás: fica pronto no primeiro toque e toca quando chega a notificação de pedido
   useEffect(() => prepararSomPedido(), []);
   useEffect(() => ouvirSomDasNotificacoes(), []);
-  const sb = supabase('empresa');
+  // Suporte do Butigás: o admin usa a própria sessão, dentro do depósito que liberou o acesso
+  const [suporte] = useState(emSuporte);
+  const sb = supabase(suporte ? 'admin' : 'empresa');
   const navegar = useNavigate();
   const { pathname } = useLocation();
   const [perfil, setPerfil] = useState(undefined);
@@ -41,9 +43,9 @@ export default function EmpresaLayout() {
       const p = await rpc(sb, 'meu_perfil_empresa');
       setConvite(p ? null : await rpc(sb, 'meu_convite').catch(() => null));
       setPerfil(p); setErro(null);
-      if (p) guardarConta(session, p); // entra no menu de contas da página inicial
+      if (p && !suporte) guardarConta(session, p); // entra no menu de contas da página inicial
       // Uma vez por abertura do app: o perfil também recarrega sozinho a cada mudança
-      if (p && !registrou.current) { registrou.current = true; rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {}); }
+      if (p && !suporte && !registrou.current) { registrou.current = true; rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {}); }
       return p;
     } catch (e) { setErro(e); return null; }
   }, [sb]);
@@ -53,7 +55,7 @@ export default function EmpresaLayout() {
     // Sessão encerrada (membro desativado) leva para o login
     const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
       if (evento === 'SIGNED_OUT') setSemSessao(true);
-      if (evento === 'TOKEN_REFRESHED' || evento === 'SIGNED_IN') atualizarChaves(sessao); // a conta guardada fica com a chave nova
+      if (!suporte && (evento === 'TOKEN_REFRESHED' || evento === 'SIGNED_IN')) atualizarChaves(sessao); // a conta guardada fica com a chave nova
     });
     return () => data.subscription.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,7 +84,14 @@ export default function EmpresaLayout() {
   }, [perfil]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sair só deste celular. Com outra conta de depósito guardada aqui, o painel abre nela.
+  async function sairSuporte() {
+    await rpc(sb, 'admin_sair_suporte').catch(() => {});
+    sessionStorage.removeItem(CHAVE_SUPORTE);
+    navegar('/admin/suporte', { replace: true });
+  }
+
   async function sair() {
+    if (suporte) { await sairSuporte(); return; }
     const { data: { session } } = await sb.auth.getSession();
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     if (session) removerConta(session.user.id);
@@ -91,9 +100,17 @@ export default function EmpresaLayout() {
     navegar('/empresa/login', { replace: true });
   }
 
-  if (semSessao) return <Navigate to="/empresa/login" replace />;
+  if (semSessao) return <Navigate to={suporte ? '/admin/login' : '/empresa/login'} replace />;
   if (erro && perfil === undefined) return <div className="pagina"><Erro erro={erro} onTentar={recarregarPerfil} /></div>;
   if (perfil === undefined) return <Carregando />;
+  if (perfil === null && suporte) {
+    return (
+      <div className="pagina">
+        <div className="aviso">O acesso de suporte a este depósito terminou: o prazo acabou ou o dono encerrou.</div>
+        <button type="button" className="btn" onClick={sairSuporte}>Voltar ao painel do Butigás</button>
+      </div>
+    );
+  }
   if (perfil === null && convite) {
     return <ConfirmarCadastro sb={sb} convite={convite} onConfirmado={recarregarPerfil} onSair={sair} />;
   }
@@ -112,8 +129,8 @@ export default function EmpresaLayout() {
   if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
 
   return (
-    <MenuLateral rotulo="Menu do depósito" onSair={sair} rotuloSair={listarContas().length > 1 ? 'Sair desta conta' : 'Sair'} notificacoes={sb} som topoSempre
-      info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
+    <MenuLateral rotulo="Menu do depósito" onSair={sair} rotuloSair={suporte ? 'Sair do suporte' : listarContas().length > 1 ? 'Sair desta conta' : 'Sair'} notificacoes={sb} som topoSempre
+      info={<><strong>{perfil.revenda.nome}</strong>{suporte ? 'Suporte do Butigás' : <>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}</>}
       topo={<Sininho n={notif} />}
       itens={[
         { para: '/empresa', Icone: Flame, nome: 'Pedidos', exato: true, contador: contagens.aceitar },
@@ -126,6 +143,13 @@ export default function EmpresaLayout() {
         dono && { para: '/empresa/financeiro', Icone: Wallet, nome: 'Financeiro', contador: contagens.faturas },
         dono && { para: '/empresa/dados', Icone: Store, nome: 'Dados do depósito' },
       ]}>
+        {suporte && (
+          <div className="aviso suporte-faixa">
+            <LifeBuoy size={20} />
+            <span>Você está no painel de <strong>{perfil.revenda.nome}</strong> como suporte, até {new Date(perfil.suporte_ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Tudo o que fizer fica registrado para o dono.</span>
+            <button type="button" className="btn btn-sec btn-peq" onClick={sairSuporte}>Sair do suporte</button>
+          </div>
+        )}
         {perfil.revenda.bloqueada_financeiro && (
           <div className="aviso aviso-erro">
             Depósito bloqueado por pendência financeira: você não recebe pedidos novos, mas pode concluir as entregas aceitas.
