@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Selecao from '../../components/Selecao.jsx';
-import { Truck, Map, MapPinCheck, MessageCircle, Phone, CircleCheck, Hand, HeartHandshake, ThumbsUp } from 'lucide-react';
+import { Truck, Map, MapPinCheck, MessageCircle, Phone, CircleCheck, Hand, HeartHandshake, ThumbsUp, Route, TriangleAlert } from 'lucide-react';
+import Imprevisto, { textoMotivo } from '../../components/Imprevisto.jsx';
 import AvisoNotificacoes from './AvisoNotificacoes.jsx';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
@@ -32,6 +33,7 @@ export default function Entregas() {
   const [erro, setErro] = useState(null);
   const [msg, setMsg] = useState(null);
   const [trote, setTrote] = useState(null);
+  const [imprevisto, setImprevisto] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const agora = useRelogio(lista?.[0]?.servidor_agora);
   const gerencia = perfil.papel !== 'entregador';
@@ -53,6 +55,13 @@ export default function Entregas() {
     catch (e) { setMsg({ tipo: 'erro', texto: mensagemErro(e) }); }
   }
 
+  const colegas = useCallback(() => imprevisto && rpc(sb, 'colegas_para_entrega', { p_pedido_id: imprevisto.pedido_id }), [sb, imprevisto]);
+  async function informarImprevisto({ motivo, min, para }) {
+    await rpc(sb, 'informar_imprevisto', { p_pedido_id: imprevisto.pedido_id, p_motivo: motivo, p_min: min, p_transferir_para: para });
+    setMsg({ tipo: 'ok', texto: para ? 'Imprevisto informado e entrega passada ao colega. O cliente foi avisado.' : 'Imprevisto informado. O cliente foi avisado do novo prazo.' });
+    carregar(); recarregarPerfil();
+  }
+
   async function confirmarTrote() {
     setOcupado(true);
     await acao('cancelar_pedido', { p_pedido_id: trote.pedido_id, p_motivo: 'trote' }, 'Trote registrado. O pedido saiu das suas pendências.');
@@ -61,7 +70,11 @@ export default function Entregas() {
 
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
-  const abertas = lista.filter((p) => ['oferta_escolhida', 'em_rota'].includes(p.status));
+  // Na ordem da rota de cada entregador (a mais perto primeiro)
+  const abertas = lista.filter((p) => ['oferta_escolhida', 'em_rota'].includes(p.status))
+    .sort((a, b) => String(a.entregador_membro_id || '').localeCompare(String(b.entregador_membro_id || ''))
+      || (a.ordem_rota ?? 99) - (b.ordem_rota ?? 99) || new Date(a.aceito_em) - new Date(b.aceito_em));
+  const naRota = (p) => abertas.filter((x) => x.entregador_membro_id && x.entregador_membro_id === p.entregador_membro_id).length;
   const eu = perfil.membro_id;
   const entregador = perfil.papel === 'entregador';
   const recentes = lista.filter((p) => !['oferta_escolhida', 'em_rota'].includes(p.status));
@@ -89,6 +102,7 @@ export default function Entregas() {
                 <div className="pedido-cabeca entrega-cabeca">
                   <div>
                     <span className={`selo ${p.chegou_em ? 'selo-ok' : STATUS[p.status][1]}`}>{p.chegou_em ? 'Chegou no local' : STATUS[p.status][0]}</span>
+                    {p.ordem_rota && naRota(p) > 1 && <span className="selo selo-info selo-rota" style={{ marginLeft: '0.3rem' }}><Route size={13} />{p.ordem_rota}ª da rota</span>}
                     <h3 style={{ margin: '0.3rem 0 0' }}>{p.bairro}</h3>
                     <small className="suave">{p.municipio}</small>
                   </div>
@@ -99,6 +113,12 @@ export default function Entregas() {
                   {faltam > 0 ? <>⏱ {mmss(faltam)} <small className="suave">até {hora(p.prazo_em)}</small></> : <>Atrasado · prazo era {hora(p.prazo_em)}</>}
                 </div>
                 {p.travado && <Aviso tipo="erro">Travado por código errado. Fale com o Butigás.</Aviso>}
+                {p.imprevisto_em && (
+                  <div className="imprev-info"><TriangleAlert size={18} />
+                    <span><strong>Imprevisto: {textoMotivo(p.imprevisto_motivo).toLowerCase()} · +{p.imprevisto_min} min</strong><br />
+                      {p.imprevisto_resposta === 'aguardar' ? 'O cliente vai aguardar.' : 'Aguardando o cliente responder: aguardar, cancelar ou pedir de novo.'}</span>
+                  </div>
+                )}
                 <div className="grade-2">
                   <a className="btn btn-sec" href={`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`} target="_blank" rel="noreferrer"><Map />Mapa</a>
                   {p.telefone_cliente && <a className="btn btn-sec" href={`tel:+${p.telefone_cliente}`}><Phone />{telefoneBonito(p.telefone_cliente)}</a>}
@@ -136,6 +156,9 @@ export default function Entregas() {
                   <button type="button" className="btn btn-bloco" onClick={() => acao('marcar_em_rota', { p_pedido_id: p.pedido_id }, 'Marcado como saiu para entrega.')}><Truck />Saiu para entrega</button>
                 )}
                 {!esperaAceite && !p.travado && <Link className="btn btn-ok btn-bloco" to={`/empresa/entregas/${p.pedido_id}/confirmar`}><CircleCheck />Confirmar entrega</Link>}
+                {!esperaAceite && !p.imprevisto_em && (gerencia || minha) && (
+                  <button type="button" className="btn btn-sec btn-bloco" onClick={() => setImprevisto(p)}><TriangleAlert />Tive um imprevisto</button>
+                )}
                 {!esperaAceite && <button type="button" className="btn btn-texto" onClick={() => setTrote(p)}>Ninguém pediu? Informar trote</button>}
               </div>
             );
@@ -150,12 +173,14 @@ export default function Entregas() {
             {recentes.map((p) => (
               <div key={p.pedido_id} className="cartao linha-entre">
                 <div><strong>{p.bairro}</strong> · {botijoes(p)} · {moeda(p.valor)}<br /><small className="suave">{p.entregador_nome || (p.entregador_telefone && telefoneBonito(p.entregador_telefone))}</small></div>
-                <span className={`selo ${STATUS[p.status][1]}`}>{p.cancelado_por === 'revenda_trote' ? 'Trote' : STATUS[p.status][0]}</span>
+                <span className={`selo ${STATUS[p.status][1]}`}>{p.cancelado_por === 'revenda_trote' ? 'Trote' : p.motivo_cancelamento === 'imprevisto' ? 'Cancelado · imprevisto' : STATUS[p.status][0]}</span>
               </div>
             ))}
           </div>
         </>
       )}
+
+      <Imprevisto aberto={Boolean(imprevisto)} onFechar={() => setImprevisto(null)} carregarColegas={colegas} enviar={informarImprevisto} />
 
       <Confirmacao aberto={Boolean(trote)} titulo="Informar trote?" textoSim="Sim, foi trote" perigo ocupado={ocupado}
         onSim={confirmarTrote} onNao={() => setTrote(null)}>

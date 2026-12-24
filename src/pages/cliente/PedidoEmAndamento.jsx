@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap, History, HeartHandshake } from 'lucide-react';
+import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap, History, HeartHandshake, TriangleAlert, Clock, RotateCcw } from 'lucide-react';
+import '../../components/imprevisto.css';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import LinhaTempo from '../../components/LinhaTempo.jsx';
@@ -47,7 +48,7 @@ export default function PedidoEmAndamento({ sb, pedidoId, codigo, onNovoPedido, 
 
   if (aguardando) return <><AvisosPedido sb={sb} /><Ofertas sb={sb} pedido={pedido} ofertas={ofertas} agora={agora} onAtualizar={carregar} /></>;
   if (pedido.status === 'oferta_escolhida' || pedido.status === 'em_rota') {
-    return <><AvisosPedido sb={sb} /><PedidoAtivo sb={sb} pedido={pedido} agora={agora} onAtualizar={carregar} /></>;
+    return <><AvisosPedido sb={sb} /><PedidoAtivo sb={sb} pedido={pedido} agora={agora} codigo={codigo} onNovoPedido={onNovoPedido} onAtualizar={carregar} /></>;
   }
   return <Final sb={sb} pedido={pedido} codigo={codigo} onNovoPedido={onNovoPedido} onFim={onFim} />;
 }
@@ -209,7 +210,54 @@ export function Compartilhar({ token }) {
   );
 }
 
-function PedidoAtivo({ sb, pedido, agora, onAtualizar }) {
+const MOTIVO_CLIENTE = {
+  veiculo: 'A moto ou o carro do entregador teve um problema',
+  transito: 'O entregador ficou preso no trânsito',
+  outro: 'O entregador teve um imprevisto',
+};
+
+// O entregador avisou de um imprevisto: o cliente escolhe aguardar, cancelar ou pedir de novo
+function RespostaImprevisto({ sb, pedido, codigo, onNovoPedido, onAtualizar }) {
+  const [ocupado, setOcupado] = useState(null);
+  const [cancelar, setCancelar] = useState(false);
+  const [erro, setErro] = useState(null);
+  const im = pedido.imprevisto;
+
+  async function responder(resposta) {
+    setOcupado(resposta); setErro(null);
+    try {
+      await rpc(sb, 'responder_imprevisto', { p_pedido_id: pedido.id, p_resposta: resposta });
+      if (resposta === 'novo_pedido') {
+        const r = await rpc(sb, 'criar_pedido', { p_tag_codigo: codigo, p_itens: pedido.itens });
+        onNovoPedido(r.pedido_id);
+        return;
+      }
+      setCancelar(false); onAtualizar();
+    } catch (e) { setErro(mensagemErro(e)); setCancelar(false); onAtualizar(); } finally { setOcupado(null); }
+  }
+
+  return (
+    <div className="cartao imprev-cliente" aria-live="polite">
+      <h2><TriangleAlert size={24} />Imprevisto na sua entrega</h2>
+      <p>{MOTIVO_CLIENTE[im.motivo] || MOTIVO_CLIENTE.outro}{im.transferido ? '. Outro entregador vai levar o seu pedido.' : '.'}</p>
+      <p><Clock size={16} style={{ verticalAlign: '-3px' }} /> Novo prazo: <strong>até {hora(pedido.prazo_em)}</strong> (+{im.min} min)</p>
+      <p className="suave">O que você prefere?</p>
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div className="imprev-botoes">
+        <button type="button" className="btn btn-bloco" disabled={Boolean(ocupado)} onClick={() => responder('aguardar')}>{ocupado === 'aguardar' ? 'Salvando…' : 'Vou aguardar'}</button>
+        <button type="button" className="btn btn-sec btn-bloco" disabled={Boolean(ocupado)} onClick={() => responder('novo_pedido')}><RotateCcw />{ocupado === 'novo_pedido' ? 'Pedindo…' : 'Fazer um novo pedido'}</button>
+        <button type="button" className="btn btn-sec btn-bloco" disabled={Boolean(ocupado)} onClick={() => setCancelar(true)}>Cancelar pedido</button>
+      </div>
+      <p className="suave"><small>Um novo pedido mostra outras opções de depósito para você escolher.</small></p>
+      <Confirmacao aberto={cancelar} titulo="Cancelar o pedido?" textoSim="Sim, cancelar" textoNao="Não" perigo
+        ocupado={ocupado === 'cancelar'} onSim={() => responder('cancelar')} onNao={() => setCancelar(false)}>
+        O depósito será avisado de que o pedido foi cancelado.
+      </Confirmacao>
+    </div>
+  );
+}
+
+function PedidoAtivo({ sb, pedido, agora, codigo, onNovoPedido, onAtualizar }) {
   const [cancelar, setCancelar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -226,6 +274,9 @@ function PedidoAtivo({ sb, pedido, agora, onAtualizar }) {
   return (
     <div className="colunas">
       <div className="pilha">
+        {pedido.imprevisto && !pedido.imprevisto.resposta && (
+          <RespostaImprevisto sb={sb} pedido={pedido} codigo={codigo} onNovoPedido={onNovoPedido} onAtualizar={onAtualizar} />
+        )}
         <div className="cartao centro">
           <p className="bordao">Ó o gás!</p>
           <h2>{pedido.chegou_em ? 'O entregador chegou!' : pedido.status === 'em_rota' ? 'Seu pedido saiu para entrega' : 'Pedido aceito'}</h2>
@@ -233,6 +284,10 @@ function PedidoAtivo({ sb, pedido, agora, onAtualizar }) {
           {faltam > 0
             ? <p>Chega em até <span className="contagem">{mmss(faltam)}</span><br /><small className="suave">prazo estimado: {hora(pedido.prazo_em)}</small></p>
             : <Aviso tipo="alerta">Passou do prazo estimado ({hora(pedido.prazo_em)}).</Aviso>}
+          {pedido.entregas_antes > 0 && !pedido.chegou_em && (
+            <Aviso>O entregador está finalizando {pedido.entregas_antes === 1 ? 'outra entrega' : `${pedido.entregas_antes} entregas`} antes da sua. A rota segue o caminho, e em seguida ele vai até você.</Aviso>
+          )}
+          {pedido.imprevisto?.resposta === 'aguardar' && <p className="suave"><small>Você escolheu aguardar depois do imprevisto do entregador (+{pedido.imprevisto.min} min).</small></p>}
         </div>
         <div className="codigo-caixa">
           <strong>Informe ao entregador</strong>

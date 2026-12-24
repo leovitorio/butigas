@@ -1,0 +1,33 @@
+/* "Tive um imprevisto" e a resposta do cliente */
+.imprev-intro { margin-top: 0; }
+.imprev-titulo { display: flex; align-items: center; gap: 0.35rem; font-size: 0.95rem; margin: 1rem 0 0.45rem; }
+.imprev-opcoes { display: grid; gap: 0.45rem; }
+.imprev-opcoes > button {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; box-sizing: border-box; min-height: 48px;
+  padding: 0.55rem 0.8rem; border-radius: 12px; border: 1.5px solid var(--borda); background: #fff;
+  color: var(--texto); font: inherit; font-weight: 700; text-align: left; cursor: pointer; transition: all var(--transicao);
+}
+.imprev-opcoes > button svg { flex-shrink: 0; color: var(--chama); }
+.imprev-opcoes > button span { display: flex; flex-direction: column; min-width: 0; }
+.imprev-opcoes > button small { font-weight: 500; color: var(--texto-suave); }
+.imprev-opcoes > button:hover { border-color: #bcc5d3; }
+.imprev-opcoes > button.ativo { border-color: var(--chama); background: var(--chama-clara); }
+.imprev-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.imprev-chips button {
+  min-height: 40px; padding: 0.2rem 0.9rem; border-radius: 999px; border: 1.5px solid var(--borda); background: #fff;
+  color: var(--texto); font: inherit; font-weight: 700; cursor: pointer; transition: all var(--transicao);
+}
+.imprev-chips button.ativo { border-color: var(--chama); background: var(--chama); color: #fff; }
+.imprev-nota { font-size: 0.88rem; margin: 0.5rem 0 0; }
+
+/* Selos na lista de entregas */
+.selo-rota { display: inline-flex; align-items: center; gap: 0.25rem; }
+.imprev-info { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.6rem 0.75rem; border-radius: 12px; background: var(--amarelo-claro); border: 1px solid #f3d9a4; font-size: 0.92rem; }
+.imprev-info svg { flex-shrink: 0; color: var(--amarelo); margin-top: 2px; }
+
+/* Cliente: escolher depois do imprevisto */
+.cartao.imprev-cliente { border: 1.5px solid var(--amarelo); box-shadow: 0 0 0 4px var(--amarelo-claro), var(--sombra); background: var(--amarelo-claro); }
+.imprev-cliente h2 { display: flex; align-items: center; gap: 0.45rem; margin-top: 0; }
+.imprev-cliente h2 svg { color: var(--amarelo); flex-shrink: 0; }
+.imprev-botoes { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+@media (min-width: 760px) { .imprev-botoes { grid-template-columns: repeat(3, 1fr); } }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Ban, Bell, BellOff, BellRing, CheckCheck, CircleCheck, CircleX, Clock, Flame, HandCoins, KeyRound,
-  Lock, MapPinCheck, PackageCheck, QrCode, ReceiptText, ShieldCheck, TriangleAlert, Truck, Wallet, X,
+  Lock, MapPinCheck, PackageCheck, QrCode, ReceiptText, Route, ShieldCheck, TriangleAlert, Truck, Wallet, X,
 } from 'lucide-react';
 import { haQuanto } from '../lib/formatar.js';
 
@@ -19,6 +19,8 @@ const TIPOS = {
   oferta_recusada: [CircleX, 'cinza'],
   aceito: [PackageCheck, 'azul'],
   em_rota: [Truck, 'azul'],
+  fila: [Route, 'azul'],
+  imprevisto: [TriangleAlert, 'amarelo'],
   chegou: [MapPinCheck, 'verde'],
   entregador: [Truck, 'azul'],
   entregue: [PackageCheck, 'verde'],

@@ -2219,6 +2219,77 @@ async function main() {
   }
 
   {
+    console.log('\n18w. Imprevisto na entrega e rota do entregador');
+    await su.query(`update config set valor = '10000' where chave = 'max_pedidos_minuto'`); // os pedidos do teste saem todos no mesmo minuto
+    await limparPendentes();
+    await precos(R1, 115);
+    const mEnt = (await q1(`select id from revenda_membros where user_id=$1`, [entreg1])).id;
+    const e2 = await q1(`insert into revenda_membros (revenda_id, user_id, telefone, papel, nome, link_token) values ($1, _criar_usuario_link(), null, 'entregador', 'Colega', _token_hex()) returning id, user_id`, [R1]);
+    const base = await q1(`select lat, lng from revendas where id=$1`, [R1]);
+    const lugar = (ped, dlat) => su.query(`update pedidos set lat=$2, lng=$3 where id=$1`, [ped, base.lat + dlat, base.lng]);
+    const pegar = async () => { const c = await clienteComTag(); const p = await criarPedido(c); await ofertar(dono1, p); return { c, p }; };
+    const doCliente = async (x) => (await um(su, x.c.uid, `select pedido_do_cliente($1) as r`, [x.p])).r;
+    const avisos = async (x, tipo) => (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo=$2`, [x.c.uid, tipo])).n;
+
+    // A longe, B no caminho: a rota faz B primeiro
+    const A = await pegar(); await lugar(A.p, 0.05);
+    esperar('o entregador fica com a primeira entrega', (await aceitar(A.c, await ofertaDe(A.p, R1), entreg1)).ok);
+    esperar('sozinha na rota, não tem entrega antes', (await doCliente(A)).entregas_antes === 0);
+    const B = await pegar(); await lugar(B.p, 0.01);
+    await escolher(B.c, await ofertaDe(B.p, R1));
+    esperar('ele aceita a segunda, que fica no caminho', (await aceitarPedido(entreg1, B.p)).ok);
+    esperar('a do caminho passa na frente na rota', (await doCliente(B)).entregas_antes === 0 && (await doCliente(A)).entregas_antes === 1);
+    esperar('o cliente que ficou atrás é avisado da outra entrega antes', (await avisos(A, 'fila')) === 1);
+    const lista = await como(su, entreg1, `select pedido_id, ordem_rota from minhas_entregas()`);
+    esperar('as entregas dele vêm com a ordem da rota', lista.find((l) => l.pedido_id === B.p)?.ordem_rota === 1 && lista.find((l) => l.pedido_id === A.p)?.ordem_rota === 2, lista);
+    const codB = (await q1(`select codigo_entrega c from pedidos where id=$1`, [B.p])).c;
+    await um(su, entreg1, `select confirmar_entrega($1,$2)`, [B.p, codB]);
+    esperar('entregue a da frente, o próximo é avisado de que ele está indo', (await avisos(A, 'fila')) === 2 && (await doCliente(A)).entregas_antes === 0);
+
+    // Imprevisto com transferência para o colega com vaga
+    const colegas = (await um(su, entreg1, `select colegas_para_entrega($1) as r`, [A.p])).r;
+    esperar('o entregador vê o colega com vaga', colegas.some((c) => c.id === e2.id) && !colegas.some((c) => c.id === mEnt), colegas);
+    const prazoAntes = new Date((await doCliente(A)).prazo_em).getTime();
+    await esperarErro('motivo desconhecido é recusado', () => um(su, entreg1, `select informar_imprevisto($1,'chuva',20)`, [A.p]), 'motivo_invalido');
+    await esperarErro('tempo fora de 5 a 60 min é recusado', () => um(su, entreg1, `select informar_imprevisto($1,'veiculo',90)`, [A.p]), 'tempo_invalido');
+    await esperarErro('não passa para ele mesmo', () => um(su, entreg1, `select informar_imprevisto($1,'veiculo',20,$2)`, [A.p, mEnt]), 'membro_inexistente');
+    await esperarErro('outro entregador não informa imprevisto da entrega alheia', () => um(su, e2.user_id, `select informar_imprevisto($1,'veiculo',20)`, [A.p]), 'sem_permissao');
+    esperar('o entregador informa o imprevisto e passa a entrega', (await um(su, entreg1, `select informar_imprevisto($1,'veiculo',20,$2) as r`, [A.p, e2.id])).r.ok);
+    const pa = await q1(`select entregador_membro_id m, entregador_aceitou_em a from pedidos where id=$1`, [A.p]);
+    esperar('a entrega fica com o colega, que precisa aceitar', pa.m === e2.id && pa.a === null, pa);
+    esperar('o colega é avisado', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and titulo='Entrega passada para você'`, [e2.user_id])));
+    esperar('o dono é avisado do imprevisto', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='imprevisto'`, [dono1])));
+    const vA = await doCliente(A);
+    esperar('o cliente é avisado do imprevisto', (await avisos(A, 'imprevisto')) === 1);
+    esperar('o prazo do cliente cresce o tempo informado', new Date(vA.prazo_em).getTime() - prazoAntes === 20 * 60000, vA.prazo_em);
+    esperar('a tela do cliente mostra o imprevisto para responder', vA.imprevisto?.motivo === 'veiculo' && vA.imprevisto.transferido === true && vA.imprevisto.resposta === null, vA.imprevisto);
+    await esperarErro('só uma vez por pedido', () => um(su, e2.user_id, `select informar_imprevisto($1,'transito',10)`, [A.p]), 'imprevisto_ja_informado');
+    const outro = await clienteComTag();
+    await esperarErro('outro cliente não responde', () => um(su, outro.uid, `select responder_imprevisto($1,'aguardar')`, [A.p]), 'pedido_inexistente');
+    esperar('o cliente escolhe aguardar', (await um(su, A.c.uid, `select responder_imprevisto($1,'aguardar') as r`, [A.p])).r.ok);
+    esperar('e a entrega continua', (await q1(`select status, imprevisto_resposta r from pedidos where id=$1`, [A.p])).r === 'aguardar');
+    await esperarErro('não responde duas vezes', () => um(su, A.c.uid, `select responder_imprevisto($1,'cancelar')`, [A.p]), 'imprevisto_respondido');
+
+    // Pelo link da entrega, sem passar; o cliente prefere fazer outro pedido
+    const C = await pegar();
+    await aceitar(C.c, await ofertaDe(C.p, R1));
+    await um(su, dono1, `select marcar_em_rota($1)`, [C.p]);
+    const tok = (await q1(`select token_entregador t from pedidos where id=$1`, [C.p])).t;
+    const ln = (await q1(`select entrega_por_link($1) r`, [tok])).r;
+    esperar('o link mostra os colegas com vaga', Array.isArray(ln.colegas), ln.colegas);
+    const li = (await q1(`select informar_imprevisto_link($1,'transito',15) r`, [tok])).r;
+    esperar('pelo link também informa o imprevisto', li.imprevisto?.min === 15, li);
+    const rc = (await um(su, C.c.uid, `select responder_imprevisto($1,'novo_pedido') as r`, [C.p])).r;
+    const pc = await q1(`select status, cancelado_por, motivo_cancelamento m from pedidos where id=$1`, [C.p]);
+    esperar('com o imprevisto, o cliente cancela mesmo em rota e no prazo para pedir de novo', rc.ok && Array.isArray(rc.itens) && pc.status === 'cancelado' && pc.cancelado_por === 'cliente' && pc.m === 'imprevisto', pc);
+    esperar('o depósito é avisado do cancelamento', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='cancelado' and criado_em > now() - interval '1 minute'`, [dono1])));
+
+    await limparPendentes();
+    await su.query(`update revenda_membros set ativo = false where id = $1`, [e2.id]);
+    await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
+  }
+
+  {
     console.log('\n18x. Aviso por SMS a depósitos que não ativaram o cadastro');
     const cfg = (k, v) => su.query(`insert into config (chave, valor) values ($1, $2) on conflict (chave) do update set valor = excluded.valor`, [k, String(v)]);
     await su.query(`delete from avisos_sms`);
