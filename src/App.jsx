@@ -21,6 +21,7 @@ const EmpresaBotijoes = tela(() => import('./pages/empresa/Botijoes.jsx'));
 const EmpresaHorarios = tela(() => import('./pages/empresa/Horarios.jsx'));
 const EmpresaDesempenho = tela(() => import('./pages/empresa/Desempenho.jsx'));
 const EmpresaMembros = tela(() => import('./pages/empresa/Membros.jsx'));
+const EmpresaSuporte = tela(() => import('./pages/empresa/AcessoSuporte.jsx'));
 const EmpresaFinanceiro = tela(() => import('./pages/empresa/Financeiro.jsx'));
 const EmpresaCadastro = tela(() => import('./pages/empresa/Cadastro.jsx'));
 const EmpresaAcesso = tela(() => import('./pages/empresa/Acesso.jsx'));
@@ -80,6 +81,7 @@ export default function App() {
           <Route path="horarios" element={<EmpresaHorarios />} />
           <Route path="desempenho" element={<EmpresaDesempenho />} />
           <Route path="membros" element={<EmpresaMembros />} />
+          <Route path="suporte" element={<EmpresaSuporte />} />
           <Route path="financeiro" element={<EmpresaFinanceiro />} />
           <Route path="dados" element={<EmpresaDados />} />
         </Route>

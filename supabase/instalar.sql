@@ -11525,7 +11525,7 @@ begin
   insert into suporte_registros (autorizacao_id, revenda_id, admin_user, acao) values (a.id, p_revenda_id, v_uid, 'entrou');
   select nome into v_rev from revendas where id = p_revenda_id;
   perform public._notificar_revenda(p_revenda_id, array['dono'], 'suporte', 'O suporte do Butigás entrou no seu painel',
-    'O acesso vale até ' || to_char(a.expira_em at time zone 'America/Sao_Paulo', 'HH24:MI') || '. Você vê o que for feito em Membros.', '/empresa/membros');
+    'O acesso vale até ' || to_char(a.expira_em at time zone 'America/Sao_Paulo', 'HH24:MI') || '. Você vê o que for feito no menu Suporte.', '/empresa/suporte');
   return json_build_object('ok', true, 'revenda_nome', v_rev, 'expira_em', a.expira_em);
 end $$;
 
@@ -11582,7 +11582,7 @@ create trigger registrar_suporte after update on public.ofertas for each row exe
 
 -- O perfil do painel diz quando é o suporte que está dentro
 
--- O suporte não aparece como membro: o dono o vê no cartão "Acesso de suporte" em Membros
+-- O suporte não aparece como membro: o dono o vê na tela Suporte do painel
 create or replace function public.membros_da_revenda()
 returns table (id uuid, telefone text, nome text, papel text, ativo boolean, criado_em timestamptz,
                ultimo_acesso timestamptz, sou_eu boolean, por_link boolean, link_token text)

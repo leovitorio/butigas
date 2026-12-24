@@ -177,11 +177,11 @@ const TERMOS_REVENDA = [
     </ul>
   </>],
   ['suporte', 'Acesso de suporte', <>
-    <p>Se o dono precisar de ajuda no painel, ele pode liberar o acesso de suporte em Membros, por 1, 4 ou 24 horas. Só com essa liberação a equipe do {EMPRESA.marca} entra no painel do depósito, e nunca pedimos a senha ou o código de acesso de ninguém.</p>
+    <p>Se o dono precisar de ajuda no painel, ele pode liberar o acesso de suporte no menu Suporte do painel, por 1, 4 ou 24 horas. Só com essa liberação a equipe do {EMPRESA.marca} entra no painel do depósito, e nunca pedimos a senha ou o código de acesso de ninguém.</p>
     <ul>
       <li>O suporte usa o acesso só para resolver o que o dono pediu e entra com a própria conta, identificada como “Suporte Butigás”.</li>
       <li>O acesso termina sozinho no prazo escolhido, e o dono pode encerrar antes a qualquer momento.</li>
-      <li>A entrada, a saída e cada alteração feita pelo suporte ficam registradas e aparecem para o dono em Membros por 30 dias.</li>
+      <li>A entrada, a saída e cada alteração feita pelo suporte ficam registradas e aparecem para o dono no menu Suporte por 30 dias.</li>
     </ul>
   </>],
   ['ofertas', 'Opções, aceite e entregas', <>

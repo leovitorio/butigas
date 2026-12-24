@@ -16,7 +16,7 @@ import { ativarConta, atualizarChaves, guardarConta, listarContas, removerConta 
 import { BASE } from '../../lib/site.js';
 
 const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
-const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro', '/empresa/dados'];
+const SO_DONO = ['/empresa/botijoes', '/empresa/horarios', '/empresa/desempenho', '/empresa/membros', '/empresa/financeiro', '/empresa/dados', '/empresa/suporte'];
 
 export default function EmpresaLayout() {
   // Som do Butigás: fica pronto no primeiro toque e toca quando chega a notificação de pedido
@@ -142,6 +142,7 @@ export default function EmpresaLayout() {
         dono && { para: '/empresa/membros', Icone: Users, nome: 'Membros' },
         dono && { para: '/empresa/financeiro', Icone: Wallet, nome: 'Financeiro', contador: contagens.faturas },
         dono && { para: '/empresa/dados', Icone: Store, nome: 'Dados do depósito' },
+        dono && { para: '/empresa/suporte', Icone: LifeBuoy, nome: 'Suporte' },
       ]}>
         {suporte && (
           <div className="aviso suporte-faixa">

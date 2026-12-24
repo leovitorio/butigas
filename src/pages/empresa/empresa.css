@@ -136,7 +136,9 @@
 .suporte-cartao .perfil-opcao { align-items: center; text-align: center; }
 .suporte-ativo { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: 14px; background: var(--azul-claro); color: var(--azul); }
 .suporte-ativo div { display: flex; flex-direction: column; gap: 0.15rem; }
-.suporte-registros { display: flex; flex-direction: column; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--borda); }
+.suporte-registros { display: flex; flex-direction: column; }
+.suporte-garantias { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.suporte-cartao .rotulo-campo { font-weight: 600; font-size: 0.9rem; }
 .suporte-registro { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.45rem 0; border-bottom: 1px solid var(--borda); }
 .suporte-registro:last-child { border-bottom: none; }
 .suporte-faixa { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: var(--azul-claro); color: var(--azul); border-color: rgba(16, 79, 162, 0.25); }

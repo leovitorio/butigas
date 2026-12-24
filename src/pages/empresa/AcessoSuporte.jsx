@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { LifeBuoy, ShieldCheck } from 'lucide-react';
 import { Confirmacao } from '../../components/Modal.jsx';
-import { Aviso } from '../../components/Estados.jsx';
+import { useOutletContext } from 'react-router-dom';
+import { Aviso, Carregando } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { useAoVivo } from '../../lib/aoVivo.js';
 import { useIntervalo } from '../../lib/hooks.js';
@@ -22,8 +23,9 @@ function resumo(r) {
   return `${ACAO[r.acao] || r.acao}: ${onde}${campos.length ? ` (${campos.slice(0, 4).map((c) => CAMPO[c] || c.replace(/_/g, ' ')).join(', ')}${campos.length > 4 ? '…' : ''})` : ''}`;
 }
 
-/** Cartão do dono em Membros: libera o suporte do Butigás por um tempo e mostra tudo o que foi feito. */
-export default function AcessoSuporte({ sb }) {
+/** Tela Suporte do dono: libera o suporte do Butigás por um tempo e mostra tudo o que foi feito. */
+export default function AcessoSuporte() {
+  const { sb } = useOutletContext();
   const [d, setD] = useState(null);
   const [horas, setHoras] = useState(1);
   const [ocupado, setOcupado] = useState(false);
@@ -43,51 +45,67 @@ export default function AcessoSuporte({ sb }) {
     finally { setOcupado(false); }
   }
 
-  if (!d || d.eu_sou_suporte) return null;
+  if (!d) return <Carregando />;
   const ativo = d.ativo;
 
   return (
-    <div className="cartao suporte-cartao">
-      <h2 className="ic-texto"><LifeBuoy size={20} />Acesso de suporte</h2>
+    <div>
+      <h1 className="ic-texto"><LifeBuoy size={26} />Suporte</h1>
       {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
-      {ativo ? (
-        <div className="pilha">
-          <div className="suporte-ativo">
-            <ShieldCheck size={22} />
-            <div>
-              <strong>Liberado até {hora(ativo.expira_em)}</strong>
-              <small className="suave">{ativo.usada_em ? `O suporte do Butigás entrou às ${hora(ativo.usada_em)}.` : 'O suporte do Butigás ainda não entrou.'}</small>
+      <div className="colunas">
+        <div className="cartao suporte-cartao">
+          <h2>Acesso de suporte</h2>
+          {d.eu_sou_suporte ? (
+            <p className="suave">Você está no painel como suporte do Butigás. Só o dono do depósito libera ou encerra este acesso.</p>
+          ) : ativo ? (
+            <div className="pilha">
+              <div className="suporte-ativo">
+                <ShieldCheck size={22} />
+                <div>
+                  <strong>Liberado até {hora(ativo.expira_em)}</strong>
+                  <small className="suave">{ativo.usada_em ? `O suporte do Butigás entrou às ${hora(ativo.usada_em)}.` : 'O suporte do Butigás ainda não entrou.'}</small>
+                </div>
+              </div>
+              <button type="button" className="btn btn-sec btn-bloco" disabled={ocupado} onClick={() => setEncerrar(true)}>Encerrar acesso agora</button>
             </div>
-          </div>
-          <button type="button" className="btn btn-sec btn-bloco" disabled={ocupado} onClick={() => setEncerrar(true)}>Encerrar acesso agora</button>
-        </div>
-      ) : (
-        <div className="pilha">
-          <p className="suave">Com dificuldade em alguma tela? Libere o suporte do Butigás para entrar no seu painel e ajudar. Ninguém pede sua senha, o acesso termina sozinho no prazo escolhido e tudo o que for feito aparece aqui.</p>
-          <div className="perfil-opcoes" role="radiogroup" aria-label="Por quanto tempo">
-            {HORAS.map(([v, t]) => (
-              <button key={v} type="button" role="radio" aria-checked={horas === v} className={`perfil-opcao${horas === v ? ' marcada' : ''}`} onClick={() => setHoras(v)}>
-                <strong>{t}</strong>
+          ) : (
+            <div className="pilha">
+              <p className="suave">Com dificuldade em alguma tela? Libere o suporte do Butigás para entrar no seu painel e ajudar.</p>
+              <ul className="suporte-garantias">
+                <li>Ninguém pede a sua senha nem o seu código.</li>
+                <li>O acesso termina sozinho no prazo escolhido, e você pode encerrar antes.</li>
+                <li>Tudo o que o suporte fizer aparece nesta tela.</li>
+              </ul>
+              <span className="rotulo-campo">Por quanto tempo</span>
+              <div className="perfil-opcoes" role="radiogroup" aria-label="Por quanto tempo">
+                {HORAS.map(([v, t]) => (
+                  <button key={v} type="button" role="radio" aria-checked={horas === v} className={`perfil-opcao${horas === v ? ' marcada' : ''}`} onClick={() => setHoras(v)}>
+                    <strong>{t}</strong>
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="btn btn-bloco" disabled={ocupado}
+                onClick={() => executar(() => rpc(sb, 'permitir_suporte', { p_horas: horas }), 'Acesso liberado. Avisamos o suporte do Butigás.')}>
+                <LifeBuoy size={18} />Liberar o suporte
               </button>
-            ))}
-          </div>
-          <button type="button" className="btn btn-bloco" disabled={ocupado}
-            onClick={() => executar(() => rpc(sb, 'permitir_suporte', { p_horas: horas }), 'Acesso liberado. Avisamos o suporte do Butigás.')}>
-            <LifeBuoy size={18} />Liberar o suporte
-          </button>
-        </div>
-      )}
-      {d.registros?.length > 0 && (
-        <div className="suporte-registros">
-          <strong>O que o suporte fez (últimos 30 dias)</strong>
-          {d.registros.map((r, i) => (
-            <div key={i} className="suporte-registro">
-              <span>{resumo(r)}</span>
-              <small className="suave">{dataHora(r.em)}</small>
             </div>
-          ))}
+          )}
         </div>
-      )}
+        <div className="cartao">
+          <h2>O que o suporte fez</h2>
+          <p className="suave">Entradas, saídas e cada alteração dos últimos 30 dias.</p>
+          {!d.registros?.length ? <p className="suave">Nada registrado.</p> : (
+            <div className="suporte-registros">
+              {d.registros.map((r, i) => (
+                <div key={i} className="suporte-registro">
+                  <span>{resumo(r)}</span>
+                  <small className="suave">{dataHora(r.em)}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
       <Confirmacao aberto={encerrar} titulo="Encerrar o acesso de suporte?" textoSim="Encerrar"
         onSim={() => { setEncerrar(false); executar(() => rpc(sb, 'encerrar_suporte'), 'Acesso encerrado. O suporte saiu do seu painel.'); }}
         onNao={() => setEncerrar(false)}>

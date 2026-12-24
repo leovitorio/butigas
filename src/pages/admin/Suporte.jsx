@@ -39,7 +39,7 @@ export default function Suporte() {
     <div className="pilha">
       <h1 className="ic-texto"><LifeBuoy size={26} />Acesso de suporte</h1>
       <p className="suave">
-        O dono libera o acesso em Membros, por 1, 4 ou 24 horas. Você entra no painel dele como dono, e tudo o que fizer fica
+        O dono libera o acesso no menu Suporte do painel dele, por 1, 4 ou 24 horas. Você entra no painel dele como dono, e tudo o que fizer fica
         registrado para ele ver. Use só para ajudar no que ele pediu.
       </p>
       {msg && <Aviso tipo="erro">{msg}</Aviso>}
