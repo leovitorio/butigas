@@ -7,13 +7,15 @@ export const configurado = Boolean(url && chave);
 // Um cliente por área, cada um com a própria sessão guardada no aparelho.
 // Assim o celular do dono da revenda pode ser também cliente sem misturar logins.
 const clientes = {};
+// No ambiente de teste (butigas.com.br/teste/) as sessões têm outro nome: o site real fica no mesmo endereço
+export const PREFIXO = import.meta.env.VITE_AMBIENTE === 'teste' ? 'butigas-teste-' : 'butigas-';
 export function supabase(area) {
   if (!configurado) throw new Error('config_ausente');
   if (!clientes[area]) {
     const persistir = area !== 'publico';
     clientes[area] = createClient(url, chave, {
       auth: {
-        storageKey: `butigas-${area}`,
+        storageKey: `${PREFIXO}${area}`,
         persistSession: persistir,
         autoRefreshToken: persistir,
         detectSessionInUrl: false,

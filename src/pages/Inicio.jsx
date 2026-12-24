@@ -12,6 +12,7 @@ import RodapeLegal from '../components/RodapeLegal.jsx';
 import CompartilharApp from '../components/CompartilharApp.jsx';
 import { TIPOS_BOTIJAO, rotuloTipo } from '../lib/botijoes.js';
 import './inicio.css';
+import { PREFIXO } from '../lib/supabase.js';
 
 // Vídeo no fundo da abertura no lugar da animação. Para voltar à animação, troque para false.
 const VIDEO_NO_FUNDO = true;
@@ -119,7 +120,7 @@ const DUVIDAS = [
 ];
 
 // Atalho para o painel: só aparece no aparelho onde o admin está logado (a sessão fica guardada nele)
-const temAdminNoAparelho = () => { try { return Boolean(localStorage.getItem('butigas-admin')); } catch { return false; } };
+const temAdminNoAparelho = () => { try { return Boolean(localStorage.getItem(`${PREFIXO}admin`)); } catch { return false; } };
 
 export default function Inicio() {
   const [admin] = useState(temAdminNoAparelho);

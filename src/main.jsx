@@ -9,6 +9,18 @@ import { BASE } from './lib/site.js';
 import { recarregarUmaVez } from './lib/carregarTela.js';
 import './styles/global.css';
 
+// Ambiente de teste em butigas.com.br/teste/. Um link interno do teste aberto direto (ex.: /teste/t/CODIGO)
+// cai no site real, porque o GitHub Pages só tem uma página 404: o site real manda para o teste, que abre a tela certa.
+const TESTE = import.meta.env.VITE_AMBIENTE === 'teste';
+if (!TESTE && BASE === '/' && /^\/teste(\/|$)/.test(window.location.pathname)) {
+  const resto = window.location.pathname.replace(/^\/teste/, '') + window.location.search + window.location.hash;
+  window.location.replace(`/teste/?ir=${encodeURIComponent(resto)}`);
+}
+if (TESTE) {
+  const ir = new URLSearchParams(window.location.search).get('ir');
+  if (ir && ir.startsWith('/') && !ir.startsWith('//')) window.history.replaceState(null, '', BASE.replace(/\/$/, '') + ir);
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter basename={BASE}>

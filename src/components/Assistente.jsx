@@ -5,7 +5,7 @@ import AvatarButi from './AvatarButi.jsx';
 import PedidoNoButi from './PedidoNoButi.jsx';
 import PedidosAnteriores from './PedidosAnteriores.jsx';
 import RepetirPedido from './RepetirPedido.jsx';
-import { supabase, rpc } from '../lib/supabase.js';
+import { supabase, rpc, PREFIXO } from '../lib/supabase.js';
 import { mascaraTelefone, soDigitos } from '../lib/formatar.js';
 import { mensagemErro } from '../lib/erros.js';
 import LogoAnimado from './LogoAnimado.jsx';
@@ -36,7 +36,7 @@ const ASSUNTOS = {
 };
 const INICIAIS = ['pedir', 'repetir', 'acompanhar', 'anteriores', 'verificar', 'cadastrar', 'pagar', 'excluir'];
 // "Pedir de novo" só aparece no aparelho que já pediu (tem a conta do cliente guardada)
-const jaPediuAqui = () => { try { return Boolean(localStorage.getItem('butigas-cliente')); } catch { return false; } };
+const jaPediuAqui = () => { try { return Boolean(localStorage.getItem(`${PREFIXO}cliente`)); } catch { return false; } };
 // A conversa fica guardada nesta aba: ao trocar de tela e voltar, continua de onde parou.
 // Parada há mais de 30 minutos sem ser finalizada, recomeça (o pedido em andamento continua no servidor).
 const CONVERSA = 'butigas-jaozinho-conversa';

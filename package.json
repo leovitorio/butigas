@@ -14,6 +14,7 @@
     "sql:aplicar": "node supabase/aplicar.mjs",
     "sql:aplicar:teste": "node supabase/aplicar.mjs --teste",
     "publicar": "node scripts/publicar.mjs",
+    "publicar:producao": "node scripts/publicar-producao.mjs",
     "test:carga": "node supabase/tests/carga.mjs",
     "escritorio": "node scripts/escritorio.mjs"
   },

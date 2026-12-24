@@ -1,6 +1,8 @@
 // Publica o projeto no GitHub: confere segredos, faz o build, o commit e o push.
 //   branch main      código-fonte
 //   branch gh-pages  site pronto, que o GitHub Pages mostra
+//   branch teste     código em teste: o site vai para butigas.com.br/teste/, ligado ao banco de teste
+//                    (.env.teste.local). A produção recebe só quando o usuário aprova (npm run publicar:producao).
 //   npm run publicar                     mensagem automática
 //   npm run publicar -- "minha mensagem"
 //   node scripts/publicar.mjs --auto     usado pelo hook do Claude Code (nunca abre janela de login)
@@ -17,8 +19,12 @@ const args = process.argv.slice(2);
 const DOMINIO = 'butigas.com.br';
 const comDominio = true;
 const SITE = `https://${DOMINIO}`;
-const pastaSite = path.join(raiz, 'dist-site');
 const auto = args.includes('--auto');
+const branch = (spawnSync('git', ['branch', '--show-current'], { cwd: raiz, encoding: 'utf8' }).stdout || '').trim();
+const ehTeste = branch === 'teste';
+// No teste, o site fica na pasta teste/ do mesmo GitHub Pages
+const PASTA_TESTE = 'teste';
+const pastaSite = path.join(raiz, ehTeste ? 'dist-teste' : 'dist-site');
 // --site: refaz e publica só o site, mesmo sem mudança no código (ex.: mudou uma chave pública no .env.local)
 const soSite = args.includes('--site');
 const mensagem = args.filter((a) => !['--auto', '--site'].includes(a)).join(' ').trim();
@@ -45,7 +51,7 @@ function gitCom(extra, ...a) {
 
 function segredosLocais() {
   const valores = [];
-  for (const arq of ['.env', '.env.local', 'scripts/.env']) {
+  for (const arq of ['.env', '.env.local', '.env.teste.local', 'scripts/.env']) {
     const caminho = path.join(raiz, arq);
     if (!fs.existsSync(caminho)) continue;
     for (const linha of fs.readFileSync(caminho, 'utf8').split(/\r?\n/)) {
@@ -80,7 +86,7 @@ function procurarSegredos(arquivos) {
 }
 
 function enviar() {
-  const r = git('push', '-u', 'origin', 'main');
+  const r = git('push', '-u', 'origin', branch);
   if (r.ok) return;
   if (/rejected|fetch first|non-fast-forward/i.test(r.erro)) {
     terminar('Publicação: o GitHub tem alterações que não estão neste computador. O commit ficou salvo aqui; é preciso juntar as duas versões.', false);
@@ -108,18 +114,27 @@ function segredosNoSite() {
 // Envia o site pronto para a branch gh-pages sem mexer na pasta nem na branch main
 function publicarSite(titulo) {
   const falhou = (r) => terminar(`O código foi publicado, mas o site não.\n${r.erro.split('\n').slice(-3).join('\n')}`, false);
-  // O GitHub Pages abre o 404.html nos endereços internos (/pedir, /t/CODIGO): é o próprio app
-  fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, '404.html'));
+  // O GitHub Pages abre o 404.html nos endereços internos (/pedir, /t/CODIGO): é o próprio app.
+  // No teste, quem abre esses endereços é o site real, que manda para o teste (src/main.jsx).
+  if (ehTeste) {
+    // O teste não aparece no Google
+    const idx = path.join(pastaSite, 'index.html');
+    fs.writeFileSync(idx, fs.readFileSync(idx, 'utf8').replace('<head>', '<head>\n    <meta name="robots" content="noindex, nofollow" />'));
+  } else {
+    fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, '404.html'));
+  }
   // As páginas que vão em links (mensagens do WhatsApp, convites) ganham uma cópia própria:
   // respondem 200, e o WhatsApp monta a prévia com a logo
   for (const rota of ['empresa', 'empresa/login', 'empresa/cadastro', 'admin', 'admin/login', 'admin/empresa', 'pedir', 'meus-pedidos', 'privacidade', 'termos', 'termos-revendas']) {
     fs.mkdirSync(path.join(pastaSite, rota), { recursive: true });
     fs.copyFileSync(path.join(pastaSite, 'index.html'), path.join(pastaSite, rota, 'index.html'));
   }
-  fs.writeFileSync(path.join(pastaSite, '.nojekyll'), '');
   fs.rmSync(path.join(pastaSite, '_redirects'), { force: true });
-  // O GitHub Pages lê o domínio próprio deste arquivo
-  if (comDominio) fs.writeFileSync(path.join(pastaSite, 'CNAME'), `${DOMINIO}\n`);
+  if (!ehTeste) {
+    fs.writeFileSync(path.join(pastaSite, '.nojekyll'), '');
+    // O GitHub Pages lê o domínio próprio deste arquivo
+    if (comDominio) fs.writeFileSync(path.join(pastaSite, 'CNAME'), `${DOMINIO}\n`);
+  }
 
   const indice = path.join(raiz, '.git', 'indice-site');
   fs.rmSync(indice, { force: true });
@@ -131,14 +146,24 @@ function publicarSite(titulo) {
 
   git('fetch', 'origin', '+refs/heads/gh-pages:refs/remotes/origin/gh-pages');
   const pai = git('rev-parse', '--verify', '-q', 'refs/remotes/origin/gh-pages');
-  if (pai.ok && git('rev-parse', `${pai.saida}^{tree}`).saida === arvore.saida) return;
-  const commit = git('commit-tree', arvore.saida, ...(pai.ok ? ['-p', pai.saida] : []), '-m', `Site: ${titulo}`);
+  const arvorePai = pai.ok ? git('rev-parse', `${pai.saida}^{tree}`).saida : null;
+  // Junta as duas partes do GitHub Pages: o site real na raiz e o teste na pasta teste/
+  const entradas = (t) => (t ? git('ls-tree', t).saida.split('\n').filter(Boolean) : []);
+  const ehPastaTeste = (l) => l.split('\t')[1] === PASTA_TESTE;
+  const linhas = ehTeste
+    ? [...entradas(arvorePai).filter((l) => !ehPastaTeste(l)), `040000 tree ${arvore.saida}\t${PASTA_TESTE}`]
+    : [...entradas(arvore.saida).filter((l) => !ehPastaTeste(l)), ...entradas(arvorePai).filter(ehPastaTeste)];
+  const mk = spawnSync('git', ['mktree'], { cwd: raiz, input: linhas.join('\n') + '\n', encoding: 'utf8' });
+  if (mk.status !== 0) falhou({ erro: mk.stderr || 'mktree' });
+  const arvoreFinal = mk.stdout.trim();
+  if (arvorePai === arvoreFinal) return;
+  const commit = git('commit-tree', arvoreFinal, ...(pai.ok ? ['-p', pai.saida] : []), '-m', `Site: ${titulo}`);
   if (!commit.ok) falhou(commit);
   r = git('push', 'origin', `${commit.saida}:refs/heads/gh-pages`);
   if (!r.ok) falhou(r);
 }
 
-if (git('branch', '--show-current').saida !== 'main') terminar('Publicação: a pasta não está na branch main, nada foi enviado.', false);
+if (!['main', 'teste'].includes(branch)) terminar(`Publicação: a pasta está na branch "${branch}", nada foi enviado (só main ou teste).`, false);
 
 const add = git('add', '-A');
 if (!add.ok) terminar(`Publicação: não consegui preparar os arquivos.\n${add.erro}`, false);
@@ -148,7 +173,7 @@ const mudados = lista();
 
 if (!mudados.length && !soSite) {
   // Sem mudança nova, mas pode haver commit que não subiu da última vez.
-  const pendente = git('rev-list', '--count', 'origin/main..main');
+  const pendente = git('rev-list', '--count', `origin/${branch}..${branch}`);
   if (pendente.ok && pendente.saida === '0') terminar('');
   enviar();
   terminar('Publicado no GitHub (havia um envio pendente).');
@@ -160,8 +185,10 @@ if (achados.length) {
   terminar(`Publicação BLOQUEADA: há senha ou chave nestes arquivos, nada foi enviado:\n- ${achados.join('\n- ')}`, false);
 }
 
-const build = spawnSync(process.execPath, [path.join(raiz, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error', '--outDir', pastaSite, '--emptyOutDir'], {
-  cwd: raiz, env: { ...process.env, BASE_SITE: `${new URL(SITE).pathname.replace(/\/$/, '')}/`, VITE_SITE_URL: SITE }, encoding: 'utf8', timeout: 120_000,
+const siteBuild = ehTeste ? `${SITE}/${PASTA_TESTE}` : SITE;
+const build = spawnSync(process.execPath, [path.join(raiz, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'error', '--outDir', pastaSite, '--emptyOutDir',
+  ...(ehTeste ? ['--mode', 'teste'] : [])], {
+  cwd: raiz, env: { ...process.env, BASE_SITE: `${new URL(siteBuild).pathname.replace(/\/$/, '')}/`, VITE_SITE_URL: siteBuild }, encoding: 'utf8', timeout: 120_000,
 });
 if (build.status !== 0) {
   git('reset');
@@ -186,4 +213,4 @@ if (!commit.ok) terminar(`Publicação: o commit falhou.\n${commit.erro || commi
 
 enviar();
 publicarSite(titulo);
-terminar(`Publicado no GitHub: ${titulo}`);
+terminar(ehTeste ? `Publicado no TESTE (butigas.com.br/teste/): ${titulo}` : `Publicado no GitHub: ${titulo}`);
