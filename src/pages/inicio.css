@@ -167,3 +167,7 @@
 .contas-entrar { border-top: 1px solid var(--borda); border-radius: 0 0 12px 12px; margin-top: 0.2rem; padding-top: 0.65rem; }
 .contas-sair-teste .contas-ic { background: #fdecea; color: #b42318; }
 .contas-sair-teste strong { color: #b42318; }
+/* Nada passa da borda do menu (os itens que são links também contam o espaçamento dentro da largura) */
+.contas-lista { overflow: hidden; box-sizing: border-box; }
+.contas-item { box-sizing: border-box; min-width: 0; }
+.contas-entrar { margin-left: 0; margin-right: 0; }
