@@ -171,3 +171,4 @@
 .contas-lista { overflow: hidden; box-sizing: border-box; }
 .contas-item { box-sizing: border-box; min-width: 0; }
 .contas-entrar { margin-left: 0; margin-right: 0; }
+.contas-texto small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
