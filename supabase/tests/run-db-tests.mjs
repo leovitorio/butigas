@@ -129,7 +129,7 @@ async function main() {
   const ofertar = async (uid, ped, valor = 120, tempo = 30) => {
     const o = await q1(`insert into ofertas (pedido_id, revenda_id, valor, tempo_estimado_min, tempo_de_min, km)
                         values ($1, $2, $3, $4, greatest(5, $4 - 10), 2)
-                        on conflict (pedido_id, revenda_id) do update set valor = excluded.valor, tempo_estimado_min = excluded.tempo_estimado_min,
+                        on conflict (pedido_id, revenda_id) where status <> 'nao_aceita' do update set valor = excluded.valor, tempo_estimado_min = excluded.tempo_estimado_min,
                           tempo_de_min = excluded.tempo_de_min, status = 'pendente', escolhida_em = null, aceite_ate = null
                         returning id`, [ped, await revDe(uid), valor, tempo]);
     return { ok: true, oferta_id: o.id };
@@ -1914,7 +1914,7 @@ async function main() {
   }
 
   {
-    console.log('\n18r. Aceite em 1 minuto, nova rodada e recusa');
+    console.log('\n18r. Aceite em 2 minutos, nova rodada e recusa');
     await limparPendentes();
     await precos(R1, 115); await precos(R2, 110); await precos(R3, 130); await precos(R4, 140);
     const cl = await clienteComTag();
@@ -1931,23 +1931,25 @@ async function main() {
     esperar('depois do minuto, o depósito não aceita mais', tarde.ok === false, tarde);
     await su.query('select _expirar_pedidos()');
     const ox = await q1(`select status, motivo from ofertas where id=$1`, [x.id]);
-    esperar('sem aceite em 1 minuto, a opção fica como não aceita', ox.status === 'nao_aceita' && ox.motivo === 'tempo_esgotado', ox);
+    esperar('sem aceite no prazo, a opção fica como não aceita', ox.status === 'nao_aceita' && ox.motivo === 'tempo_esgotado', ox);
     esperar('o cliente é avisado de que o depósito não pôde atender', (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo='nao_aceito'`, [cl.uid])).n === nAntes + 1);
     esperar('o depósito é avisado de que perdeu o pedido', Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='aceite_perdido'`, [donoX])));
     const op2 = await abertas();
-    esperar('o cliente recebe novas opções sem o depósito que não aceitou', op2.length >= 1 && op2.every((o) => o.revenda_id !== x.revenda_id), op2);
+    esperar('o cliente recebe novas opções', op2.length >= 1 && op2.every((o) => o.id !== x.id), op2);
+    esperar('quem não aceitou a tempo pode voltar nas novas opções (ainda atende), numa opção nova', op2.some((o) => o.revenda_id === x.revenda_id), op2);
+    esperar('a opção que não foi aceita fica guardada no histórico', (await q1(`select status from ofertas where id=$1`, [x.id])).status === 'nao_aceita');
     esperar('o pedido continua aberto', (await q1(`select status from pedidos where id=$1`, [p])).status === 'aguardando_ofertas');
     const ped = (await um(su, cl.uid, `select pedido_do_cliente($1) as r`, [p])).r;
     esperar('a tela do cliente mostra que um depósito não aceitou', ped && JSON.stringify(ped).includes('nao_aceitas'), ped);
 
-    const y = op2[0];
+    const y = op2.find((o) => o.revenda_id !== x.revenda_id);
     await escolher(cl, y.id);
     const donoY = await donoDe(y.revenda_id);
     esperar('o depósito escolhido pode recusar', (await um(su, donoY, `select recusar_pedido($1) as r`, [p])).r.ok);
     const oy = await q1(`select status, motivo from ofertas where id=$1`, [y.id]);
     esperar('a recusa marca a opção e o motivo', oy.status === 'nao_aceita' && oy.motivo === 'recusou', oy);
     const op3 = await abertas();
-    esperar('as novas opções não trazem nenhum dos que não aceitaram', op3.every((o) => ![x.revenda_id, y.revenda_id].includes(o.revenda_id)), op3);
+    esperar('quem recusou não volta nas novas opções', op3.every((o) => o.revenda_id !== y.revenda_id), op3);
     esperar('recusar de novo não faz nada', (await um(su, donoY, `select recusar_pedido($1) as r`, [p])).r.ok === false);
     await um(su, cl.uid, 'select cancelar_pedido($1)', [p]);
   }
