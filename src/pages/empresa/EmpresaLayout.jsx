@@ -12,7 +12,7 @@ import { ouvirSomDasNotificacoes, prepararSomPedido } from '../../lib/push.js';
 import { telefoneBonito } from '../../lib/formatar.js';
 import ConfirmarCadastro from './ConfirmarCadastro.jsx';
 import './empresa.css';
-import { temContaAnterior, voltarContaAnterior } from '../../lib/contaAnterior.js';
+import { ativarConta, atualizarChaves, guardarConta, listarContas, removerConta } from '../../lib/contas.js';
 import { BASE } from '../../lib/site.js';
 
 const PAPEL = { dono: 'Dono', atendente: 'Atendente', entregador: 'Entregador' };
@@ -41,6 +41,7 @@ export default function EmpresaLayout() {
       const p = await rpc(sb, 'meu_perfil_empresa');
       setConvite(p ? null : await rpc(sb, 'meu_convite').catch(() => null));
       setPerfil(p); setErro(null);
+      if (p) guardarConta(session, p); // entra no menu de contas da página inicial
       // Uma vez por abertura do app: o perfil também recarrega sozinho a cada mudança
       if (p && !registrou.current) { registrou.current = true; rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {}); }
       return p;
@@ -50,7 +51,10 @@ export default function EmpresaLayout() {
   useEffect(() => {
     recarregarPerfil();
     // Sessão encerrada (membro desativado) leva para o login
-    const { data } = sb.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') setSemSessao(true); });
+    const { data } = sb.auth.onAuthStateChange((evento, sessao) => {
+      if (evento === 'SIGNED_OUT') setSemSessao(true);
+      if (evento === 'TOKEN_REFRESHED' || evento === 'SIGNED_IN') atualizarChaves(sessao); // a conta guardada fica com a chave nova
+    });
     return () => data.subscription.unsubscribe();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,10 +81,13 @@ export default function EmpresaLayout() {
       .catch(() => { /* fica em Pedidos */ });
   }, [perfil]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sair só deste celular. Quem entrou por um link num celular que já tinha outra conta aberta volta para ela.
+  // Sair só deste celular. Com outra conta de depósito guardada aqui, o painel abre nela.
   async function sair() {
+    const { data: { session } } = await sb.auth.getSession();
     await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-    if (await voltarContaAnterior(sb).catch(() => false)) { window.location.assign(`${BASE}empresa`); return; }
+    if (session) removerConta(session.user.id);
+    const outra = listarContas()[0];
+    if (outra && await ativarConta(outra.uid).catch(() => false)) { window.location.assign(`${BASE}empresa`); return; }
     navegar('/empresa/login', { replace: true });
   }
 
@@ -105,7 +112,7 @@ export default function EmpresaLayout() {
   if (!dono && SO_DONO.includes(pathname)) return <Navigate to="/empresa" replace />;
 
   return (
-    <MenuLateral rotulo="Menu do depósito" onSair={sair} rotuloSair={temContaAnterior() ? 'Sair do link' : 'Sair'} notificacoes={sb} som topoSempre
+    <MenuLateral rotulo="Menu do depósito" onSair={sair} rotuloSair={listarContas().length > 1 ? 'Sair desta conta' : 'Sair'} notificacoes={sb} som topoSempre
       info={<><strong>{perfil.revenda.nome}</strong>{PAPEL[perfil.papel]} · {telefoneBonito(perfil.telefone)}</>}
       topo={<Sininho n={notif} />}
       itens={[

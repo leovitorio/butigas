@@ -147,3 +147,21 @@
 /* Compartilhar o app no WhatsApp */
 .compartilhar-app { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: #1f9d55; transition: background var(--transicao), transform var(--transicao); }
 .compartilhar-app:hover { color: #fff; background: #17834a; transform: translateY(-1px); }
+
+/* Contas abertas neste celular (topo): uma conta direto; mais de uma, o menu ☰ */
+.contas-uma { max-width: 46vw; }
+.contas-uma-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contas { position: relative; }
+.contas-botao { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--borda); background: #fff; color: var(--azul, #104fa2); cursor: pointer; transition: border-color var(--transicao), background var(--transicao); }
+.contas-botao:hover, .contas-botao[aria-expanded='true'] { border-color: var(--azul, #104fa2); background: #eef4fc; }
+.contas-lista { position: absolute; right: 0; top: calc(100% + 0.45rem); z-index: 60; width: min(300px, calc(100vw - 1.5rem)); padding: 0.45rem; background: #fff; border: 1px solid var(--borda); border-radius: 16px; box-shadow: 0 14px 40px rgba(16, 40, 80, 0.18); display: grid; gap: 0.15rem; }
+.contas-titulo { margin: 0.25rem 0.55rem 0.35rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--texto-suave); }
+.contas-item { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.55rem 0.6rem; border: none; border-radius: 12px; background: none; font: inherit; color: var(--texto); text-align: left; text-decoration: none; cursor: pointer; }
+.contas-item:hover, .contas-item:focus-visible { background: #eef4fc; }
+.contas-item:disabled { opacity: 0.6; cursor: wait; }
+.contas-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #eef4fc; color: var(--azul, #104fa2); }
+.contas-texto { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.contas-texto strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contas-texto small { color: var(--texto-suave); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contas-ativa { color: #1f9d55; flex: none; }
+.contas-entrar { border-top: 1px solid var(--borda); border-radius: 0 0 12px 12px; margin-top: 0.2rem; padding-top: 0.65rem; }

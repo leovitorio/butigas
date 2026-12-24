@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, LayoutDashboard, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
+  ArrowRight, ChevronDown, ClipboardList, Clock, Flame, KeyRound, MapPin, ShieldCheck, Smartphone, Store, Tags, UserRoundX, Wallet,
 } from 'lucide-react';
 import Marca from '../components/Marca.jsx';
 import Botijao from '../components/Botijao.jsx';
@@ -12,7 +12,7 @@ import RodapeLegal from '../components/RodapeLegal.jsx';
 import CompartilharApp from '../components/CompartilharApp.jsx';
 import { TIPOS_BOTIJAO, rotuloTipo } from '../lib/botijoes.js';
 import './inicio.css';
-import { PREFIXO } from '../lib/supabase.js';
+import ContasMenu from '../components/ContasMenu.jsx';
 
 // Vídeo no fundo da abertura no lugar da animação. Para voltar à animação, troque para false.
 const VIDEO_NO_FUNDO = true;
@@ -119,11 +119,7 @@ const DUVIDAS = [
   { p: 'Para que serve o código de 4 números?', r: 'Ele prova que o gás chegou na sua casa. Passe ao entregador só quando estiver com o botijão.' },
 ];
 
-// Atalho para o painel: só aparece no aparelho onde o admin está logado (a sessão fica guardada nele)
-const temAdminNoAparelho = () => { try { return Boolean(localStorage.getItem(`${PREFIXO}admin`)); } catch { return false; } };
-
 export default function Inicio() {
-  const [admin] = useState(temAdminNoAparelho);
   return (
     <>
     <div className="pagina inicio">
@@ -131,8 +127,8 @@ export default function Inicio() {
         <Marca />
         <nav className="ini-topo-links" aria-label="Acessos">
           <CompartilharApp />
-          {admin && <Link to="/admin" className="btn btn-texto btn-peq inicio-admin" aria-label="Painel do admin"><LayoutDashboard size={16} /><span className="rotulo-largo">Painel do admin</span><span className="rotulo-curto">Admin</span></Link>}
-          <Link to="/empresa/login" className="btn btn-texto btn-peq inicio-admin"><Store size={16} />Depósitos</Link>
+          {/* Contas abertas neste celular: admin, depósito, entregador… (uma: direto; mais de uma: menu ☰) */}
+          <ContasMenu />
         </nav>
       </header>
 

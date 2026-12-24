@@ -8,7 +8,7 @@ import { idDoAparelho } from '../../lib/aparelho.js';
 import { mensagemErro } from '../../lib/erros.js';
 import './empresa.css';
 import { tokenCaptcha } from '../../lib/turnstile.js';
-import { guardarContaAnterior } from '../../lib/contaAnterior.js';
+import { guardarConta } from '../../lib/contas.js';
 
 // /empresa/acesso/:token — link de acesso direto que o dono criou para um atendente ou entregador
 export default function Acesso() {
@@ -26,9 +26,9 @@ export default function Acesso() {
         const r = await rpc(sb, 'entrar_com_link', { p_token: token });
         if (!r.ok) { setErro('link'); return; }
         // O link vale para a pessoa dele, mesmo que outra conta estivesse aberta neste celular. A outra conta não é
-        // encerrada (continua valendo aqui e nos outros aparelhos): fica guardada para voltar ao sair do link.
+        // encerrada (continua valendo aqui e nos outros aparelhos): fica no menu de contas da página inicial.
         const { data: { session: antes } } = await sb.auth.getSession();
-        guardarContaAnterior(antes, r.email);
+        if (antes && antes.user?.email !== r.email) guardarConta(antes);
         const { error } = await sb.auth.signInWithPassword({ email: r.email, password: r.senha, options: { captchaToken: await tokenCaptcha() } });
         if (error) throw error;
         await rpc(sb, 'registrar_acesso', { p_aparelho_id: idDoAparelho(), p_user_agent: navigator.userAgent }).catch(() => {});
