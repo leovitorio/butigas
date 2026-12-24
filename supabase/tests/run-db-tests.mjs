@@ -244,7 +244,7 @@ async function main() {
   const o2 = ofs.find(o => o.revenda_nome === 'Chama Teste Centro');
   const baseEnt = (await como(su, entreg1, `select id from notificacoes`)).length, baseDonoA = (await como(su, dono1, `select id from notificacoes`)).length;
   const esc = await escolher({ uid: cliA }, o1.id);
-  esperar('o cliente escolhe e o depósito tem 1 minuto para aceitar', esc.ok && Math.abs(new Date(esc.aceite_ate) - new Date(esc.servidor_agora) - 60000) < 2000, esc);
+  esperar('o cliente escolhe e o depósito tem 2 minutos para aceitar', esc.ok && Math.abs(new Date(esc.aceite_ate) - new Date(esc.servidor_agora) - 120000) < 2000, esc);
   const pEsp = (await um(su, cliA, `select pedido_do_cliente($1) as r`, [pedA])).r;
   esperar('o cliente vê que está esperando o aceite da Savassi, ainda sem código', pEsp.status === 'aguardando_ofertas' && pEsp.aguardando_aceite?.revenda_nome === 'Gás Teste Savassi' && !pEsp.codigo_entrega, pEsp);
   const nEntA = (await como(su, entreg1, `select tipo, titulo from notificacoes order by criado_em`)).slice(baseEnt);
@@ -2219,7 +2219,7 @@ async function main() {
   }
 
   {
-    console.log('\n18w. Imprevisto na entrega e rota do entregador');
+    console.log('\n18w. Imprevisto na entrega e fila do entregador');
     await su.query(`update config set valor = '10000' where chave = 'max_pedidos_minuto'`); // os pedidos do teste saem todos no mesmo minuto
     await limparPendentes();
     await precos(R1, 115);
@@ -2231,20 +2231,22 @@ async function main() {
     const doCliente = async (x) => (await um(su, x.c.uid, `select pedido_do_cliente($1) as r`, [x.p])).r;
     const avisos = async (x, tipo) => (await q1(`select count(*)::int n from notificacoes where user_id=$1 and tipo=$2`, [x.c.uid, tipo])).n;
 
-    // A longe, B no caminho: a rota faz B primeiro
+    // A fila segue a ordem em que ele pegou, mesmo com B mais perto
     const A = await pegar(); await lugar(A.p, 0.05);
     esperar('o entregador fica com a primeira entrega', (await aceitar(A.c, await ofertaDe(A.p, R1), entreg1)).ok);
-    esperar('sozinha na rota, não tem entrega antes', (await doCliente(A)).entregas_antes === 0);
+    esperar('sozinha na fila, não tem entrega antes', (await doCliente(A)).entregas_antes === 0);
     const B = await pegar(); await lugar(B.p, 0.01);
     await escolher(B.c, await ofertaDe(B.p, R1));
-    esperar('ele aceita a segunda, que fica no caminho', (await aceitarPedido(entreg1, B.p)).ok);
-    esperar('a do caminho passa na frente na rota', (await doCliente(B)).entregas_antes === 0 && (await doCliente(A)).entregas_antes === 1);
-    esperar('o cliente que ficou atrás é avisado da outra entrega antes', (await avisos(A, 'fila')) === 1);
+    esperar('ele aceita a segunda', (await aceitarPedido(entreg1, B.p)).ok);
+    esperar('a segunda fica atrás na fila, mesmo mais perto', (await doCliente(A)).entregas_antes === 0 && (await doCliente(B)).entregas_antes === 1);
+    esperar('o cliente que ficou atrás é avisado da outra entrega antes', (await avisos(B, 'fila')) === 1 && (await avisos(A, 'fila')) === 0);
     const lista = await como(su, entreg1, `select pedido_id, ordem_rota from minhas_entregas()`);
-    esperar('as entregas dele vêm com a ordem da rota', lista.find((l) => l.pedido_id === B.p)?.ordem_rota === 1 && lista.find((l) => l.pedido_id === A.p)?.ordem_rota === 2, lista);
-    const codB = (await q1(`select codigo_entrega c from pedidos where id=$1`, [B.p])).c;
-    await um(su, entreg1, `select confirmar_entrega($1,$2)`, [B.p, codB]);
-    esperar('entregue a da frente, o próximo é avisado de que ele está indo', (await avisos(A, 'fila')) === 2 && (await doCliente(A)).entregas_antes === 0);
+    esperar('as entregas dele vêm com a ordem da fila', lista.find((l) => l.pedido_id === A.p)?.ordem_rota === 1 && lista.find((l) => l.pedido_id === B.p)?.ordem_rota === 2, lista);
+    const codB0 = (await q1(`select codigo_entrega c from pedidos where id=$1`, [A.p])).c;
+    await um(su, entreg1, `select confirmar_entrega($1,$2)`, [A.p, codB0]);
+    esperar('entregue a da frente, o próximo é avisado de que ele está indo', (await avisos(B, 'fila')) === 2 && (await doCliente(B)).entregas_antes === 0);
+    // Daqui em diante, o imprevisto acontece na entrega que sobrou (B)
+    [A.c, A.p, B.c, B.p] = [B.c, B.p, A.c, A.p];
 
     // Imprevisto com transferência para o colega com vaga
     const colegas = (await um(su, entreg1, `select colegas_para_entrega($1) as r`, [A.p])).r;
@@ -2286,6 +2288,60 @@ async function main() {
 
     await limparPendentes();
     await su.query(`update revenda_membros set ativo = false where id = $1`, [e2.id]);
+    await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
+  }
+
+  {
+    console.log('\n18w. Forma de pagamento, contato sem código e aceite em 2 minutos');
+    await su.query(`update config set valor = '10000' where chave = 'max_pedidos_minuto'`);
+    await limparPendentes();
+    await precos(R1, 115);
+    esperar('o depósito tem 2 minutos para aceitar', (await q1(`select valor from config where chave='prazo_aceite_seg'`)).valor === '120');
+    // Contato sem código
+    await su.query(`update config set valor = 'contato' where chave = 'verificar_celular_cliente'`);
+    const cn = { uid: await uidTel('5531955550001'), codigo: 'PAG00001' };
+    await su.query(`delete from celulares_cliente where user_id = $1`, [cn.uid]);
+    await su.query(`insert into tags (codigo, status, user_id, endereco_completo, bairro, municipio, lat, lng, ativada_em)
+                    values ($1,'ativa',$2,'Rua P, 1','Savassi','Belo Horizonte',-19.935,-43.933,now())`, [cn.codigo, cn.uid]);
+    const mc = (await um(su, cn.uid, 'select meu_celular() as r')).r;
+    esperar('sem celular, o cliente precisa informar, sem código', mc.precisa === true && mc.codigo === false, mc);
+    await esperarErro('sem o celular, o pedido não sai', () => criarPedido(cn), 'celular_nao_verificado');
+    await esperarErro('número fixo não serve', () => um(su, cn.uid, `select informar_celular_cliente('3133334444')`), 'celular_invalido');
+    esperar('o cliente informa o celular, sem código', (await um(su, cn.uid, `select informar_celular_cliente('(31) 95555-0001') as r`)).r.ok);
+    esperar('o número fica no endereço para o depósito', (await q1(`select telefone_cliente t from tags where codigo=$1`, [cn.codigo])).t === '5531955550001');
+    esperar('informado, não pede de novo', (await um(su, cn.uid, 'select meu_celular() as r')).r.precisa === false);
+    await su.query(`update config set valor = 'sim' where chave = 'verificar_celular_cliente'`);
+    await esperarErro('com o código por SMS ligado, informar sem código não vale', () => um(su, cn.uid, `select informar_celular_cliente('31955550001')`), 'celular_nao_verificado');
+    await su.query(`update config set valor = 'nao' where chave = 'verificar_celular_cliente'`);
+
+    // Forma de pagamento
+    await esperarErro('forma desconhecida é recusada', () => um(su, cn.uid, `select definir_pagamento($1,'cheque')`, [cn.codigo]), 'pagamento_invalido');
+    await esperarErro('troco só no dinheiro', () => um(su, cn.uid, `select definir_pagamento($1,'pix',50)`, [cn.codigo]), 'troco_invalido');
+    const outro = await clienteComTag();
+    await esperarErro('outro cliente não muda o pagamento', () => um(su, outro.uid, `select definir_pagamento($1,'pix')`, [cn.codigo]), 'tag_inexistente');
+    esperar('o cliente escolhe dinheiro com troco para 200', (await um(su, cn.uid, `select definir_pagamento($1,'dinheiro',200) as r`, [cn.codigo])).r.ok);
+    const p1 = await criarPedido(cn);
+    const pp = await q1(`select pagamento, troco_para::float t from pedidos where id=$1`, [p1]);
+    esperar('o pedido leva a forma de pagamento', pp.pagamento === 'dinheiro' && pp.t === 200, pp);
+    await ofertar(dono1, p1);
+    await escolher(cn, await ofertaDe(p1, R1));
+    const la = (await como(su, dono1, `select * from pedidos_para_aceitar()`)).find((l) => l.pedido_id === p1);
+    esperar('o depósito vê a forma de pagamento antes de aceitar', la?.pagamento === 'dinheiro' && Number(la.troco_para) === 200, la);
+    await aceitarPedido(dono1, p1);
+    const me = (await como(su, dono1, `select pedido_id, pagamento, troco_para from minhas_entregas()`)).find((l) => l.pedido_id === p1);
+    esperar('e nas entregas', me?.pagamento === 'dinheiro' && Number(me.troco_para) === 200, me);
+    const tk = (await q1(`select token_entregador t from pedidos where id=$1`, [p1])).t;
+    esperar('e no link do entregador', (await q1(`select entrega_por_link($1) r`, [tk])).r.pagamento === 'dinheiro');
+    esperar('e na tela do cliente', (await um(su, cn.uid, `select pedido_do_cliente($1) as r`, [p1])).r.pagamento === 'dinheiro');
+    await um(su, cn.uid, 'select cancelar_pedido($1)', [p1]);
+    esperar('trocar para Pix tira o troco', (await um(su, cn.uid, `select definir_pagamento($1,'pix') as r`, [cn.codigo])).r.ok);
+    const p2 = await criarPedido(cn);
+    const pp2 = await q1(`select pagamento, troco_para from pedidos where id=$1`, [p2]);
+    esperar('o próximo pedido vem com Pix, sem troco', pp2.pagamento === 'pix' && pp2.troco_para === null, pp2);
+    esperar('a última escolha volta marcada no próximo pedido', (await um(su, cn.uid, 'select meu_pagamento() as r')).r.pagamento === 'pix');
+    await um(su, cn.uid, `select definir_pagamento($1,'credito')`, [cn.codigo]);
+    esperar('mudar logo depois de enviar vale para o pedido que acabou de sair', (await q1(`select pagamento from pedidos where id=$1`, [p2])).pagamento === 'credito');
+    await limparPendentes();
     await su.query(`update config set valor = '120' where chave = 'max_pedidos_minuto'`);
   }
 

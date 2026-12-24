@@ -108,7 +108,7 @@ const PASSOS = [
   { Icone: Flame, titulo: 'Escolha o gás ou a água', texto: 'Diga o tipo, a quantidade e onde entregar. Nome e endereço bastam.' },
   { Icone: MapPin, titulo: 'O app busca perto de você', texto: 'Só entram os depósitos abertos que atendem o seu endereço e têm tudo o que você pediu.' },
   { Icone: Tags, titulo: 'Veja 3 opções', texto: 'O mais barato, o mais perto e o mais rápido, com o preço, a distância e o tempo de entrega de cada um.' },
-  { Icone: Clock, titulo: 'Escolha e pronto', texto: 'O depósito tem 1 minuto para aceitar. Se não puder, você recebe novas opções na hora.' },
+  { Icone: Clock, titulo: 'Escolha e pronto', texto: 'O depósito tem 2 minutos para aceitar. Se não puder, você recebe novas opções na hora.' },
   { Icone: KeyRound, titulo: 'Confirme com o código', texto: 'O entregador só conclui a entrega com os 4 números que aparecem para você.' },
 ];
 

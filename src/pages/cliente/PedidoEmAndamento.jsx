@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BadgeDollarSign, Sparkles, Flame, Hourglass, MessageCircle, Store, MapPin, CircleCheck, CircleX, Zap, History, HeartHandshake, TriangleAlert, Clock, RotateCcw } from 'lucide-react';
 import '../../components/imprevisto.css';
+import { textoPagamento } from '../../lib/pagamento.js';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
 import { Confirmacao } from '../../components/Modal.jsx';
 import LinhaTempo from '../../components/LinhaTempo.jsx';
@@ -73,7 +74,7 @@ const SELOS = {
 };
 const faixa = (de, ate) => (de && de < ate ? `${de} a ${ate} min` : `até ${ate} min`);
 
-// Espera o depósito escolhido aceitar (1 minuto); se não aceitar, o app traz novas opções
+// Espera o depósito escolhido aceitar (2 minutos); se não aceitar, o app traz novas opções
 function AguardandoAceite({ pedido, agora, onCancelar }) {
   const a = pedido.aguardando_aceite;
   const falta = Math.max(0, (new Date(a.aceite_ate).getTime() - agora) / 1000);
@@ -82,9 +83,9 @@ function AguardandoAceite({ pedido, agora, onCancelar }) {
       <span className="chama-anim" aria-hidden="true"><Hourglass size={40} strokeWidth={1.75} /></span>
       <h2>Aguardando {a.revenda_nome} aceitar</h2>
       <div className="contagem">{mmss(falta)}</div>
-      <div className="aceite-barra" aria-hidden="true"><span style={{ width: `${Math.min(1, falta / 60) * 100}%` }} /></div>
+      <div className="aceite-barra" aria-hidden="true"><span style={{ width: `${Math.min(1, falta / 120) * 100}%` }} /></div>
       <p className="suave">{moeda(a.valor)} · Pedido de {botijoes(pedido)}</p>
-      <p className="suave">O depósito tem 1 minuto para aceitar. Se não aceitar, mostramos novas opções para você escolher.</p>
+      <p className="suave">O depósito tem 2 minutos para aceitar. Se não aceitar, mostramos novas opções para você escolher.</p>
       <button type="button" className="btn btn-texto" onClick={onCancelar}>Cancelar pedido</button>
     </div>
   );
@@ -193,7 +194,7 @@ function Ofertas({ sb, pedido, ofertas, agora, onAtualizar }) {
       <Confirmacao aberto={Boolean(escolhida)} titulo="Escolher este depósito?" textoSim="Escolher" ocupado={ocupado}
         onSim={escolher} onNao={() => setEscolhida(null)}>
         {escolhida && <p><strong>{escolhida.revenda_nome}</strong><br />{moeda(escolhida.valor)}{escolhida.desconto_volta > 0 && <> (com {moeda(escolhida.desconto_volta)} de desconto fidelidade)</>} · entrega em {faixa(escolhida.tempo_de_min, escolhida.tempo_estimado_min)}</p>}
-        <p className="suave">O depósito tem 1 minuto para aceitar. Pague na entrega, direto ao entregador.</p>
+        <p className="suave">O depósito tem 2 minutos para aceitar. Pague na entrega, direto ao entregador.</p>
       </Confirmacao>
       {confirmarCancelar}
     </div>
@@ -281,11 +282,12 @@ function PedidoAtivo({ sb, pedido, agora, codigo, onNovoPedido, onAtualizar }) {
           <p className="bordao">Ó o gás!</p>
           <h2>{pedido.chegou_em ? 'O entregador chegou!' : pedido.status === 'em_rota' ? 'Seu pedido saiu para entrega' : 'Pedido aceito'}</h2>
           <p><strong>{pedido.revenda_nome}</strong> · {moeda(pedido.valor)} · {botijoes(pedido)}</p>
+          {textoPagamento(pedido) && <p className="suave" style={{ marginTop: '-0.4rem' }}>Pagamento na entrega: <strong>{textoPagamento(pedido)}</strong></p>}
           {faltam > 0
             ? <p>Chega em até <span className="contagem">{mmss(faltam)}</span><br /><small className="suave">prazo estimado: {hora(pedido.prazo_em)}</small></p>
             : <Aviso tipo="alerta">Passou do prazo estimado ({hora(pedido.prazo_em)}).</Aviso>}
           {pedido.entregas_antes > 0 && !pedido.chegou_em && (
-            <Aviso>O entregador está finalizando {pedido.entregas_antes === 1 ? 'outra entrega' : `${pedido.entregas_antes} entregas`} antes da sua. A rota segue o caminho, e em seguida ele vai até você.</Aviso>
+            <Aviso>O entregador está finalizando {pedido.entregas_antes === 1 ? 'outra entrega' : `${pedido.entregas_antes} entregas`} antes da sua. Em seguida ele vai até você.</Aviso>
           )}
           {pedido.imprevisto?.resposta === 'aguardar' && <p className="suave"><small>Você escolheu aguardar depois do imprevisto do entregador (+{pedido.imprevisto.min} min).</small></p>}
         </div>

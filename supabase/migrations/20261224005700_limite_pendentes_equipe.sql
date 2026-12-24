@@ -174,7 +174,7 @@ begin
   v_ate := now() + make_interval(secs => greatest(cfg_num('prazo_aceite_seg', 60)::int, 15));
   update ofertas set status = 'aguardando_aceite', escolhida_em = now(), aceite_ate = v_ate where id = o.id;
 
-  perform public._avisar_escolha(r.id, 'Novo pedido para você! Aceite em até 1 min',
+  perform public._avisar_escolha(r.id, 'Novo pedido para você! Aceite em até ' || greatest(round(cfg_num('prazo_aceite_seg', 60) / 60.0), 1)::int || ' min',
     public._botijoes(p.itens, p.quantidade) || ' em ' || coalesce(p.bairro, 'bairro não informado') || ' · '
       || replace(coalesce(o.km, 0)::text, '.', ',') || ' km · ' || public._moeda(o.valor) || '.');
 

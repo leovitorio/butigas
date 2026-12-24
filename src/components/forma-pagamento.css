@@ -1,0 +1,20 @@
+/* Forma de pagamento no resumo do pedido */
+.forma-pagamento { border: 0; padding: 0; margin: 1rem 0 0; min-width: 0; }
+.forma-pagamento legend { font-weight: 800; font-size: 1rem; margin-bottom: 0.5rem; padding: 0; }
+.pagamento-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+@media (min-width: 760px) { .pagamento-opcoes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.pagamento-opcoes button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem;
+  min-height: 78px; padding: 0.6rem 0.4rem; box-sizing: border-box; border-radius: var(--raio-p);
+  border: 1.5px solid var(--borda); background: #fff; color: var(--texto); font: inherit; font-weight: 700;
+  font-size: 0.92rem; text-align: center; cursor: pointer; transition: all var(--transicao);
+}
+.pagamento-opcoes button svg { color: var(--chama); }
+.pagamento-opcoes button:hover { border-color: #bcc5d3; }
+.pagamento-opcoes button.ativo { border-color: var(--chama); background: var(--chama-clara); color: var(--chama-escura); box-shadow: 0 0 0 4px var(--chama-anel); }
+.pagamento-troco { margin-top: 0.75rem; }
+.pagamento-moeda { display: flex; align-items: center; gap: 0.4rem; }
+.pagamento-moeda i { font-style: normal; font-weight: 800; color: var(--texto-suave); }
+.pagamento-moeda input { flex: 1; min-width: 0; }
+.pagamento-linha { display: inline-flex; align-items: center; gap: 0.35rem; }
+.pagamento-linha svg { color: var(--chama); flex-shrink: 0; }

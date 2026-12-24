@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom';
 import Marca from '../components/Marca.jsx';
 import FormCodigoEntrega from '../components/FormCodigoEntrega.jsx';
 import Imprevisto, { textoMotivo } from '../components/Imprevisto.jsx';
+import { iconePagamento, textoPagamento } from '../lib/pagamento.js';
+import '../components/forma-pagamento.css';
 import { Aviso, Carregando, Erro, Vazio } from '../components/Estados.jsx';
 import { supabase, rpc } from '../lib/supabase.js';
 import { minhaLocalizacao } from '../lib/geo.js';
@@ -69,10 +71,10 @@ export default function Entrega() {
       <div className="colunas">
         <div className="cartao">
           <div className="linha-entre mb">
-            <div><small className="suave">Entrega · {d.revenda_nome}</small><h1 style={{ margin: 0 }}>{botijoes(d)} · {moeda(d.valor)}</h1>{d.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />Desconto fidelidade: cobre {moeda(d.valor)} (desconto de {moeda(d.desconto_volta)} já aplicado)</small>}</div>
+            <div><small className="suave">Entrega · {d.revenda_nome}</small><h1 style={{ margin: 0 }}>{botijoes(d)} · {moeda(d.valor)}</h1>{d.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />Desconto fidelidade: cobre {moeda(d.valor)} (desconto de {moeda(d.desconto_volta)} já aplicado)</small>}{textoPagamento(d) && (() => { const Ic = iconePagamento(d.pagamento); return <div><small className="pagamento-linha"><Ic size={14} />Cliente paga com <strong>{textoPagamento(d)}</strong></small></div>; })()}</div>
             <span className={`selo ${faltam > 0 ? 'selo-info' : 'selo-erro'}`}>{faltam > 0 ? `Faltam ${mmss(faltam)}` : `Atrasado · prazo ${hora(d.prazo_em)}`}</span>
           </div>
-          {d.total_rota > 1 && d.ordem_rota && <p className="selo selo-info selo-rota mb"><Route size={14} />{d.ordem_rota}ª entrega da sua rota, de {d.total_rota}</p>}
+          {d.total_rota > 1 && d.ordem_rota && <p className="selo selo-info selo-rota mb"><Route size={14} />{d.ordem_rota}ª entrega da sua fila, de {d.total_rota}</p>}
           <div className="endereco-caixa mb">{d.nome_cliente && <><strong>{d.nome_cliente}</strong><br /></>}{d.endereco}</div>
           <a className="btn btn-sec btn-bloco" href={`https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}`} target="_blank" rel="noreferrer"><Map />Abrir rota no mapa</a>
           {d.telefone_cliente && <a className="btn btn-sec btn-bloco mt" href={`tel:+${d.telefone_cliente}`}><Phone />{telefoneBonito(d.telefone_cliente)}</a>}

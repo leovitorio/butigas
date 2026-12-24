@@ -24,14 +24,14 @@ function Metrica({ rotulo, atual, anterior, sufixo = '', menorMelhor = false }) 
 
 const segundos = (s) => (s == null ? '—' : s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
 
-// Aceite em 1 minuto e o tempo de entrega que o app calcula para as opções dos clientes
+// Aceite em 2 minutos e o tempo de entrega que o app calcula para as opções dos clientes
 function Aceite({ ac }) {
   if (!ac) return null;
   const fator = Number(ac.fator);
   return (
     <div className="cartao">
       <h2>Aceite e tempo estimado</h2>
-      <p className="suave">Quando o cliente escolhe o seu depósito, a equipe tem 1 minuto para aceitar. Aceitar rápido e entregar no prazo deixam o seu depósito mais bem colocado nas opções.</p>
+      <p className="suave">Quando o cliente escolhe o seu depósito, a equipe tem 2 minutos para aceitar. Aceitar rápido e entregar no prazo deixam o seu depósito mais bem colocado nas opções.</p>
       <div className="comparacao">
         <div className="metrica"><div className="n">{ac.taxa_aceite_pct}%</div><div className="r">Pedidos aceitos quando escolhido</div></div>
         <div className="metrica"><div className="n">{segundos(ac.aceite_medio_seg)}</div><div className="r">Tempo médio para aceitar (30 dias)</div></div>

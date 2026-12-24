@@ -1,12 +1,12 @@
 -- =====================================================================
--- Imprevisto na entrega e rota do entregador
+-- Imprevisto na entrega e fila do entregador
 -- 1) "Tive um imprevisto": o entregador (ou o depósito) informa o motivo e quanto
 --    tempo a mais vai levar; pode passar a entrega para um colega com vaga.
 --    Vale uma vez por pedido. O prazo do cliente cresce esse tempo.
 -- 2) O cliente é avisado e escolhe: aguardar, cancelar ou fazer um novo pedido.
--- 3) Rota: as entregas de cada entregador seguem a ordem do caminho (a mais perta
---    primeiro, a partir do depósito). Quem fica atrás na fila é avisado de que o
---    entregador está terminando outra entrega antes, e de novo quando chegar a vez.
+-- 3) Fila: as entregas de cada entregador seguem a ordem em que ele as pegou.
+--    Quem fica atrás é avisado de que o entregador está terminando outra entrega
+--    antes, e de novo quando chegar a vez.
 -- =====================================================================
 
 alter table public.pedidos add column if not exists imprevisto_em timestamptz;
@@ -35,47 +35,17 @@ returns timestamptz language sql immutable as $$
 $$;
 
 -- ---------------------------------------------------------------------
--- Rota do entregador: primeiro a que ele já chegou; depois, a partir do
--- depósito, sempre a entrega mais perto de onde ele estará.
+-- Fila do entregador: primeiro a que ele já chegou; depois, na ordem em que pegou
 -- ---------------------------------------------------------------------
 create or replace function public._rota_entregador(p_membro_id uuid)
 returns table (pedido_id uuid, ordem int)
-language plpgsql stable security definer set search_path = public as $$
-declare
-  v_lat double precision; v_lng double precision;
-  v_feitos uuid[] := '{}';
-  v_n int := 0;
-  r record;
-begin
-  if p_membro_id is null then return; end if;
-  select rv.lat, rv.lng into v_lat, v_lng
-    from revenda_membros m join revendas rv on rv.id = m.revenda_id where m.id = p_membro_id;
-
-  for r in select p.id, coalesce(p.lat, t.lat) as lat, coalesce(p.lng, t.lng) as lng
-             from pedidos p join tags t on t.id = p.tag_id
-            where p.entregador_membro_id = p_membro_id and p.status in ('oferta_escolhida','em_rota')
-              and p.chegou_em is not null
-            order by p.chegou_em loop
-    v_n := v_n + 1; v_feitos := v_feitos || r.id;
-    pedido_id := r.id; ordem := v_n; return next;
-    v_lat := coalesce(r.lat, v_lat); v_lng := coalesce(r.lng, v_lng);
-  end loop;
-
-  loop
-    select p.id, coalesce(p.lat, t.lat) as lat, coalesce(p.lng, t.lng) as lng into r
-      from pedidos p join tags t on t.id = p.tag_id
-     where p.entregador_membro_id = p_membro_id and p.status in ('oferta_escolhida','em_rota')
-       and p.id <> all (v_feitos)
-     order by case when v_lat is null or coalesce(p.lat, t.lat) is null then null
-                   else public.distancia_km(v_lat, v_lng, coalesce(p.lat, t.lat), coalesce(p.lng, t.lng)) end nulls last,
-              p.aceito_em, p.id
-     limit 1;
-    exit when not found;
-    v_n := v_n + 1; v_feitos := v_feitos || r.id;
-    pedido_id := r.id; ordem := v_n; return next;
-    v_lat := coalesce(r.lat, v_lat); v_lng := coalesce(r.lng, v_lng);
-  end loop;
-end $$;
+language sql stable security definer set search_path = public as $$
+  select p.id, (row_number() over (order by p.chegou_em nulls last,
+                                   coalesce(p.entregador_aceitou_em, p.aceito_em), p.aceito_em, p.id))::int
+    from pedidos p
+   where p_membro_id is not null and p.entregador_membro_id = p_membro_id
+     and p.status in ('oferta_escolhida','em_rota')
+$$;
 
 -- Quantas entregas o entregador faz antes desta (0 = é a vez dela)
 create or replace function public._entregas_antes(p_pedido_id uuid)
@@ -96,7 +66,7 @@ begin
              join tags t on t.id = p.tag_id loop
     v_antes := case when r.chegou_em is not null then 0 else r.ordem - 1 end;
     if v_antes > coalesce(r.fila_avisada, 0) then
-      perform public._notificar(r.user_id, 'fila', 'Seu pedido está na rota do entregador',
+      perform public._notificar(r.user_id, 'fila', 'Seu pedido está na fila do entregador',
         'O entregador está finalizando ' || case when v_antes = 1 then 'outra entrega' else v_antes || ' entregas' end
           || ' antes da sua. Em seguida ele vai até você.', '/t/' || r.codigo);
     elsif v_antes = 0 and coalesce(r.fila_avisada, 0) > 0 and r.chegou_em is null then
@@ -116,7 +86,7 @@ begin
   if old.entregador_membro_id is not null and old.entregador_membro_id is distinct from new.entregador_membro_id then
     perform public._avisar_fila(old.entregador_membro_id);
   end if;
-  -- Saiu da rota (sem entregador ou encerrado): a próxima rota começa a contar do zero
+  -- Saiu da fila (sem entregador ou encerrado): a próxima fila começa a contar do zero
   if (new.entregador_membro_id is null or new.status not in ('oferta_escolhida','em_rota')) and new.fila_avisada is not null then
     update pedidos set fila_avisada = null where id = new.id;
   end if;
@@ -373,7 +343,7 @@ begin
     'token_acompanhamento', p.token_acompanhamento,
     'pode_cancelar', v_pode_cancelar,
     'motivo_cancelamento', p.motivo_cancelamento,
-    -- Rota do entregador: quantas entregas ele faz antes desta
+    -- Fila do entregador: quantas entregas ele faz antes desta
     'entregas_antes', case when v_aberto and p.entregador_membro_id is not null and p.chegou_em is null
                            then public._entregas_antes(p.id) else 0 end,
     'imprevisto', case when p.imprevisto_em is not null then json_build_object(

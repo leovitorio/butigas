@@ -116,7 +116,7 @@ const TERMOS = [
       <li>Você escolhe os itens (gás, água ou os dois), a quantidade e o endereço e confirma o pedido.</li>
       <li>A plataforma mostra até 3 opções de revendas abertas que atendem o seu endereço, com o preço cadastrado pela revenda, a distância e o prazo estimado, calculado a partir das entregas já feitas.</li>
       <li>Se você já recebeu um pedido de uma revenda, ela pode mostrar a opção dela com um desconto fidelidade. O desconto é dado e definido pela própria revenda, e o valor mostrado na opção já vem com ele.</li>
-      <li>Você escolhe uma opção dentro do tempo indicado na tela. A revenda escolhida tem 1 minuto para aceitar; se não aceitar, você recebe novas opções. Sem escolha a tempo, o pedido se encerra sem custo.</li>
+      <li>Você escolhe uma opção dentro do tempo indicado na tela. A revenda escolhida tem 2 minutos para aceitar; se não aceitar, você recebe novas opções. Sem escolha a tempo, o pedido se encerra sem custo.</li>
       <li>A revenda leva o gás. <strong>O pagamento é feito diretamente à revenda, na entrega</strong>, pelas formas que ela aceitar. O {EMPRESA.marca} não cobra nada de quem pede.</li>
       <li>O prazo mostrado é uma estimativa, contada do aceite da revenda até a entrega, e pode variar por trânsito, clima ou outros imprevistos.</li>
     </ol>
@@ -177,7 +177,7 @@ const TERMOS_REVENDA = [
     <ul>
       <li>A revenda aparece nas opções dos clientes com os valores que cadastrou. Ao aceitar um pedido, ela se compromete com esse preço e com o prazo estimado mostrado ao cliente.</li>
       <li>A revenda pode cadastrar, em cada produto, um desconto fidelidade para quem já recebeu um pedido dela. O desconto é da revenda, aparece já aplicado na opção do cliente e precisa ser respeitado na cobrança.</li>
-      <li>O pedido escolhido pelo cliente deve ser aceito em até 1 minuto. Sem aceite, o pedido passa para outra revenda.</li>
+      <li>O pedido escolhido pelo cliente deve ser aceito em até 2 minutos. Sem aceite, o pedido passa para outra revenda.</li>
       <li>Cada entregador leva até 3 entregas ao mesmo tempo; para pegar outra, precisa finalizar uma delas.</li>
       <li>Mantenha atualizados o endereço, o raio de entrega, os horários de atendimento e os itens vendidos (gás e água).</li>
       <li>A entrega só se conclui com o código de 4 números informado pelo cliente. Nunca peça o código antes de entregar o botijão.</li>

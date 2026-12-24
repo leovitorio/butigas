@@ -13,6 +13,7 @@ import { mascaraCep, soDigitos, telefoneBonito, telefoneE164 } from '../../lib/f
 import { acharNoMapa, buscarCep, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, faltaNumero, ruaENumero, simples } from '../../lib/endereco.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
+import FormaPagamento from '../../components/FormaPagamento.jsx';
 
 const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
 // A quantidade fica dentro do cartão de cada produto: itens, nome, endereço e resumo
@@ -49,14 +50,23 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [ocupado, setOcupado] = useState(false);
   const [localizando, setLocalizando] = useState(false); // false | 'local' (achando o CEP) | 'cep' (achando o endereço pelo CEP)
   const [avisoLocal, setAvisoLocal] = useState(null);
-  // Primeiro pedido do aparelho: celular confirmado por SMS (código de 4 números)
+  // Primeiro pedido do aparelho: o celular para contato (com código por SMS só se essa trava estiver ligada)
   const [precisaCelular, setPrecisaCelular] = useState(false);
+  const [comCodigo, setComCodigo] = useState(false);
+  // Como vai pagar na entrega (a última escolha já vem marcada)
+  const [pagamento, setPagamento] = useState(null);
+  const [troco, setTroco] = useState('');
   const [celular, setCelular] = useState('');
   const [enviadoPara, setEnviadoPara] = useState(null);
   const [codigoSms, setCodigoSms] = useState('');
   const [espera, setEspera] = useState(0);
   useEffect(() => {
-    rpc(sb, 'meu_celular').then((r) => setPrecisaCelular(Boolean(r?.precisa))).catch(() => {});
+    rpc(sb, 'meu_celular').then((r) => { setPrecisaCelular(Boolean(r?.precisa)); setComCodigo(r?.codigo !== false); }).catch(() => {});
+    rpc(sb, 'meu_pagamento').then((r) => {
+      if (!r?.pagamento) return;
+      setPagamento((x) => x || r.pagamento);
+      if (r.troco_para) setTroco((x) => x || String(r.troco_para).replace('.', ','));
+    }).catch(() => {});
   }, [sb]);
   useEffect(() => {
     if (espera <= 0) return undefined;
@@ -164,11 +174,27 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
         p_logradouro: end.logradouro, p_numero: end.numero, p_complemento: end.complemento,
         p_bairro: end.bairro, p_municipio: end.municipio, p_lat: posicao.current.lat, p_lng: posicao.current.lng,
       });
+      // A forma de pagamento vai para o pedido que acabou de sair e fica para os próximos
+      await rpc(sb, 'definir_pagamento', { p_codigo: codigo, p_pagamento: pagamento, p_troco: valorTroco() }).catch(() => {});
       await onCriado(r.pedido_id);
     } catch (e) {
       if (e.message === 'celular_nao_verificado') setPrecisaCelular(true);
       setErro(e);
     } finally { setOcupado(false); }
+  }
+
+  const valorTroco = () => (pagamento === 'dinheiro' && troco.trim() ? Number(troco.replace(/\./g, '').replace(',', '.')) : null);
+
+  // Só o contato, sem código: guarda o celular e já envia o pedido
+  async function informarCelularEPedir() {
+    const e164 = telefoneE164(celular);
+    if (!e164 || soDigitos(celular).length !== 11) { setErro({ codigo: 'celular_invalido' }); return; }
+    setOcupado(true);
+    try {
+      await rpc(sb, 'informar_celular_cliente', { p_telefone: e164 });
+      setPrecisaCelular(false);
+    } catch (e) { setErro(e); return; } finally { setOcupado(false); }
+    await confirmar();
   }
 
   async function pedirCodigoSms() {
@@ -207,6 +233,10 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       if (total > MAX_BOTIJOES) { ir(0); return; }
       if (nome.trim().length < 2) { ir(1); return; }
       if (posicao.current?.lugar !== lugar(end) || erroDoEndereco()) { ir(2); return; }
+      if (!pagamento) { setErro('Escolha como vai pagar na entrega.'); return; }
+      const t = valorTroco();
+      if (t !== null && !(t > 0 && t <= 10000)) { setErro('Confira o valor do troco.'); return; }
+      if (precisaCelular && !comCodigo) { await informarCelularEPedir(); return; }
       if (precisaCelular) { await (enviadoPara ? confirmarCelularEPedir() : pedirCodigoSms()); return; }
       await confirmar();
       return;
@@ -268,7 +298,16 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       </Linha>
     </dl>
   );
-  const blocoCelular = etapa === RESUMO && precisaCelular && (
+  const blocoPagamento = etapa === RESUMO && (
+    <FormaPagamento valor={pagamento} troco={troco} onMudar={(v) => { setErro(null); setPagamento(v); }} onTroco={(v) => { setErro(null); setTroco(v); }} />
+  );
+  const blocoCelular = etapa === RESUMO && precisaCelular && !comCodigo ? (
+    <div className="confirmar-celular">
+      <h2><Smartphone size={20} />Seu celular</h2>
+      <p className="suave">Só no primeiro pedido. O depósito que você escolher usa este número se precisar falar com você na entrega.</p>
+      <CampoTelefone valor={celular} onMudar={(v) => { setErro(null); setCelular(v); }} rotulo="Seu celular" />
+    </div>
+  ) : etapa === RESUMO && precisaCelular && (
     <div className="confirmar-celular">
       <h2><Smartphone size={20} />Confirme seu celular</h2>
       <p className="suave">Só no primeiro pedido. O depósito que você escolher usa este número se precisar falar com você na entrega.</p>
@@ -289,8 +328,8 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   );
 
   const TITULOS = [revisando ? 'Mudar itens' : 'O que você precisa?', 'Quem recebe?', 'Onde entregar?', 'Confira seu pedido'];
-  const rotuloAvancar = etapa === RESUMO && precisaCelular && !enviadoPara ? (ocupado ? 'Enviando código…' : <><MessageSquare />Receber código por SMS</>)
-    : etapa === RESUMO && precisaCelular ? (ocupado ? 'Confirmando…' : <><Flame />Confirmar e enviar pedido</>)
+  const rotuloAvancar = etapa === RESUMO && precisaCelular && comCodigo && !enviadoPara ? (ocupado ? 'Enviando código…' : <><MessageSquare />Receber código por SMS</>)
+    : etapa === RESUMO && precisaCelular && comCodigo ? (ocupado ? 'Confirmando…' : <><Flame />Confirmar e enviar pedido</>)
     : etapa === RESUMO ? (ocupado ? 'Enviando pedido…' : <><Flame />Confirmar pedido</>)
     : ocupado ? 'Conferindo endereço…' : revisando ? <><Check />Voltar ao resumo</> : <>Continuar<ArrowRight /></>;
 
@@ -308,8 +347,9 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
       <div className="cartao">
         <h1 ref={titulo} tabIndex={-1} className="etapa-titulo">{TITULOS[etapa]}</h1>
         {conteudo}
+        {blocoPagamento}
         {blocoCelular}
-        {etapa === RESUMO && <p className="suave">Os depósitos abertos perto de você enviam o preço e o prazo, e você escolhe. O pagamento é na entrega.</p>}
+        {etapa === RESUMO && <p className="suave">Os depósitos abertos perto de você enviam o preço e o prazo, e você escolhe. O pagamento é na entrega, direto ao entregador.</p>}
         {etapa === RESUMO && <Concordancia acao="confirmar o pedido" />}
         {erro && <div className="mt"><Erro erro={erro} /></div>}
         <div className="etapa-acoes">

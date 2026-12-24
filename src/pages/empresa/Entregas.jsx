@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Selecao from '../../components/Selecao.jsx';
 import { Truck, Map, MapPinCheck, MessageCircle, Phone, CircleCheck, Hand, HeartHandshake, ThumbsUp, Route, TriangleAlert } from 'lucide-react';
 import Imprevisto, { textoMotivo } from '../../components/Imprevisto.jsx';
+import { iconePagamento, textoPagamento } from '../../lib/pagamento.js';
+import '../../components/forma-pagamento.css';
 import AvisoNotificacoes from './AvisoNotificacoes.jsx';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Carregando, Erro, Vazio, Aviso } from '../../components/Estados.jsx';
@@ -70,7 +72,7 @@ export default function Entregas() {
 
   if (erro && !lista) return <Erro erro={erro} onTentar={carregar} />;
   if (!lista) return <Carregando />;
-  // Na ordem da rota de cada entregador (a mais perto primeiro)
+  // Na ordem da fila de cada entregador (a ordem em que pegou)
   const abertas = lista.filter((p) => ['oferta_escolhida', 'em_rota'].includes(p.status))
     .sort((a, b) => String(a.entregador_membro_id || '').localeCompare(String(b.entregador_membro_id || ''))
       || (a.ordem_rota ?? 99) - (b.ordem_rota ?? 99) || new Date(a.aceito_em) - new Date(b.aceito_em));
@@ -102,11 +104,11 @@ export default function Entregas() {
                 <div className="pedido-cabeca entrega-cabeca">
                   <div>
                     <span className={`selo ${p.chegou_em ? 'selo-ok' : STATUS[p.status][1]}`}>{p.chegou_em ? 'Chegou no local' : STATUS[p.status][0]}</span>
-                    {p.ordem_rota && naRota(p) > 1 && <span className="selo selo-info selo-rota" style={{ marginLeft: '0.3rem' }}><Route size={13} />{p.ordem_rota}ª da rota</span>}
+                    {p.ordem_rota && naRota(p) > 1 && <span className="selo selo-info selo-rota" style={{ marginLeft: '0.3rem' }}><Route size={13} />{p.ordem_rota}ª da fila</span>}
                     <h3 style={{ margin: '0.3rem 0 0' }}>{p.bairro}</h3>
                     <small className="suave">{p.municipio}</small>
                   </div>
-                  <div className="entrega-resumo"><span className="selo selo-chama">{botijoes(p)}</span><strong>{moeda(p.valor)}</strong>{p.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />desconto fidelidade · {moeda(p.desconto_volta)}</small>}</div>
+                  <div className="entrega-resumo"><span className="selo selo-chama">{botijoes(p)}</span><strong>{moeda(p.valor)}</strong>{p.desconto_volta > 0 && <small className="pedido-fiel"><HeartHandshake size={14} />desconto fidelidade · {moeda(p.desconto_volta)}</small>}{textoPagamento(p) && (() => { const Ic = iconePagamento(p.pagamento); return <small className="pagamento-linha"><Ic size={14} />{textoPagamento(p)}</small>; })()}</div>
                 </div>
                 <div className="endereco-caixa" style={{ background: '#fff', border: '1px dashed var(--borda)', borderRadius: 12, padding: '0.6rem' }}>{p.nome_cliente && <><strong>{p.nome_cliente}</strong><br /></>}{p.endereco}</div>
                 <div className={`tempo-restante ${faltam < 300 ? 'acabando' : ''}`}>

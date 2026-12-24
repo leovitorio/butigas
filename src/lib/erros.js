@@ -96,6 +96,8 @@ const MENSAGENS = {
   tempo_invalido: 'Escolha quanto tempo a mais vai levar (de 5 a 60 minutos).',
   imprevisto_respondido: 'Você já respondeu a este imprevisto.',
   resposta_invalida: 'Escolha uma das opções.',
+  pagamento_invalido: 'Escolha como vai pagar na entrega.',
+  troco_invalido: 'Confira o valor do troco: ele só vale para pagamento em dinheiro.',
   minimo_maior_que_valor: 'O mínimo não pode ser maior que o valor.',
   entrega_de_outro: 'Outro entregador já pegou esta entrega.',
   membro_ativo: 'Desative o membro antes de excluir.',

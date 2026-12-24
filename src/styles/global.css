@@ -513,7 +513,7 @@ label.linha:has(> input[type='checkbox']) { flex-wrap: nowrap; gap: 0.55rem; fon
 .aneis-lista li.feito { background: var(--chama-clara); color: var(--chama); }
 .aneis-lista li.atual { background: var(--chama); color: #fff; box-shadow: 0 0 0 4px var(--chama-anel); animation: anelPulsa 1.6s ease-in-out infinite; }
 @keyframes anelPulsa { 50% { box-shadow: 0 0 0 8px rgba(16, 79, 162, 0.08); } }
-/* Opções montadas pelo app e espera do aceite (1 minuto) */
+/* Opções montadas pelo app e espera do aceite (2 minutos) */
 .oferta-selos { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .selo-opcao { background: var(--azul-claro); color: var(--chama-escura); }
 .selo-mais_barato { background: var(--verde-claro); color: #146b3c; }

@@ -11,12 +11,14 @@ import { mensagemErro } from '../../lib/erros.js';
 import { aoMudarInstalacao, ehIphone, instalarApp, jaInstalado, podeInstalar } from '../../lib/instalar.js';
 import { ativarPush, avisarPedidoNovo, pushPermitido, pushSuportado } from '../../lib/push.js';
 import PassosIphone from '../../components/PassosIphone.jsx';
+import { iconePagamento, textoPagamento } from '../../lib/pagamento.js';
+import '../../components/forma-pagamento.css';
 
 const MOTIVO = {
   entrega_em_andamento: 'Você já está com 3 entregas em andamento. Finalize uma para aceitar outra.',
 };
 const ERRO_ACEITE = {
-  prazo_aceite_encerrado: 'O minuto para aceitar acabou e o pedido passou para outro depósito.',
+  prazo_aceite_encerrado: 'O tempo para aceitar acabou e o pedido passou para outro depósito.',
   pedido_indisponivel: 'Este pedido não está mais disponível.',
   ja_aceito: 'Este pedido já foi aceito pelo seu depósito.',
   entrega_em_andamento: 'Você já está com 3 entregas em andamento. Finalize uma para aceitar outra.',
@@ -27,7 +29,7 @@ const km = (n) => `${String(Number(n ?? 0)).replace('.', ',')} km`;
 const temValores = (precos) => Boolean(precos) && Object.values(precos).some((p) => p?.valor != null);
 
 // O app monta as opções do cliente com os valores do depósito; quando o cliente escolhe este depósito,
-// o pedido aparece aqui e alguém da equipe tem 1 minuto para aceitar.
+// o pedido aparece aqui e alguém da equipe tem 2 minutos para aceitar.
 export default function Pedidos() {
   const { sb, perfil, recarregarPerfil } = useOutletContext();
   const navegar = useNavigate();
@@ -76,7 +78,7 @@ export default function Pedidos() {
         <h1 style={{ margin: 0 }}>Pedidos para aceitar</h1>
         <span className="selo selo-chama">{perfil.pendentes}/{perfil.max_pendentes} entregas pendentes</span>
       </div>
-      <p className="suave ic-texto"><Timer size={16} />Quando um cliente escolher o seu depósito, o pedido aparece aqui. A equipe tem 1 minuto para aceitar: quem aceitar primeiro fica com a entrega.</p>
+      <p className="suave ic-texto"><Timer size={16} />Quando um cliente escolher o seu depósito, o pedido aparece aqui. A equipe tem 2 minutos para aceitar: quem aceitar primeiro fica com a entrega.</p>
       <p className="suave ic-texto"><MapPin size={16} />Você aparece nas opções de pedidos até {km(perfil.revenda.raio_km)}.{' '}
         {perfil.papel !== 'entregador' && <Link to="/empresa/solicitacoes">{dono ? 'Mudar o raio' : 'Ver solicitações'}</Link>}</p>
       {perfil.revenda.tipos_botijao && (
@@ -94,7 +96,7 @@ export default function Pedidos() {
       {lotada && <Aviso tipo="alerta">Você tem {perfil.max_pendentes} entregas pendentes. Conclua uma para voltar a receber pedidos.</Aviso>}
       {!pushOk && pushSuportado() && (
         <Aviso tipo="info">
-          Quer ser avisado na hora, mesmo com o app fechado? Você tem só 1 minuto para aceitar.{' '}
+          Quer ser avisado na hora, mesmo com o app fechado? Você tem só 2 minutos para aceitar.{' '}
           <button type="button" className="btn btn-peq" onClick={ligarPush}>Ativar notificações</button>
         </Aviso>
       )}
@@ -126,11 +128,16 @@ export default function Pedidos() {
   );
 }
 
+function Pagamento({ p }) {
+  const Ic = iconePagamento(p.pagamento);
+  return <span className="pagamento-linha"><Ic size={16} />Paga com <strong>{textoPagamento(p)}</strong></span>;
+}
+
 function CartaoPedido({ sb, p, restante, onAceito, onRecusado, onFalhou }) {
   const [ocupado, setOcupado] = useState(null);
   const itens = p.itens || [{ tipo: 'P13', quantidade: p.quantidade }];
   const itensTexto = itens.map((i) => `${i.quantidade} × ${ehAgua(i.tipo) ? 'Água 20 L' : i.tipo}`).join(' + ');
-  const total = 60;
+  const total = 120;
   const fracao = Math.max(0, Math.min(1, restante / total));
 
   async function aceitar() {
@@ -166,6 +173,7 @@ function CartaoPedido({ sb, p, restante, onAceito, onRecusado, onFalhou }) {
         <span>Valor <strong>{moeda(p.valor)}</strong></span>
         {p.desconto_volta > 0 && <span className="pedido-fiel"><HeartHandshake size={16} />Desconto fidelidade de {moeda(p.desconto_volta)} já aplicado</span>}
         <span>Entrega em <strong>{p.tempo_de_min}–{p.tempo_ate_min} min</strong></span>
+        {textoPagamento(p) && <Pagamento p={p} />}
       </div>
       <small className="suave">O valor vem dos seus Produtos e valores; o tempo é a média calculada pelo app a partir das entregas.</small>
       {p.pode_aceitar ? (

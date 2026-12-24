@@ -25,7 +25,7 @@ const SITUACAO = {
 };
 const MOTIVO = { tempo_esgotado: 'O minuto para aceitar acabou', recusou: 'Recusado pela equipe', revenda_lotada: 'Entregas pendentes no limite', revenda_indisponivel: 'Depósito indisponível' };
 const situacao = (...s) => (x) => s.includes(x.situacao);
-// Funil: o app coloca o depósito nas opções → o cliente escolhe → a equipe aceita em 1 minuto → entrega.
+// Funil: o app coloca o depósito nas opções → o cliente escolhe → a equipe aceita em 2 minutos → entrega.
 const FILTROS = [
   ['todas', 'Todas', null],
   ['opcoes', 'Nas opções', situacao('nas_opcoes')],
