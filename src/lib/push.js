@@ -96,6 +96,17 @@ export async function desativarPush(cliente) {
   if (sub) await rpc(cliente, 'remover_push', { p_endpoint: sub.endpoint });
 }
 
+// Pedido já aceito, recusado ou vencido: tira a notificação dele da tela deste aparelho.
+// A que acabou de chegar fica, porque a contagem pode ser de um instante antes dela.
+export async function fecharAvisosDePedido() {
+  if (!pushPermitido()) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const abertas = reg ? await reg.getNotifications() : [];
+    abertas.forEach((n) => { if (n.data?.ate && Date.now() - n.timestamp > 10000) n.close(); });
+  } catch { /* o aviso some no prazo */ }
+}
+
 // O service worker avisa quando chega a notificação de pedido: toca o som mesmo com o painel em segundo plano
 export function ouvirSomDasNotificacoes() {
   if (!('serviceWorker' in navigator)) return () => {};

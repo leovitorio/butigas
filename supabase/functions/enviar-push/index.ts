@@ -25,9 +25,19 @@ Deno.serve(async (req) => {
   if (corpo?.type === 'NOTIFICACAO' && corpo.notificacao_id) {
     const { data, error } = await sb.rpc('push_da_notificacao', { p_notificacao_id: corpo.notificacao_id });
     if (error) return json({ erro: error.message }, 500);
+    // Pedido para aceitar: vai com o prazo, para sumir da tela (e nem ser entregue) depois que ele acaba
+    let ate: number | undefined;
+    if ((data ?? [])[0]?.tipo === 'pedido_para_aceitar') {
+      const [{ data: n }, { data: c }] = await Promise.all([
+        sb.from('notificacoes').select('criado_em').eq('id', corpo.notificacao_id).maybeSingle(),
+        sb.from('config').select('valor').eq('chave', 'prazo_aceite_seg').maybeSingle(),
+      ]);
+      ate = (n ? Date.parse(n.criado_em) : Date.now()) + (Number(c?.valor) || 120) * 1000;
+    }
+    const ttl = ate ? Math.max(Math.round((ate - Date.now()) / 1000), 5) : 3600;
     envios = (data ?? []).map((d: Record<string, string>) => ({
-      endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth, ttl: 3600,
-      payload: JSON.stringify({ title: d.titulo, body: d.corpo || '', url: d.link || '/', tag: `aviso-${d.tipo}-${corpo.notificacao_id}` }),
+      endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth, ttl,
+      payload: JSON.stringify({ ate, title: d.titulo, body: d.corpo || '', url: d.link || '/', tag: `aviso-${d.tipo}-${corpo.notificacao_id}` }),
     }));
   } else if (corpo?.type === 'INSERT' && corpo?.record?.id) {
     const pedidoId = corpo.record.id;

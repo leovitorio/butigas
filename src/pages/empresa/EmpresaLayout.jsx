@@ -8,7 +8,7 @@ import { Carregando, Erro } from '../../components/Estados.jsx';
 import { supabase, rpc, emSuporte, CHAVE_SUPORTE } from '../../lib/supabase.js';
 import { definirRede, useAoVivo } from '../../lib/aoVivo.js';
 import { idDoAparelho } from '../../lib/aparelho.js';
-import { ouvirSomDasNotificacoes, prepararSomPedido } from '../../lib/push.js';
+import { fecharAvisosDePedido, ouvirSomDasNotificacoes, prepararSomPedido } from '../../lib/push.js';
 import { telefoneBonito } from '../../lib/formatar.js';
 import ConfirmarCadastro from './ConfirmarCadastro.jsx';
 import './empresa.css';
@@ -64,7 +64,11 @@ export default function EmpresaLayout() {
   useAoVivo(sb, ['revendas', 'revenda_membros', 'pedidos', 'config'], recarregarPerfil, { ativo: perfil !== undefined && !convite && !semSessao, rede: false });
   // Contadores do menu: pedidos esperando o aceite (Pedidos) e faturas a pagar (Financeiro)
   const carregarContagens = useCallback(async () => {
-    try { setContagens(await rpc(sb, 'contagens_menu')); } catch { /* o menu fica sem número */ }
+    try {
+      const c = await rpc(sb, 'contagens_menu');
+      setContagens(c);
+      if (!c.aceitar) fecharAvisosDePedido();
+    } catch { /* o menu fica sem número */ }
   }, [sb]);
   const comPerfil = Boolean(perfil) && !semSessao;
   useEffect(() => { if (comPerfil) carregarContagens(); }, [comPerfil, carregarContagens, perfil?.papel, perfil?.revenda?.raio_km, perfil?.revenda?.tipos_botijao]); // eslint-disable-line react-hooks/exhaustive-deps
