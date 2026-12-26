@@ -26,6 +26,13 @@ self.addEventListener('fetch', (e) => {
   }
 });
 
+const ESPERA_ACEITE = 120000; // se o servidor não disser até quando dá para aceitar
+const espera = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+// Tira da tela os pedidos cujo prazo para aceitar acabou
+const fecharVencidos = () => self.registration.getNotifications()
+  .then((ns) => ns.forEach((n) => { if (n.data && n.data.ate && n.data.ate <= Date.now()) n.close(); }))
+  .catch(() => {});
+
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
@@ -33,6 +40,8 @@ self.addEventListener('push', (e) => {
   const tag = d.tag || 'novo-pedido';
   // Pedido para aceitar: o painel do depósito aberto (mesmo em segundo plano) toca o som do Butigás junto com a notificação
   const ehPedido = /^(pedido-|novo-pedido|aviso-pedido_para_aceitar)/.test(tag);
+  // Só o pedido fica parado na tela, e até o prazo; os outros avisos somem sozinhos e continuam no sininho
+  const ate = ehPedido ? (Number(d.ate) || Date.now() + ESPERA_ACEITE) : null;
   // Painel do admin aberto: toca o som a cada notificação
   const tocarSom = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then((janelas) => janelas.forEach((j) => {
@@ -41,7 +50,7 @@ self.addEventListener('push', (e) => {
       if (caminho.startsWith(noSite('/admin'))) j.postMessage({ tipo: 'som_aviso' });
     }))
     .catch(() => {});
-  e.waitUntil(Promise.all([tocarSom, self.registration.showNotification(titulo, {
+  const mostrar = fecharVencidos().then(() => self.registration.showNotification(titulo, {
     body: d.body || 'Abra o Butigás para ver o pedido.',
     // Toda notificação leva a logo do Butigás: no navegador (sem o app instalado, como nos links de membros)
     // o Android mostra o ícone do Chrome no topo, e a logo aparece aqui
@@ -49,10 +58,13 @@ self.addEventListener('push', (e) => {
     badge: SELO,
     tag,
     renotify: true,
-    requireInteraction: true,
+    requireInteraction: ehPedido,
     vibrate: [200, 100, 200, 100, 300],
-    data: { url: d.url || '/empresa' },
-  })]));
+    data: { url: d.url || '/empresa', ate },
+  }));
+  // O navegador pode encerrar esta espera antes da hora: o aviso de "pedido perdido" e o painel aberto também fecham
+  const sumir = ate ? mostrar.then(() => espera(Math.max(ate - Date.now(), 0) + 500)).then(fecharVencidos) : null;
+  e.waitUntil(Promise.all([tocarSom, mostrar, sumir]));
 });
 
 self.addEventListener('notificationclick', (e) => {
