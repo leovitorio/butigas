@@ -117,7 +117,7 @@ export default function Pedidos() {
       ) : (
         <div className="grade-cartoes">
           {lista.map((p) => (
-            <CartaoPedido key={p.pedido_id} sb={sb} p={p} restante={p.segundos_restantes - passou}
+            <CartaoPedido key={p.pedido_id} sb={sb} p={p} restante={p.segundos_restantes - passou} podeRecusar={perfil.papel !== 'entregador'}
               onAceito={() => { recarregarPerfil(); navegar('/empresa/entregas'); }}
               onRecusado={() => { setMsg({ tipo: 'info', texto: 'Pedido recusado: o cliente vai escolher outro depósito.' }); carregar(); }}
               onFalhou={(t) => { setMsg({ tipo: 'erro', texto: t }); carregar(); recarregarPerfil(); }} />
@@ -133,7 +133,7 @@ function Pagamento({ p }) {
   return <span className="pagamento-linha"><Ic size={16} />Paga com <strong>{textoPagamento(p)}</strong></span>;
 }
 
-function CartaoPedido({ sb, p, restante, onAceito, onRecusado, onFalhou }) {
+function CartaoPedido({ sb, p, restante, podeRecusar, onAceito, onRecusado, onFalhou }) {
   const [ocupado, setOcupado] = useState(null);
   const itens = p.itens || [{ tipo: 'P13', quantidade: p.quantidade }];
   const itensTexto = itens.map((i) => `${i.quantidade} × ${ehAgua(i.tipo) ? 'Água 20 L' : i.tipo}`).join(' + ');
@@ -181,9 +181,12 @@ function CartaoPedido({ sb, p, restante, onAceito, onRecusado, onFalhou }) {
           <button type="button" className="btn" disabled={Boolean(ocupado) || restante <= 0} onClick={aceitar}>
             <Check size={17} />{ocupado === 'aceitar' ? 'Aceitando…' : 'Aceitar'}
           </button>
-          <button type="button" className="btn btn-sec" disabled={Boolean(ocupado) || restante <= 0} onClick={recusar}>
-            <X size={17} />{ocupado === 'recusar' ? 'Recusando…' : 'Recusar'}
-          </button>
+          {/* Recusar vale para o depósito inteiro: só o dono e o atendente */}
+          {podeRecusar && (
+            <button type="button" className="btn btn-sec" disabled={Boolean(ocupado) || restante <= 0} onClick={recusar}>
+              <X size={17} />{ocupado === 'recusar' ? 'Recusando…' : 'Recusar'}
+            </button>
+          )}
         </div>
       ) : (
         <small className="aviso aviso-alerta">{MOTIVO[p.motivo] || 'Você não pode aceitar este pedido agora.'}</small>

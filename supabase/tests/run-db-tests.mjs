@@ -249,7 +249,7 @@ async function main() {
   esperar('o cliente vê que está esperando o aceite da Savassi, ainda sem código', pEsp.status === 'aguardando_ofertas' && pEsp.aguardando_aceite?.revenda_nome === 'Gás Teste Savassi' && !pEsp.codigo_entrega, pEsp);
   const nEntA = (await como(su, entreg1, `select tipo, titulo from notificacoes order by criado_em`)).slice(baseEnt);
   esperar('o entregador livre do depósito é avisado do pedido para aceitar', nEntA.some((n) => n.tipo === 'pedido_para_aceitar'), nEntA);
-  esperar('com entregador no depósito, o dono não recebe esse aviso', !(await como(su, dono1, `select tipo from notificacoes order by criado_em`)).slice(baseDonoA).some((n) => n.tipo === 'pedido_para_aceitar'));
+  esperar('o dono recebe o mesmo aviso, junto com o entregador', (await como(su, dono1, `select tipo from notificacoes order by criado_em`)).slice(baseDonoA).some((n) => n.tipo === 'pedido_para_aceitar'));
   esperar('enquanto espera, o cliente não escolhe outra', (await escolher({ uid: cliA }, o2.id)).erro === 'aguardando_aceite');
   esperar('quem não foi escolhido não aceita', (await aceitarPedido(dono2, pedA)).erro === 'pedido_indisponivel');
   const lista = await como(su, entreg1, `select * from pedidos_para_aceitar()`);
@@ -1945,6 +1945,9 @@ async function main() {
     const y = op2.find((o) => o.revenda_id !== x.revenda_id);
     await escolher(cl, y.id);
     const donoY = await donoDe(y.revenda_id);
+    const entY = (await q1(`insert into revenda_membros (revenda_id, user_id, telefone, papel, nome, link_token) select revenda_id, _criar_usuario_link(), null, 'entregador', 'Ent Y', _token_hex() from revenda_membros where user_id=$1 returning id, user_id`, [donoY]));
+    await esperarErro('o entregador não recusa pelo depósito', () => um(su, entY.user_id, `select recusar_pedido($1)`, [p]), 'sem_permissao');
+    await su.query(`delete from revenda_membros where id=$1`, [entY.id]);
     esperar('o depósito escolhido pode recusar', (await um(su, donoY, `select recusar_pedido($1) as r`, [p])).r.ok);
     const oy = await q1(`select status, motivo from ofertas where id=$1`, [y.id]);
     esperar('a recusa marca a opção e o motivo', oy.status === 'nao_aceita' && oy.motivo === 'recusou', oy);
@@ -2409,6 +2412,16 @@ async function main() {
     await su.query(`select _notificar_revenda($1, array['dono'], 'teste_suporte', 'x', 'y', null)`, [R1]);
     esperar('o suporte não recebe as notificações do depósito', !(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='teste_suporte'`, [admin])) && Boolean(await q1(`select 1 x from notificacoes where user_id=$1 and tipo='teste_suporte'`, [dono1])));
     await esperarErro('o suporte não libera nem encerra o próprio acesso', () => um(su, admin, `select permitir_suporte(24)`), 'sem_permissao');
+    await esperarErro('o suporte não exclui o depósito', () => um(su, admin, `select excluir_meu_deposito('EXCLUIR MEU DEPOSITO')`), 'suporte_nao_exclui');
+    const lk = (await um(su, admin, `select criar_link_membro('Criado pelo suporte','entregador') as r`)).r;
+    esperar('o suporte cria membros para ajudar', Boolean(lk.token), lk);
+    await su.query(`delete from revenda_membros where link_token=$1`, [lk.token]);
+    const mDono = (await q1(`select id from revenda_membros where user_id=$1`, [dono1])).id;
+    const donos = (await q1(`select count(*)::int n from revenda_membros where revenda_id=$1 and ativo and papel='dono' and suporte_ate is null`, [R1])).n;
+    if (donos === 1) {
+      let barrou = false; try { await um(su, admin, `select desativar_membro($1)`, [mDono]); } catch { barrou = true; }
+      esperar('o suporte não conta como dono: o único dono não é desativado', barrou);
+    }
     await su.query(`update revenda_membros set suporte_ate = now() - interval '1 second' where user_id=$1`, [admin]);
     esperar('passado o prazo, o painel fecha sozinho', (await um(su, admin, `select meu_perfil_empresa() as r`)).r === null);
     await su.query(`update revenda_membros set suporte_ate = now() + interval '1 hour' where user_id=$1`, [admin]);

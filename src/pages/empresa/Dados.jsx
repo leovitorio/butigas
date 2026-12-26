@@ -88,12 +88,12 @@ export default function Dados() {
         <button type="button" className="btn btn-sec" onClick={() => setTrocando(true)}><Pencil size={18} />Mudar endereço</button>
       </div>
 
-      <div className="cartao cartao-perigo">
+      {!perfil.suporte_ate && <div className="cartao cartao-perigo">
         <h2 className="ic-texto"><Trash2 size={20} />Excluir cadastro</h2>
         <p className="suave">O depósito sai do Butigás e ninguém mais entra no painel. Se já houve pedidos ou faturas, esse histórico fica guardado, como pede a lei, mas o depósito não recebe mais nada.</p>
         <p className="suave">Antes, conclua as entregas em andamento e deixe as faturas em dia (fatura sem valor a pagar não impede).</p>
         <button type="button" className="btn btn-perigo" onClick={() => { setErroExcluir(null); setFrase(''); setExcluindo(true); }}><Trash2 size={18} />Excluir meu depósito</button>
-      </div>
+      </div>}
 
       {trocando && (
         <TrocarEndereco sb={sb} revenda={r} onFechar={() => setTrocando(false)}
