@@ -27,7 +27,10 @@ export default function RevendaTeste({ sb, onFechar, onCriada }) {
 
   async function usarMinha() {
     setErro(null); setOcupado(true);
-    try { setLocal(await minhaLocalizacao()); } catch (e) { setErro(e.message); } finally { setOcupado(false); }
+    try {
+      const pos = await minhaLocalizacao();
+      if (pos.precisao > 300) setErro('A localização deste aparelho veio imprecisa. Escreva o endereço.'); else setLocal(pos);
+    } catch (e) { setErro(e.message); } finally { setOcupado(false); }
   }
 
   async function salvar(e) {

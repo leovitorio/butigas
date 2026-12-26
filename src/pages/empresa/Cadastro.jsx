@@ -9,7 +9,7 @@ import { Concordancia } from '../../components/RodapeLegal.jsx';
 import { supabase, rpcProtegido } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
 import { telefoneBonito, telefoneE164, mascaraCep } from '../../lib/formatar.js';
-import { acharNoMapa, minhaLocalizacao, enderecoPelaLocalizacao } from '../../lib/geo.js';
+import { pontoDoEndereco, usarMinhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, acharCidade, ruaENumero, faltaNumero } from '../../lib/endereco.js';
 import './empresa.css';
 
@@ -26,14 +26,13 @@ export default function Cadastro() {
   const [ocupado, setOcupado] = useState(false);
   const [feito, setFeito] = useState(null);
 
-  // Duas etapas: a localização acha o CEP e o endereço vem pelo CEP (como no pedido do cliente).
-  // O ponto exato do depósito no mapa é o do aparelho.
+  // A localização acha a rua, e o CEP vem dela (como no pedido do cliente).
+  // O ponto do depósito no mapa é o do aparelho, se ele veio preciso.
   async function usarLocal() {
     setErro(null); setAvisoLocal(null); setOcupado(true);
     try {
-      const pos = await minhaLocalizacao();
-      setLocal(pos);
-      const { endereco: achado, aviso } = await enderecoPelaLocalizacao(pos);
+      const { local: ponto, endereco: achado, aviso } = await usarMinhaLocalizacao();
+      setLocal(ponto);
       if (achado) {
         setEndereco((x) => ({
           ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro, municipio: achado.municipio || x.municipio,
@@ -57,7 +56,7 @@ export default function Cadastro() {
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
-      const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
+      const pos = await pontoDoEndereco({ local, logradouro: endereco.logradouro, rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       const r = await rpcProtegido(sb, 'cadastrar_deposito', {
         p_nome: nome.trim(), p_telefone: e164, p_endereco: [rua, bairro].filter(Boolean).join(' - '),

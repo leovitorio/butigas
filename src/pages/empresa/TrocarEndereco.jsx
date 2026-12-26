@@ -5,7 +5,7 @@ import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { Aviso } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mensagemErro } from '../../lib/erros.js';
-import { acharNoMapa, minhaLocalizacao, enderecoPelaLocalizacao } from '../../lib/geo.js';
+import { pontoDoEndereco, usarMinhaLocalizacao } from '../../lib/geo.js';
 import { mascaraCep } from '../../lib/formatar.js';
 import { ENDERECO_VAZIO, acharCidade, lerEndereco, ruaENumero, separarNumero, faltaNumero } from '../../lib/endereco.js';
 
@@ -20,14 +20,13 @@ export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
 
-  // Duas etapas: a localização acha o CEP e o endereço vem pelo CEP (como no pedido do cliente).
-  // O ponto exato do depósito no mapa é o do aparelho.
+  // A localização acha a rua, e o CEP vem dela (como no pedido do cliente).
+  // O ponto do depósito no mapa é o do aparelho, se ele veio preciso.
   async function usarLocal() {
     setErro(null); setAvisoLocal(null); setOcupado(true);
     try {
-      const pos = await minhaLocalizacao();
-      setLocal(pos);
-      const { endereco: achado, aviso } = await enderecoPelaLocalizacao(pos);
+      const { local: ponto, endereco: achado, aviso } = await usarMinhaLocalizacao();
+      setLocal(ponto);
       if (achado) {
         setEndereco((x) => ({
           ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro, municipio: achado.municipio || x.municipio,
@@ -48,7 +47,7 @@ export default function TrocarEndereco({ sb, revenda, onFechar, onSalvo }) {
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
-      const pos = local || await acharNoMapa({ rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
+      const pos = await pontoDoEndereco({ local, logradouro: endereco.logradouro, rua, bairro, municipio: cidade.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       await rpc(sb, 'definir_endereco_revenda', {
         p_endereco: [rua, bairro].filter(Boolean).join(' - '), p_municipio: cidade.municipio, p_regiao: cidade.regiao, p_lat: pos.lat, p_lng: pos.lng,

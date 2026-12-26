@@ -5,8 +5,8 @@ import CamposEndereco from '../../components/CamposEndereco.jsx';
 import { Aviso, Carregando, Erro } from '../../components/Estados.jsx';
 import { rpc } from '../../lib/supabase.js';
 import { mascaraCep } from '../../lib/formatar.js';
-import { acharNoMapa, minhaLocalizacao, enderecoPelaLocalizacao } from '../../lib/geo.js';
-import { ENDERECO_VAZIO, ruaENumero, separarNumero, faltaNumero } from '../../lib/endereco.js';
+import { acharNoMapa, pontoDoEndereco, usarMinhaLocalizacao } from '../../lib/geo.js';
+import { ENDERECO_VAZIO, ruaENumero, separarNumero, simples, faltaNumero } from '../../lib/endereco.js';
 
 // Primeiro acesso da empresa convidada: entrar com o código já confirma, sem formulário.
 // Só aparece tela se o endereço cadastrado não for achado no mapa ou se algo falhar.
@@ -43,13 +43,15 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     confirmarSozinho();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A localização acha o CEP e o endereço vem pelo CEP; a cidade é a do cadastro
+  // A localização acha a rua, e o CEP vem dela; a cidade é a do cadastro
   async function usarLocal() {
     setErro(null); setAvisoLocal(null); setOcupado(true);
     try {
-      const pos = await minhaLocalizacao();
-      setLocal(pos);
-      const { endereco: achado, aviso } = await enderecoPelaLocalizacao(pos);
+      const { local: ponto, endereco: achado, aviso } = await usarMinhaLocalizacao();
+      setLocal(ponto);
+      if (achado && simples(achado.municipio) !== simples(convite.municipio)) {
+        setLocal(null); setAvisoLocal(`Sua localização é em ${achado.municipio}, e o cadastro é de ${convite.municipio}. Escreva o endereço do depósito.`); return;
+      }
       if (achado) {
         setEndereco((x) => ({
           ...x, cep: mascaraCep(achado.cep), logradouro: achado.logradouro, bairro: achado.bairro,
@@ -67,7 +69,7 @@ export default function ConfirmarCadastro({ sb, convite, onConfirmado, onSair })
     setOcupado(true);
     try {
       const rua = ruaENumero(endereco); const bairro = endereco.bairro.trim();
-      const pos = local || await acharNoMapa({ rua, bairro, municipio: convite.municipio, cep: endereco.cep });
+      const pos = await pontoDoEndereco({ local, logradouro: endereco.logradouro, rua, bairro, municipio: convite.municipio, cep: endereco.cep });
       if (!pos) { setErro('Não achamos esse endereço no mapa. Se você está no depósito, use a sua localização.'); return; }
       await aceitar({ p_lat: pos.lat, p_lng: pos.lng, p_endereco: rua, p_bairro: bairro || null });
     } catch (err) { setErro(err); } finally { setOcupado(false); }

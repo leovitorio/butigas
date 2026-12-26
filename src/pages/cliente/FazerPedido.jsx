@@ -10,12 +10,11 @@ import { rpc } from '../../lib/supabase.js';
 import { useCarregandoNoAssistente } from '../../lib/carregando.js';
 import { MAX_BOTIJOES, TIPOS_BOTIJAO, contar, contarTotal, rotuloTipo, unidade } from '../../lib/botijoes.js';
 import { mascaraCep, soDigitos, telefoneBonito, telefoneE164 } from '../../lib/formatar.js';
-import { acharNoMapa, buscarCep, enderecoDaPosicao, minhaLocalizacao } from '../../lib/geo.js';
+import { localDoEndereco, pontoDoEndereco, usarMinhaLocalizacao } from '../../lib/geo.js';
 import { ENDERECO_VAZIO, faltaNumero, ruaENumero, simples } from '../../lib/endereco.js';
 import { Concordancia } from '../../components/RodapeLegal.jsx';
 import FormaPagamento from '../../components/FormaPagamento.jsx';
 
-const PRECISAO_MAXIMA_M = 300; // acima disso (computador, Wi-Fi) a posição serve para sugerir a rua, não para a entrega
 // A quantidade fica dentro do cartão de cada produto: itens, nome, endereço e resumo
 const ETAPAS = ['Itens', 'Nome', 'Endereço', 'Resumo'];
 const RESUMO = 3;
@@ -48,7 +47,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   const [local, setLocal] = useState(null);
   const [erro, setErro] = useState(null);
   const [ocupado, setOcupado] = useState(false);
-  const [localizando, setLocalizando] = useState(false); // false | 'local' (achando o CEP) | 'cep' (achando o endereço pelo CEP)
+  const [localizando, setLocalizando] = useState(false); // false | 'local' (achando a posição) | 'cep' (achando a rua e o CEP)
   const [avisoLocal, setAvisoLocal] = useState(null);
   // Celular: sugerido (opcional) para o entregador ter mais um contato. Código por SMS só se essa trava estiver ligada.
   const [precisaCelular, setPrecisaCelular] = useState(false);
@@ -74,7 +73,7 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     const id = setTimeout(() => setEspera((s) => s - 1), 1000);
     return () => clearTimeout(id);
   }, [espera]);
-  useCarregandoNoAssistente(ocupado || localizando, localizando === 'cep' ? 'Buscando o endereço pelo CEP…' : localizando ? 'Buscando sua localização…' : (loc.state?.etapa || 0) >= RESUMO ? 'Enviando seu pedido…' : 'Conferindo o endereço…');
+  useCarregandoNoAssistente(ocupado || localizando, localizando === 'cep' ? 'Buscando a rua e o CEP…' : localizando ? 'Buscando sua localização…' : (loc.state?.etapa || 0) >= RESUMO ? 'Enviando seu pedido…' : 'Conferindo o endereço…');
   // Etapa mais adiantada já liberada. "Pedir de novo" com endereço e nome guardados abre no resumo.
   const [alcancada, setAlcancada] = useState(() => (loc.state?.repetir && sugestao?.logradouro && sugestao?.nome ? RESUMO : loc.state?.itens ? 1 : 0));
   const titulo = useRef(null);
@@ -104,33 +103,14 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
     titulo.current?.focus({ preventScroll: true });
   }, [etapa]);
 
-  // Se depois a pessoa troca o CEP ou a cidade, a entrega é em outro lugar: vale o endereço, não o aparelho
-  const localVale = local && local.precisao <= PRECISAO_MAXIMA_M
-    && (!local.municipio || simples(local.municipio) === simples(end.municipio.trim()))
-    && (!local.cep || soDigitos(local.cep) === soDigitos(end.cep));
+  // Se depois a pessoa troca a rua ou a cidade, a entrega pode ser em outro lugar: confere no mapa
+  const localVale = localDoEndereco(local, end);
 
-  // Duas etapas: a localização acha só o CEP; o endereço (rua, bairro, cidade) vem da busca pelo CEP,
-  // igual a quando a pessoa digita o CEP. Assim não fica o bairro errado que o mapa às vezes sugere.
+  // A localização acha a rua, e o CEP e o bairro vêm da rua (o CEP do mapa muitas vezes é de outra rua)
   async function usarLocalizacao() {
-    setErro(null); setAvisoLocal(null); setLocalizando('local');
+    setErro(null); setAvisoLocal(null); setLocal(null); setLocalizando('local');
     try {
-      const pos = await minhaLocalizacao();
-      const mapa = await enderecoDaPosicao(pos).catch(() => null);
-      let novo = null;
-      if (mapa?.cep) {
-        setLocalizando('cep');
-        setEnd((x) => ({ ...x, cep: mascaraCep(mapa.cep) }));
-        const doCep = await buscarCep(mapa.cep).catch(() => null);
-        if (doCep?.logradouro) novo = { cep: mapa.cep, logradouro: doCep.logradouro, bairro: doCep.bairro || '', municipio: doCep.municipio };
-        else if (doCep) {
-          novo = { cep: mapa.cep, logradouro: mapa.logradouro, bairro: '', municipio: doCep.municipio || mapa.municipio };
-          setAvisoLocal('Esse CEP vale para a cidade toda: confira a rua e escreva o bairro.');
-        }
-      }
-      if (!novo && mapa) {
-        novo = { cep: '', logradouro: mapa.logradouro, bairro: '', municipio: mapa.municipio };
-        setAvisoLocal('Não achamos o CEP deste lugar: confira a rua e escreva o bairro, ou digite o CEP.');
-      }
+      const { local: ponto, endereco: novo, aviso } = await usarMinhaLocalizacao({ aoAchar: () => setLocalizando('cep') });
       if (novo) {
         // O número vem da pessoa: o do endereço anterior não vale na rua nova
         setEnd((x) => ({
@@ -138,7 +118,8 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
           ...(simples(novo.logradouro) !== simples(x.logradouro) && { numero: '', complemento: '' }),
         }));
       }
-      setLocal({ ...pos, cep: novo?.cep || '', municipio: novo?.municipio || '', achou: Boolean(novo?.logradouro) });
+      setAvisoLocal(aviso);
+      setLocal(ponto);
     } catch (e) { setErro(e.message); } finally { setLocalizando(false); }
   }
 
@@ -156,11 +137,10 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
   async function conferirEndereco() {
     const falta = erroDoEndereco();
     if (falta) { setErro(falta); return false; }
-    if (localVale) { posicao.current = { lugar: lugar(end), lat: local.lat, lng: local.lng }; return true; }
-    if (posicao.current?.lugar === lugar(end)) return true;
+    if (!localVale && posicao.current?.lugar === lugar(end)) return true;
     setOcupado(true);
     try {
-      const pos = await acharNoMapa({ rua: ruaENumero(end), bairro: end.bairro.trim(), municipio: end.municipio.trim(), cep: end.cep });
+      const pos = await pontoDoEndereco({ local, logradouro: end.logradouro, rua: ruaENumero(end), bairro: end.bairro.trim(), municipio: end.municipio.trim(), cep: end.cep });
       if (!pos) { setErro({ codigo: 'localizacao_invalida' }); return false; }
       posicao.current = { lugar: lugar(end), ...pos };
       return true;
@@ -272,14 +252,14 @@ export default function FazerPedido({ sb, codigo, sugestao, onCriado, aoMudarEta
           <button type="button" className="btn btn-sec btn-peq mt" onClick={outroEndereco}>Usar outro endereço</button>
         </Aviso>
       )}
-      <button type="button" className="btn btn-sec btn-bloco" onClick={usarLocalizacao} disabled={localizando || ocupado}>
-        {localizando === 'cep' ? 'Buscando o endereço pelo CEP…' : localizando ? 'Localizando…' : <><LocateFixed />Usar minha localização</>}
+      <button type="button" className="btn btn-sec btn-bloco mb" onClick={usarLocalizacao} disabled={localizando || ocupado}>
+        {localizando === 'cep' ? 'Buscando a rua e o CEP…' : localizando ? 'Localizando…' : <><LocateFixed />Usar minha localização</>}
       </button>
+      {avisoLocal && <Aviso tipo="alerta">{avisoLocal}</Aviso>}
+      {localVale && !avisoLocal && <Aviso tipo="ok">Localização recebida. Confira a rua e escreva o número da casa.</Aviso>}
       <p className="suave centro">Opcional, se você estiver no local da entrega. Ou comece pelo CEP:</p>
       <CamposEndereco valor={end} onMudar={(f) => { setErro(null); setEnd(f); }} comComplemento />
-      {avisoLocal && <Aviso tipo="alerta">{avisoLocal}</Aviso>}
-      {localVale && !avisoLocal && <Aviso tipo="ok">Localização recebida. {local.achou ? 'Confira a rua e o número da casa.' : 'Agora preencha o endereço.'}</Aviso>}
-      {local && !localVale && <Aviso tipo="info">Vamos usar o endereço escrito para achar sua casa. Confira a rua e o bairro.</Aviso>}
+      {local && !localVale && !avisoLocal && <Aviso tipo="info">Vamos usar o endereço escrito para achar sua casa. Confira a rua e o bairro.</Aviso>}
     </>
   );
   else conteudo = (
