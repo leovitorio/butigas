@@ -39,7 +39,7 @@ const MENSAGENS = {
   limite_pendentes: 'O depósito chegou ao limite de entregas pendentes. Conclua uma para aceitar outro pedido.',
   horas_invalidas: 'Escolha por quanto tempo liberar: 1, 4 ou 24 horas.',
   suporte_nao_exclui: 'O suporte não pode excluir o depósito. Só o dono faz isso.',
-  suporte_nao_liberado: 'O dono deste depósito não liberou o acesso de suporte, ou o prazo acabou.',
+  suporte_deposito_inativo: 'Este depósito não está ativo, então não há painel para entrar.',
   admin_e_membro: 'Esta conta de admin é membro de um depósito. Use outra conta para o suporte.',
   ofertas_automaticas: 'As ofertas agora são montadas pelo app. Atualize a página.',
   aguardando_aceite: 'Você já escolheu um depósito. Aguarde a resposta dele.',

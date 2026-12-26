@@ -9,9 +9,8 @@ import { useIntervalo } from '../../lib/hooks.js';
 import { dataHora } from '../../lib/formatar.js';
 import { mensagemErro } from '../../lib/erros.js';
 
-const HORAS = [[1, '1 hora'], [4, '4 horas'], [24, '24 horas']];
 const TABELA = { revendas: 'Dados, valores ou horários', revenda_membros: 'Membros', pedidos: 'Pedido', ofertas: 'Opção de pedido' };
-const ACAO = { entrou: 'Entrou no painel', saiu: 'Saiu do painel', insert: 'Criou', update: 'Alterou', delete: 'Removeu' };
+const ACAO = { entrou: 'Entrou no painel', saiu: 'Saiu do painel', encerrado_pelo_dono: 'Você encerrou o acesso', insert: 'Criou', update: 'Alterou', delete: 'Removeu' };
 const CAMPO = { precos: 'valores', precos_minimos: 'valores mínimos', horarios: 'horários', raio_km: 'raio', atendendo: 'atendimento', tipos_botijao: 'produtos', telefone_principal: 'telefone', endereco: 'endereço', ativo: 'ativo', papel: 'perfil', nome: 'nome', status: 'situação' };
 const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -23,11 +22,10 @@ function resumo(r) {
   return `${ACAO[r.acao] || r.acao}: ${onde}${campos.length ? ` (${campos.slice(0, 4).map((c) => CAMPO[c] || c.replace(/_/g, ' ')).join(', ')}${campos.length > 4 ? '…' : ''})` : ''}`;
 }
 
-/** Tela Suporte do dono: libera o suporte do Butigás por um tempo e mostra tudo o que foi feito. */
+/** Tela Suporte do dono: chama o suporte do Butigás e mostra tudo o que foi feito. */
 export default function AcessoSuporte() {
   const { sb } = useOutletContext();
   const [d, setD] = useState(null);
-  const [horas, setHoras] = useState(1);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState(null);
   const [encerrar, setEncerrar] = useState(false);
@@ -35,8 +33,8 @@ export default function AcessoSuporte() {
   const carregar = () => rpc(sb, 'suporte_do_deposito').then(setD).catch(() => {});
   useEffect(() => { carregar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useAoVivo(sb, ['revenda_membros', 'revendas'], carregar, { rede: false });
-  // O prazo acaba sozinho: confere de tempos em tempos
-  useIntervalo(carregar, d?.ativo ? 30000 : null);
+  // O prazo acaba sozinho e o suporte pode entrar a qualquer hora: confere de tempos em tempos
+  useIntervalo(carregar, 30000);
 
   async function executar(fn, texto) {
     setOcupado(true); setMsg(null);
@@ -56,37 +54,30 @@ export default function AcessoSuporte() {
         <div className="cartao suporte-cartao">
           <h2>Acesso de suporte</h2>
           {d.eu_sou_suporte ? (
-            <p className="suave">Você está no painel como suporte do Butigás. Só o dono do depósito libera ou encerra este acesso.</p>
+            <p className="suave">Você está no painel como suporte do Butigás. O dono foi avisado, vê tudo o que você mudar e pode encerrar este acesso.</p>
           ) : ativo ? (
             <div className="pilha">
               <div className="suporte-ativo">
                 <ShieldCheck size={22} />
                 <div>
-                  <strong>Liberado até {hora(ativo.expira_em)}</strong>
-                  <small className="suave">{ativo.usada_em ? `O suporte do Butigás entrou às ${hora(ativo.usada_em)}.` : 'O suporte do Butigás ainda não entrou.'}</small>
+                  <strong>{ativo.usada_em ? `Suporte com acesso até ${dataHora(ativo.expira_em)}` : 'Você chamou o suporte'}</strong>
+                  <small className="suave">{ativo.usada_em ? `Entrou às ${hora(ativo.usada_em)}.` : 'O suporte do Butigás ainda não entrou.'}</small>
                 </div>
               </div>
-              <button type="button" className="btn btn-sec btn-bloco" disabled={ocupado} onClick={() => setEncerrar(true)}>Encerrar acesso agora</button>
+              <button type="button" className="btn btn-sec btn-bloco" disabled={ocupado} onClick={() => setEncerrar(true)}>{ativo.usada_em ? 'Encerrar acesso agora' : 'Cancelar o pedido'}</button>
             </div>
           ) : (
             <div className="pilha">
-              <p className="suave">Com dificuldade em alguma tela? Libere o suporte do Butigás para entrar no seu painel e ajudar.</p>
+              <p className="suave">Com dificuldade em alguma tela? Chame o suporte do Butigás para entrar no seu painel e ajudar.</p>
               <ul className="suporte-garantias">
                 <li>Ninguém pede a sua senha nem o seu código.</li>
-                <li>O acesso termina sozinho no prazo escolhido, e você pode encerrar antes.</li>
-                <li>Tudo o que o suporte fizer aparece nesta tela.</li>
+                <li>O suporte também pode entrar sem você chamar. Você é avisado sempre que ele entra.</li>
+                <li>O acesso termina sozinho, e você pode encerrar antes.</li>
+                <li>Tudo o que o suporte mudar aparece nesta tela.</li>
               </ul>
-              <span className="rotulo-campo">Por quanto tempo</span>
-              <div className="perfil-opcoes" role="radiogroup" aria-label="Por quanto tempo">
-                {HORAS.map(([v, t]) => (
-                  <button key={v} type="button" role="radio" aria-checked={horas === v} className={`perfil-opcao${horas === v ? ' marcada' : ''}`} onClick={() => setHoras(v)}>
-                    <strong>{t}</strong>
-                  </button>
-                ))}
-              </div>
               <button type="button" className="btn btn-bloco" disabled={ocupado}
-                onClick={() => executar(() => rpc(sb, 'permitir_suporte', { p_horas: horas }), 'Acesso liberado. Avisamos o suporte do Butigás.')}>
-                <LifeBuoy size={18} />Liberar o suporte
+                onClick={() => executar(() => rpc(sb, 'permitir_suporte', { p_horas: 24 }), 'Pedido enviado. O suporte do Butigás foi avisado.')}>
+                <LifeBuoy size={18} />Chamar o suporte
               </button>
             </div>
           )}
@@ -109,7 +100,7 @@ export default function AcessoSuporte() {
       <Confirmacao aberto={encerrar} titulo="Encerrar o acesso de suporte?" textoSim="Encerrar"
         onSim={() => { setEncerrar(false); executar(() => rpc(sb, 'encerrar_suporte'), 'Acesso encerrado. O suporte saiu do seu painel.'); }}
         onNao={() => setEncerrar(false)}>
-        <p>O suporte do Butigás sai do seu painel na hora. Você pode liberar de novo quando precisar.</p>
+        <p>O suporte do Butigás sai do seu painel na hora. Se ele entrar de novo, você é avisado.</p>
       </Confirmacao>
     </div>
   );

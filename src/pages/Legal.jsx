@@ -88,7 +88,7 @@ const PRIVACIDADE = [
     </ul>
   </>],
   ['suporte', 'Acesso de suporte aos depósitos', <>
-    <p>A equipe do {EMPRESA.marca} só entra no painel de um depósito quando o dono libera o acesso de suporte, por tempo limitado, para ajudar no uso do app (art. 6º, I e III, e art. 7º, V e IX, da LGPD). Nesse período, o suporte pode ver os dados que o próprio depósito vê, inclusive dos pedidos, e usa esse acesso só para a ajuda pedida. Tudo o que o suporte faz fica registrado, e o dono vê esse registro.</p>
+    <p>A equipe do {EMPRESA.marca} pode entrar no painel de um depósito, por tempo limitado, só para dar suporte: ajudar no uso do app e corrigir problemas (art. 6º, I e III, e art. 7º, V e IX, da LGPD). Nesse período, o suporte pode ver os dados que o próprio depósito vê, inclusive dos pedidos. O dono é avisado quando o suporte entra, pode encerrar o acesso e vê o registro das entradas, das saídas e das alterações feitas.</p>
   </>],
   ['seguranca', 'Como protegemos', <>
     <p>As conexões são criptografadas, o acesso aos dados é limitado por regras no próprio banco (cada pessoa só vê o que precisa), o código de entrega nunca é mostrado à revenda e os códigos de acesso travam depois de tentativas erradas. Nenhum sistema é 100% seguro: se acontecer um incidente que possa trazer risco a você, avisaremos você e a Autoridade Nacional de Proteção de Dados (ANPD), como manda a lei.</p>
@@ -177,10 +177,10 @@ const TERMOS_REVENDA = [
     </ul>
   </>],
   ['suporte', 'Acesso de suporte', <>
-    <p>Se o dono precisar de ajuda no painel, ele pode liberar o acesso de suporte no menu Suporte do painel, por 1, 4 ou 24 horas. Só com essa liberação a equipe do {EMPRESA.marca} entra no painel do depósito, e nunca pedimos a senha ou o código de acesso de ninguém.</p>
+    <p>Para ajudar no uso do app e corrigir problemas, a equipe do {EMPRESA.marca} pode entrar no painel do depósito, mesmo sem um pedido do dono. O dono também pode chamar o suporte no menu Suporte do painel. Nunca pedimos a senha ou o código de acesso de ninguém.</p>
     <ul>
-      <li>O suporte usa o acesso só para resolver o que o dono pediu e entra com a própria conta, identificada como “Suporte Butigás”.</li>
-      <li>O acesso termina sozinho no prazo escolhido, e o dono pode encerrar antes a qualquer momento.</li>
+      <li>O suporte usa o acesso só para dar suporte, entra com a própria conta, identificada como “Suporte Butigás”, e não pode excluir o depósito.</li>
+      <li>O dono recebe um aviso a cada entrada. O acesso tem prazo, de no máximo 24 horas, e o dono pode encerrar antes a qualquer momento.</li>
       <li>A entrada, a saída e cada alteração feita pelo suporte ficam registradas e aparecem para o dono no menu Suporte por 30 dias.</li>
     </ul>
   </>],

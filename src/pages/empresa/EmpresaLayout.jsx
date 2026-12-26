@@ -22,7 +22,7 @@ export default function EmpresaLayout() {
   // Som do Butigás: fica pronto no primeiro toque e toca quando chega a notificação de pedido
   useEffect(() => prepararSomPedido(), []);
   useEffect(() => ouvirSomDasNotificacoes(), []);
-  // Suporte do Butigás: o admin usa a própria sessão, dentro do depósito que liberou o acesso
+  // Suporte do Butigás: o admin usa a própria sessão, dentro do depósito em que entrou
   const [suporte] = useState(emSuporte);
   const sb = supabase(suporte ? 'admin' : 'empresa');
   const navegar = useNavigate();
