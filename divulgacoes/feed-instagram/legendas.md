@@ -1,6 +1,6 @@
 # Feed do Instagram · legendas
 
-Publique na ordem, do 01 ao 12: a grade do perfil fica alternando claro e escuro.
+Publique na ordem, do 01 ao 12: a grade do perfil fica alternando claro e escuro. O 13 apresenta o app e pode abrir o perfil, no lugar do 01, ou virar anúncio.
 Troque a cidade nas hashtags quando divulgar fora de Itabira.
 
 ## 01 · O app para pedir gás de cozinha
@@ -95,3 +95,16 @@ Depois da sua primeira entrega, o Butigás avisa quando o gás deve estar chegan
 👉 Faça seu primeiro pedido: link na bio
 
 #Itabira #GásDeCozinha #Butigás
+
+## 13 · Conheça o Butigás (apresentação do app)
+Conheça o Butigás, o jeito fácil de pedir gás de cozinha pelo celular. 🔥
+
+🏷️ Veja o preço antes de confirmar
+📍 Acompanhe do pedido até a sua porta
+💳 Pague em casa: Pix, dinheiro ou cartão
+
+Não precisa baixar nada nem criar conta. Já atendemos em Itabira!
+
+👉 Link na bio: butigas.com.br
+
+#Itabira #ItabiraMG #GásDeCozinha #Butigás
