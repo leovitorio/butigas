@@ -88,3 +88,20 @@ E o Butigás não cobra nada de quem pede. 💙
 Qual dessas vantagens você mais gostou? Conta aqui! 👇
 
 #brasil #delivery #gasdecozinha #aplicativo #itabira
+
+## vantagens-deposito-reels.mp4
+Tem depósito de gás? Conheça 7 vantagens de estar no Butigás 🔥📲
+
+1️⃣ Cadastro grátis e sem mensalidade
+2️⃣ Pedidos da sua região direto no celular
+3️⃣ Você define o seu preço
+4️⃣ Você escolhe até onde entrega
+5️⃣ Atende nos dias e horários que quiser
+6️⃣ Cada entregador tem o próprio link de acesso
+7️⃣ Desconto fidelidade para o cliente voltar
+
+E a comissão é só sobre o que você entregar pelo app. 🤝
+
+👉 Cadastre seu depósito: butigas.com.br/empresa
+
+#brasil #delivery #empreendedorismo #depositodegas #itabira

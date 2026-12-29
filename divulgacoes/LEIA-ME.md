@@ -15,6 +15,7 @@
 | videos/busca-depositos-reels.mp4 | Animação para clientes: ninguém livre por perto, a busca alcança mais longe e acha quem entrega (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/desconto-fidelidade-reels.mp4 | Animação para donos de depósito: o desconto fidelidade, do cadastro à nova compra (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/vantagens-do-app-reels.mp4 | Animação para clientes: 7 vantagens de pedir pelo app (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
+| videos/vantagens-deposito-reels.mp4 | Animação para donos de depósito: 7 vantagens de estar no app (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/pedido-com-jaozin-story.mp4 | Vídeo do pedido pelo Jãozin (Story, Reels, Status) | 1080 x 1920 px, 1min16 | — |
 | videos/pedido-com-jaozin-celular.mp4 | O mesmo vídeo, só a tela do celular | 1080 x 2338 px | — |
 | arquivos .png do panfleto e do ímã | Só para visualizar | — | — |
