@@ -43,3 +43,29 @@ O link é pessoal: mande só para o seu entregador.
 👉 Cadastre seu depósito grátis: butigas.com.br/empresa
 
 #brasil #delivery #entregador #depositodegas #itabira
+
+## busca-depositos-reels.mp4
+O gás acabou e o depósito do bairro está fechado? 😱
+
+No Butigás, você faz um pedido só e o app procura quem pode atender: perto de você ou mais longe, desde que entregue no seu endereço. 📍🔥
+
+Você compara preço, distância e prazo, escolhe e paga na entrega. Sem baixar aplicativo!
+
+👉 Peça em butigas.com.br
+
+Já ficou sem gás com tudo fechado por perto? Conta aqui! 👇
+
+#brasil #delivery #gasdecozinha #aplicativo #itabira
+
+## desconto-fidelidade-reels.mp4
+Quer que o cliente volte a comprar no seu depósito? 🤝🔥
+
+No Butigás, você define um desconto fidelidade:
+✅ você escolhe o valor, em cada produto
+✅ só quem já recebeu um pedido seu vê o desconto
+✅ ele aparece na hora em que o cliente compara os preços
+✅ a comissão é calculada sobre o valor já com desconto
+
+👉 Cadastre seu depósito grátis: butigas.com.br/empresa
+
+#brasil #delivery #empreendedorismo #depositodegas #itabira

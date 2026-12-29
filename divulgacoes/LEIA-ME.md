@@ -12,6 +12,8 @@
 | videos/pedido-na-cozinha-reels.mp4 | Animação de um pedido, da cozinha à entrega, com música e efeitos próprios (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/deposito-vende-mais-reels.mp4 | Animação para donos de depósito: pedido novo, preço, desconto, raio, horário e lembrete ao cliente, com música e efeitos próprios (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/link-do-entregador-reels.mp4 | Animação para donos de depósito: link de acesso do entregador e limite de 3 entregas por vez, com música e efeitos próprios (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
+| videos/busca-depositos-reels.mp4 | Animação para clientes: ninguém livre por perto, a busca alcança mais longe e acha quem entrega (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
+| videos/desconto-fidelidade-reels.mp4 | Animação para donos de depósito: o desconto fidelidade, do cadastro à nova compra (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/pedido-com-jaozin-story.mp4 | Vídeo do pedido pelo Jãozin (Story, Reels, Status) | 1080 x 1920 px, 1min16 | — |
 | videos/pedido-com-jaozin-celular.mp4 | O mesmo vídeo, só a tela do celular | 1080 x 2338 px | — |
 | arquivos .png do panfleto e do ímã | Só para visualizar | — | — |
