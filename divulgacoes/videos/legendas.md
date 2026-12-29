@@ -69,3 +69,22 @@ No Butigás, você define um desconto fidelidade:
 👉 Cadastre seu depósito grátis: butigas.com.br/empresa
 
 #brasil #delivery #empreendedorismo #depositodegas #itabira
+
+## vantagens-do-app-reels.mp4
+7 vantagens de pedir gás pelo Butigás 🔥📲
+
+1️⃣ Não precisa baixar nada nem criar conta
+2️⃣ Pedido feito em poucos toques
+3️⃣ Você paga só na entrega: dinheiro, Pix ou cartão
+4️⃣ Compara preço, distância e prazo antes de escolher
+5️⃣ Entrega confirmada com código
+6️⃣ Acompanha o pedido pelo celular
+7️⃣ O app te lembra quando o gás deve estar acabando
+
+E o Butigás não cobra nada de quem pede. 💙
+
+👉 Peça em butigas.com.br
+
+Qual dessas vantagens você mais gostou? Conta aqui! 👇
+
+#brasil #delivery #gasdecozinha #aplicativo #itabira
