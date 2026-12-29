@@ -28,3 +28,18 @@ Cadastro grátis e sem mensalidade: a comissão é só sobre entrega confirmada.
 👉 Cadastre seu depósito: butigas.com.br/empresa
 
 #brasil #delivery #empreendedorismo #depositodegas #itabira
+
+## link-do-entregador-reels.mp4
+Chegaram vários pedidos. E quem vai entregar? 🚚🔥
+
+No Butigás, cada entregador do seu depósito tem o próprio link:
+✅ você cria com o nome dele e envia pelo WhatsApp
+✅ ele abre e já entra, sem senha
+✅ aceita até 3 entregas por vez
+✅ entregou uma, já pode pegar outra
+
+O link é pessoal: mande só para o seu entregador.
+
+👉 Cadastre seu depósito grátis: butigas.com.br/empresa
+
+#brasil #delivery #entregador #depositodegas #itabira
