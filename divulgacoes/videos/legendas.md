@@ -12,3 +12,19 @@ Não precisa baixar nada nem criar conta.
 Marque quem sempre fica sem gás na pior hora! 😅
 
 #brasil #delivery #gasdecozinha #aplicativo #itabira
+
+## deposito-vende-mais-reels.mp4
+Movimento fraco no depósito? O próximo pedido pode chegar pelo celular. 📲🔥
+
+No Butigás, você:
+✅ recebe pedidos da sua região
+✅ define o seu preço e o desconto para quem volta
+✅ escolhe até onde entrega e em que horário atende
+
+E o app ainda lembra o cliente quando o gás deve estar acabando.
+
+Cadastro grátis e sem mensalidade: a comissão é só sobre entrega confirmada.
+
+👉 Cadastre seu depósito: butigas.com.br/empresa
+
+#brasil #delivery #empreendedorismo #depositodegas #itabira

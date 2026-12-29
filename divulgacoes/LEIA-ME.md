@@ -10,6 +10,7 @@
 | feed-instagram/ (feed-01 a 13, legendas.md) | Posts do feed do Instagram, para publicar em ordem, com as legendas prontas | 1080 x 1080 px | — |
 | stories-instagram/ (story-01 a 22, legendas.md) | Stories do Instagram (sem QR Code; use o adesivo de link); legendas do 11 ao 22 | 1080 x 1920 px | — |
 | videos/pedido-na-cozinha-reels.mp4 | Animação de um pedido, da cozinha à entrega, com música e efeitos próprios (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
+| videos/deposito-vende-mais-reels.mp4 | Animação para donos de depósito: pedido novo, preço, desconto, raio, horário e lembrete ao cliente, com música e efeitos próprios (Reels, Story, anúncio); legenda em videos/legendas.md | 1080 x 1920 px, 32s | — |
 | videos/pedido-com-jaozin-story.mp4 | Vídeo do pedido pelo Jãozin (Story, Reels, Status) | 1080 x 1920 px, 1min16 | — |
 | videos/pedido-com-jaozin-celular.mp4 | O mesmo vídeo, só a tela do celular | 1080 x 2338 px | — |
 | arquivos .png do panfleto e do ímã | Só para visualizar | — | — |
